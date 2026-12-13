@@ -26,6 +26,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var transactionsImported = (Hestia.Contracts.Finance.TransactionsImported)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.TransactionsImported>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.TransactionsImported>");
             var financeAlertsConsumer = new Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer(_alertsRunner);
             var eventLogOfTransactionsImported = new Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.TransactionsImported>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfTransactionsImported);
             

@@ -26,6 +26,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var subscriptionPriceChanged = (Hestia.Contracts.Finance.SubscriptionPriceChanged)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.SubscriptionPriceChanged>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.SubscriptionPriceChanged>");
             var financeAlertsConsumer = new Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer(_alertsRunner);
             var eventLogOfSubscriptionPriceChanged = new Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.SubscriptionPriceChanged>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfSubscriptionPriceChanged);
             

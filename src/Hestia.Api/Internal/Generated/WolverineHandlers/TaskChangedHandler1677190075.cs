@@ -26,6 +26,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var taskChanged = (Hestia.Modules.Tasks.Contracts.TaskChanged)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Tasks.Application.TaskAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Tasks.Contracts.TaskChanged>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Tasks.Application.TaskAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Tasks.Contracts.TaskChanged>");
             var taskAlertsConsumer = new Hestia.Modules.Tasks.Application.TaskAlertsConsumer(_alertChecks);
             var eventLogOfTaskChanged = new Hestia.Api.Events.EventLog<Hestia.Modules.Tasks.Contracts.TaskChanged>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfTaskChanged);
             

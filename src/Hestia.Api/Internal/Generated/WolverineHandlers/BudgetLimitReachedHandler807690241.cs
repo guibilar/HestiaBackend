@@ -26,6 +26,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var budgetLimitReached = (Hestia.Contracts.Finance.BudgetLimitReached)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.BudgetLimitReached>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.BudgetLimitReached>");
             var financeAlertsConsumer = new Hestia.Modules.Alerts.Application.Finance.FinanceAlertsConsumer(_alertsRunner);
             var eventLogOfBudgetLimitReached = new Hestia.Api.Events.EventLog<Hestia.Contracts.Finance.BudgetLimitReached>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfBudgetLimitReached);
             

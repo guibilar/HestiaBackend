@@ -23,8 +23,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var journalEntryDeleted = (Hestia.Modules.Journal.Contracts.JournalEntryDeleted)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntryDeleted>");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntryDeleted>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntryDeleted>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntryDeleted>");
             var eventLogOfJournalEntryDeleted = new Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntryDeleted>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfJournalEntryDeleted);
             
             // The actual message execution

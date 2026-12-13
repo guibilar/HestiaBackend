@@ -34,6 +34,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var sampleItemCreated = (Hestia.Modules.Sample.Contracts.SampleItemCreated)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Sample.Application.SampleItemCreatedConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Sample.Contracts.SampleItemCreated>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Sample.Application.SampleItemCreatedConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Sample.Contracts.SampleItemCreated>");
             var sampleItemCreatedConsumer = new Hestia.Modules.Sample.Application.SampleItemCreatedConsumer(sampleDbContext, _timeProvider, _loggerOfSampleItemCreatedConsumer);
             var eventLogOfSampleItemCreated = new Hestia.Api.Events.EventLog<Hestia.Modules.Sample.Contracts.SampleItemCreated>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfSampleItemCreated);
             

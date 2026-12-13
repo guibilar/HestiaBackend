@@ -26,6 +26,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var documentLinked = (Hestia.Modules.Documents.Contracts.DocumentLinked)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Home.Application.HomeAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Documents.Contracts.DocumentLinked>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Home.Application.HomeAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Documents.Contracts.DocumentLinked>");
             var homeAlertsConsumer = new Hestia.Modules.Home.Application.HomeAlertsConsumer(_alertChecks);
             var eventLogOfDocumentLinked = new Hestia.Api.Events.EventLog<Hestia.Modules.Documents.Contracts.DocumentLinked>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfDocumentLinked);
             

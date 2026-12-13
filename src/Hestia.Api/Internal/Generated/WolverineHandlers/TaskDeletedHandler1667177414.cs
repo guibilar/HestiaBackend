@@ -41,6 +41,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var taskDeleted = (Hestia.Modules.Tasks.Contracts.TaskDeleted)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Home.Application.ItemLinkCleanupConsumer, Hestia.Modules.People.Application.PersonLinkCleanupConsumer, Hestia.Modules.Tasks.Application.TaskAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Tasks.Contracts.TaskDeleted>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Home.Application.ItemLinkCleanupConsumer, Hestia.Modules.People.Application.PersonLinkCleanupConsumer, Hestia.Modules.Tasks.Application.TaskAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Tasks.Contracts.TaskDeleted>");
             var itemLinkCleanupConsumer = new Hestia.Modules.Home.Application.ItemLinkCleanupConsumer(homeDbContext, _timeProvider, _loggerOfItemLinkCleanupConsumer);
             var personLinkCleanupConsumer = new Hestia.Modules.People.Application.PersonLinkCleanupConsumer(peopleDbContext, _timeProvider, _loggerOfPersonLinkCleanupConsumer);
             var taskAlertsConsumer = new Hestia.Modules.Tasks.Application.TaskAlertsConsumer(_alertChecks);
