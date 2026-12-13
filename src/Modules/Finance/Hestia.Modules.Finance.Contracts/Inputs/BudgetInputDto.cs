@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Domain.Enums;
+using System.Text.Json.Serialization;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 public class BudgetInputDto
 {
@@ -22,9 +22,11 @@ public class BudgetInputDto
     public BudgetPeriod Period { get; set; }
 
     /// <summary>Custom periods only (and required for them): the first day that counts.</summary>
+    [JsonConverter(typeof(CalendarDateConverter))]
     public DateTime? StartDate { get; set; }
 
     /// <summary>Custom periods only (and required for them): the last day that counts, after or on the start.</summary>
+    [JsonConverter(typeof(CalendarDateConverter))]
     public DateTime? EndDate { get; set; }
 
     /// <summary>

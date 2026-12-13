@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Domain.Enums;
+using System.Text.Json.Serialization;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 public class TransactionFilterDto
 {
@@ -11,9 +11,11 @@ public class TransactionFilterDto
     public List<AccountType>? AccountType { get; set; }
     public Guid? AccountId { get; set; }
     public Flow? Flow { get; set; }
+    [JsonConverter(typeof(CalendarDateConverter))]
     public DateTime? StartDate { get; set; }
 
     /// <summary>Inclusive: transactions on this date are returned.</summary>
+    [JsonConverter(typeof(CalendarDateConverter))]
     public DateTime? EndDate { get; set; }
     public string? Description { get; set; }
     public Guid? CategoryId { get; set; }

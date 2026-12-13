@@ -1,6 +1,6 @@
 using Hestia.Platform.Exceptions;
 
-namespace Finance.Domain.Exceptions;
+namespace Hestia.Modules.Finance.Domain.Exceptions;
 
 /// <summary>Saving would store a second copy of a record that must be unique. Returned to clients as 409.</summary>
 public class DuplicateEntityException(string message) : ConflictException(message);

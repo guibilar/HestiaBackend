@@ -19,25 +19,6 @@ public class LinkTests
 {
     private const string People = PeopleHost.People;
 
-    /// <summary>Finance's transaction filter: it finds the transactions in <see cref="Known"/>.</summary>
-    private sealed class Transactions
-    {
-        public HashSet<Guid> Known { get; } = [];
-        public FakeFinance Finance { get; set; } = null!;
-
-        public async Task RespondAsync(HttpContext context)
-        {
-            if (context.Request.Path == "/health/ready")
-            {
-                await context.Response.WriteAsync("Healthy");
-                return;
-            }
-            var body = Finance.Requests.Last(request => request.Target == "/api/Transaction/Filter").Body;
-            var id = JsonDocument.Parse(body).RootElement.GetProperty("transactionId").GetGuid();
-            await context.Response.WriteAsJsonAsync(new { items = Array.Empty<object>(), page = 1, pageSize = 1, totalCount = Known.Contains(id) ? 1 : 0 });
-        }
-    }
-
     private static async Task<T> CreateAsync<T>(PeopleHost host, string url, object body)
     {
         var response = await host.Client.PostAsJsonAsync(url, body, HestiaApiFactory.Json);
@@ -48,12 +29,10 @@ public class LinkTests
     [Fact]
     public async Task Links_ToADocument_ATask_AHomeItem_AndATransaction_AreChecked_AndShown()
     {
-        var transactions = new Transactions();
-        await using var finance = await FakeFinance.StartAsync(transactions.RespondAsync);
-        transactions.Finance = finance;
+        await using var finance = new FakeFinance();
         await using var host = PeopleHost.Start(finance.HostSettings());
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
         var document = await host.UploadDocumentAsync("Marco's card");
         var task = await CreateAsync<TaskDto>(host, "/api/tasks", new CreateTaskRequest("Call Marco"));
         var item = await CreateAsync<ItemDto>(host, "/api/home/items", new CreateItemRequest("Camping stove"));
@@ -67,7 +46,7 @@ public class LinkTests
         var read = await host.GetAsync(person.Person.Id);
         Assert.Equal([PersonLinkKinds.DocumentsDocument, PersonLinkKinds.TasksTask, PersonLinkKinds.HomeItem, PersonLinkKinds.MoneyTransaction],
             read.Links.Select(l => l.Kind));
-        Assert.Single(finance.Requests, r => r.Target == "/api/Transaction/Filter");
+        Assert.Equal(new FinanceCall(FinanceQuery.TransactionExists, transactionId), Assert.Single(finance.Calls));
 
         var byLink = await (await host.Client.GetAsync($"{People}/by-link?kind=Home.Item&id={item.Id}")).ReadAsync<List<PersonSummaryDto>>();
         Assert.Equal([person.Person.Id], byLink.Select(p => p.Id));

@@ -1,9 +1,9 @@
 using System.Globalization;
 using ClosedXML.Excel;
-using Finance.Application.Reports;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Infrastructure.Import;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Infrastructure.Import;
 
 namespace Finance.Cli.Charts;
 

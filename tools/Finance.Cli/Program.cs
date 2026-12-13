@@ -1,11 +1,11 @@
-using Finance.Application.Import;
-using Finance.Application.Reports;
 using Finance.Cli.Charts;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Exceptions;
-using Finance.Infrastructure;
-using Finance.Infrastructure.Import;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Infrastructure;
+using Hestia.Modules.Finance.Infrastructure.Import;
 using Hestia.Platform.Exceptions;
 using Microsoft.Extensions.Configuration;
 

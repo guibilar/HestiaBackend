@@ -1,4 +1,4 @@
-namespace Finance.Application.Abstractions;
+namespace Hestia.Modules.Finance.Application.Abstractions;
 
 /// <summary>
 /// One database transaction around a change that has several saves, so the change and its events (T04) commit together.

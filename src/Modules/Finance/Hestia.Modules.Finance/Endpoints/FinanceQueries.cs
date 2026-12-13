@@ -1,19 +1,14 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Application.Reports;
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
-using FinanceApi.Mapping;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Platform.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FinanceApi;
+namespace Hestia.Modules.Finance.Endpoints;
 
 /// <summary>
-/// <see cref="IFinanceQueries"/> for the other modules: the same services and the same mapping as the controllers.
+/// <see cref="IFinanceQueries"/> for the other modules: the same services and the same mapping as the endpoints.
 /// Each call has its own service scope, and so its own DbContext: a caller can run some calls at the same time (one
 /// DbContext cannot), and the finance change tracker never mixes with the caller's.
 /// </summary>

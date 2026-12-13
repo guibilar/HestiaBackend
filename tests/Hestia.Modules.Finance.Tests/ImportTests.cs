@@ -2,18 +2,15 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
-using Finance.Application.Events;
-using Finance.Application.Import;
-using Finance.Application.Reports;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Exceptions;
-using Finance.Domain.Helpers;
-using Finance.Infrastructure.Import;
 using Hestia.Contracts;
-using Hestia.Contracts.Finance;
+using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Domain.Helpers;
+using Hestia.Modules.Finance.Infrastructure.Import;
 using Hestia.Platform.Exceptions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +19,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 public class ImportTests
 {

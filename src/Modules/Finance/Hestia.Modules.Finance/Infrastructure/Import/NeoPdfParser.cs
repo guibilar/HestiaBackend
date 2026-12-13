@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Finance.Application.Import;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
 using Hestia.Platform.Exceptions;
 
-namespace Finance.Infrastructure.Import;
+namespace Hestia.Modules.Finance.Infrastructure.Import;
 
 /// <summary>
 /// Neo Financial's monthly PDF statements (Savings, Everyday, Chequing): a summary page with the opening and closing

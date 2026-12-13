@@ -1,74 +1,61 @@
 using System.Collections.Concurrent;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
 using Hestia.Modules.Finance.Contracts;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hestia.Testing;
 
 /// <summary>
-/// A stand-in for the Finance module, as the other modules see it: an <see cref="IFinanceQueries"/> that the host uses
-/// in place of the real one (<see cref="HostSettings"/>). A test gives the answers as JSON in the shapes of the finance
-/// API, one per finance path, so each call has a method and a path (for example <c>POST /api/Transaction/Filter</c>
-/// for <see cref="IFinanceQueries.FilterTransactionsAsync"/>). The fake records each call. An answer with a status of
-/// 400 or more is a failed call (<see cref="FakeFinanceException"/>).
-/// <para>A host without a fake has the real Finance module, with no data.</para>
+/// The finance queries (<see cref="IFinanceQueries"/>) for the tests of the other modules: it answers the data that a
+/// test gives it, and records each call. Without data, every answer is empty.
 /// </summary>
+/// <remarks>
+/// It does not filter: <see cref="FilterTransactionsAsync"/> answers <see cref="Transactions"/> as one page, whatever
+/// the criteria. A test gives the rows that finance would answer, and checks the criteria in <see cref="Calls"/>.
+/// Pass <see cref="HostSettings"/> to <see cref="HestiaApiFactory"/>: the host then uses this fake.
+/// </remarks>
 public sealed class FakeFinance : IFinanceQueries, IAsyncDisposable
 {
-    /// <summary>The host setting that holds the id of the fake.</summary>
+    /// <summary>The setting that names the fake of a host.</summary>
     public const string Setting = "Testing:FakeFinance";
 
     private static readonly ConcurrentDictionary<string, FakeFinance> Fakes = new(StringComparer.Ordinal);
-    private static readonly IServiceProvider NoServices = new ServiceCollection().BuildServiceProvider();
-
-    /// <summary>The JSON of the finance API: camel case, enums by name. A filter leaves out the values that it does not set.</summary>
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        // A test answer has only the fields that the test needs.
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver
-        {
-            Modifiers =
-            {
-                type =>
-                {
-                    foreach (var property in type.Properties)
-                    {
-                        property.IsRequired = false;
-                    }
-                }
-            }
-        }
-    };
 
     private readonly string _id = Guid.NewGuid().ToString("N");
-    private readonly ConcurrentQueue<FinanceRequest> _requests = new();
+    private readonly ConcurrentQueue<FinanceCall> _calls = new();
 
-    private FakeFinance(Func<HttpContext, Task> respond)
-    {
-        Respond = respond;
-        Fakes[_id] = this;
-    }
+    public FakeFinance() => Fakes[_id] = this;
 
-    /// <summary>The answer to each call. The default: <see cref="DefaultResponseAsync"/>.</summary>
-    public Func<HttpContext, Task> Respond { get; set; }
+    /// <summary>The page that <see cref="FilterTransactionsAsync"/> answers.</summary>
+    public List<TransactionOutputDto> Transactions { get; set; } = [];
 
-    /// <summary>The calls that reached the fake.</summary>
-    public IReadOnlyList<FinanceRequest> Requests => _requests.ToList();
+    /// <summary>The total count of that answer, when it is more than the rows of the page.</summary>
+    public int? TransactionTotal { get; set; }
 
-    public static Task<FakeFinance> StartAsync(Func<HttpContext, Task>? respond = null) =>
-        Task.FromResult(new FakeFinance(respond ?? DefaultResponseAsync));
+    /// <summary>The transactions that exist (<see cref="TransactionExistsAsync"/>), with the ones in <see cref="Transactions"/>.</summary>
+    public ConcurrentDictionary<Guid, bool> KnownTransactions { get; } = new();
 
-    /// <summary>Settings for <see cref="HestiaApiFactory"/> that put this fake in the place of the Finance module's queries.</summary>
+    public List<BudgetOutputDto> Budgets { get; set; } = [];
+    public List<AccountOutputDto> Accounts { get; set; } = [];
+    public RecurringReport Recurring { get; set; } = new();
+    public UncategorisedReport Uncategorised { get; set; } = new();
+    public ReviewReport Review { get; set; } = new();
+    public MonthlyCategorizedGraphData CurrentMonthSpending { get; set; } = new();
+    public MonthlyCategorizedGraphData MonthlySpending { get; set; } = new();
+    public CashFlowReport CashFlow { get; set; } = new();
+    public NetWorthReport NetWorth { get; set; } = new();
+
+    /// <summary>The queries that throw (<see cref="FinanceQuery"/> names).</summary>
+    public ConcurrentDictionary<string, bool> Failing { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>True: every query throws, as when the finance tables cannot be read.</summary>
+    public bool FailAll { get; set; }
+
+    /// <summary>The calls, in order.</summary>
+    public IReadOnlyList<FinanceCall> Calls => _calls.ToList();
+
+    /// <summary>The criteria of the calls of one query.</summary>
+    public IEnumerable<T> Arguments<T>(string query) => Calls.Where(call => call.Query == query).Select(call => call.Argument).OfType<T>();
+
+    /// <summary>The host settings that make the host use this fake.</summary>
     public Dictionary<string, string?> HostSettings(IReadOnlyDictionary<string, string?>? more = null)
     {
         var settings = new Dictionary<string, string?> { [Setting] = _id };
@@ -79,83 +66,65 @@ public sealed class FakeFinance : IFinanceQueries, IAsyncDisposable
         return settings;
     }
 
-    /// <summary>The fake of these host settings, or null when the host has the real Finance module.</summary>
+    /// <summary>The fake that these host settings name, or null.</summary>
     public static FakeFinance? For(IReadOnlyDictionary<string, string?>? settings) =>
         settings is not null && settings.TryGetValue(Setting, out var id) && id is not null && Fakes.TryGetValue(id, out var fake)
             ? fake
             : null;
 
-    /// <summary>Finance without data: no accounts, and an empty object for each other answer.</summary>
-    public static Task DefaultResponseAsync(HttpContext context)
-    {
-        context.Response.ContentType = "application/json";
-        return context.Response.WriteAsync(context.Request.Path == "/api/Accounts" ? "[]" : "{}");
-    }
-
     public Task<PaginatedList<TransactionOutputDto>> FilterTransactionsAsync(TransactionFilterDto filter, CancellationToken cancellationToken = default) =>
-        CallAsync<PaginatedList<TransactionOutputDto>>("POST", "/api/Transaction/Filter", filter, cancellationToken);
+        Answer(FinanceQuery.FilterTransactions, filter, cancellationToken, () =>
+        {
+            var items = Transactions.ToList();
+            return Page(items, filter.Page, filter.PageSize, TransactionTotal ?? items.Count);
+        });
 
-    public async Task<bool> TransactionExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-        (await FilterTransactionsAsync(new TransactionFilterDto { TransactionId = id, Page = 1, PageSize = 1 }, cancellationToken)).TotalCount > 0;
+    public Task<bool> TransactionExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Answer(FinanceQuery.TransactionExists, id, cancellationToken,
+            () => KnownTransactions.ContainsKey(id) || Transactions.Any(transaction => transaction.Id == id));
 
     public Task<PaginatedList<BudgetOutputDto>> FilterBudgetsAsync(BudgetFilterDto filter, CancellationToken cancellationToken = default) =>
-        CallAsync<PaginatedList<BudgetOutputDto>>("POST", "/api/Budget/Filter", filter, cancellationToken);
+        Answer(FinanceQuery.FilterBudgets, filter, cancellationToken, () =>
+        {
+            var items = Budgets.ToList();
+            return Page(items, filter.Page, filter.PageSize, items.Count);
+        });
 
     public Task<List<AccountOutputDto>> GetAccountsAsync(CancellationToken cancellationToken = default) =>
-        CallAsync<List<AccountOutputDto>>("GET", "/api/Accounts", null, cancellationToken);
+        Answer(FinanceQuery.GetAccounts, null, cancellationToken, () => Accounts.ToList());
 
     public Task<RecurringReport> GetRecurringAsync(CancellationToken cancellationToken = default) =>
-        CallAsync<RecurringReport>("GET", "/api/Reports/recurring", null, cancellationToken);
+        Answer(FinanceQuery.GetRecurring, null, cancellationToken, () => Recurring);
 
     public Task<UncategorisedReport> GetUncategorisedAsync(CancellationToken cancellationToken = default) =>
-        CallAsync<UncategorisedReport>("GET", "/api/Reports/uncategorised", null, cancellationToken);
+        Answer(FinanceQuery.GetUncategorised, null, cancellationToken, () => Uncategorised);
 
-    public Task<ReviewReport> GetReviewAsync(int? year, int? month, CancellationToken cancellationToken = default)
-    {
-        var query = string.Join('&', new[] { year is null ? null : $"year={year}", month is null ? null : $"month={month}" }.Where(part => part is not null));
-        return CallAsync<ReviewReport>("GET", "/api/Reports/review" + (query.Length == 0 ? "" : "?" + query), null, cancellationToken);
-    }
+    public Task<ReviewReport> GetReviewAsync(int? year, int? month, CancellationToken cancellationToken = default) =>
+        Answer(FinanceQuery.GetReview, new ReviewPeriod(year, month), cancellationToken, () => Review);
 
     public Task<MonthlyCategorizedGraphData> GetCurrentMonthSpendingAsync(CancellationToken cancellationToken = default) =>
-        CallAsync<MonthlyCategorizedGraphData>("GET", "/api/Reports/current-month-categorized-graph", null, cancellationToken);
+        Answer(FinanceQuery.GetCurrentMonthSpending, null, cancellationToken, () => CurrentMonthSpending);
 
     public Task<MonthlyCategorizedGraphData> GetMonthlySpendingAsync(CancellationToken cancellationToken = default) =>
-        CallAsync<MonthlyCategorizedGraphData>("GET", "/api/Reports/monthly-categorized-graph", null, cancellationToken);
+        Answer(FinanceQuery.GetMonthlySpending, null, cancellationToken, () => MonthlySpending);
 
     public Task<CashFlowReport> GetCashFlowAsync(CancellationToken cancellationToken = default) =>
-        CallAsync<CashFlowReport>("GET", "/api/Reports/cash-flow", null, cancellationToken);
+        Answer(FinanceQuery.GetCashFlow, null, cancellationToken, () => CashFlow);
 
     public Task<NetWorthReport> GetNetWorthAsync(CancellationToken cancellationToken = default) =>
-        CallAsync<NetWorthReport>("GET", "/api/Reports/net-worth", null, cancellationToken);
+        Answer(FinanceQuery.GetNetWorth, null, cancellationToken, () => NetWorth);
 
-    private async Task<T> CallAsync<T>(string method, string target, object? body, CancellationToken cancellationToken)
+    private Task<T> Answer<T>(string query, object? argument, CancellationToken cancellationToken, Func<T> answer)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var json = body is null ? "" : JsonSerializer.Serialize(body, body.GetType(), Json);
-        _requests.Enqueue(new FinanceRequest(method, target, json));
-
-        var query = target.IndexOf('?', StringComparison.Ordinal);
-        var context = new DefaultHttpContext { RequestServices = NoServices, RequestAborted = cancellationToken };
-        context.Request.Method = method;
-        context.Request.Path = query < 0 ? target : target[..query];
-        context.Request.QueryString = query < 0 ? QueryString.Empty : new QueryString(target[query..]);
-        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(json));
-        if (body is not null)
-        {
-            context.Request.ContentType = "application/json";
-        }
-        using var answer = new MemoryStream();
-        context.Response.Body = answer;
-
-        await Respond(context);
-
-        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
-        {
-            throw new FakeFinanceException(method, target, context.Response.StatusCode);
-        }
-        return JsonSerializer.Deserialize<T>(answer.ToArray(), Json)
-            ?? throw new FakeFinanceException(method, target, context.Response.StatusCode);
+        _calls.Enqueue(new FinanceCall(query, argument));
+        return FailAll || Failing.ContainsKey(query)
+            ? Task.FromException<T>(new FakeFinanceException(query))
+            : Task.FromResult(answer());
     }
+
+    private static PaginatedList<T> Page<T>(List<T> items, int page, int pageSize, int total) =>
+        new() { Items = items, Page = page, PageSize = pageSize, TotalCount = total };
 
     public ValueTask DisposeAsync()
     {
@@ -164,14 +133,27 @@ public sealed class FakeFinance : IFinanceQueries, IAsyncDisposable
     }
 }
 
-/// <summary>A call to the fake.</summary>
-/// <param name="Target">The finance path and query string of the call.</param>
-/// <param name="Body">The filter of the call as JSON (camel case, without the values that are not set), or empty.</param>
-public sealed record FinanceRequest(string Method, string Target, string Body);
-
-/// <summary>A finance call that failed: the test answered with a status of 400 or more.</summary>
-public sealed class FakeFinanceException(string method, string target, int status)
-    : Exception($"The fake finance answered {status} to {method} {target}.")
+/// <summary>The names of the finance queries, for <see cref="FakeFinance.Failing"/> and <see cref="FinanceCall.Query"/>.</summary>
+public static class FinanceQuery
 {
-    public int Status { get; } = status;
+    public const string FilterTransactions = nameof(IFinanceQueries.FilterTransactionsAsync);
+    public const string TransactionExists = nameof(IFinanceQueries.TransactionExistsAsync);
+    public const string FilterBudgets = nameof(IFinanceQueries.FilterBudgetsAsync);
+    public const string GetAccounts = nameof(IFinanceQueries.GetAccountsAsync);
+    public const string GetRecurring = nameof(IFinanceQueries.GetRecurringAsync);
+    public const string GetUncategorised = nameof(IFinanceQueries.GetUncategorisedAsync);
+    public const string GetReview = nameof(IFinanceQueries.GetReviewAsync);
+    public const string GetCurrentMonthSpending = nameof(IFinanceQueries.GetCurrentMonthSpendingAsync);
+    public const string GetMonthlySpending = nameof(IFinanceQueries.GetMonthlySpendingAsync);
+    public const string GetCashFlow = nameof(IFinanceQueries.GetCashFlowAsync);
+    public const string GetNetWorth = nameof(IFinanceQueries.GetNetWorthAsync);
 }
+
+/// <summary>One call of a finance query: its name (<see cref="FinanceQuery"/>) and its criteria (a filter, an id, a period, or null).</summary>
+public sealed record FinanceCall(string Query, object? Argument);
+
+/// <summary>The period of a review query.</summary>
+public sealed record ReviewPeriod(int? Year, int? Month);
+
+/// <summary>The failure of a query that a test made fail.</summary>
+public sealed class FakeFinanceException(string query) : Exception($"The fake finance failed {query} on purpose.");

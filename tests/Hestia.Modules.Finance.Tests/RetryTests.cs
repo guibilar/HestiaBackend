@@ -2,12 +2,10 @@ using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Application.Events;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Infrastructure.Persistence;
-using Hestia.Contracts.Finance;
+using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>
 /// A change with its events is one database transaction (T04), which the retrying execution strategy runs

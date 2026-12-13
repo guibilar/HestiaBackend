@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Timeline.Contracts;
 using Hestia.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +33,6 @@ public class TimelineTests
         public required HestiaApiFactory Factory { get; init; }
         public required TestClock Clock { get; init; }
         public required FakeFinance Finance { get; init; }
-        public required FinanceData Data { get; init; }
         public HttpClient Client => _client ??= Factory.CreateClient();
         private HttpClient? _client;
 
@@ -62,21 +62,18 @@ public class TimelineTests
 
     private sealed record CreatedPerson(Created Person);
 
-    private static async Task<Host> StartAsync(Action<FinanceData>? finance = null)
+    private static Host Start(Action<FakeFinance>? finance = null)
     {
-        var data = new FinanceData();
-        data.Answers["POST /api/Transaction/Filter"] = new
+        var fake = new FakeFinance
         {
-            items = new object[]
-            {
-                Transaction("0199b0b0-0000-7000-8000-000000000001", "2026-10-10T00:00:00Z", "COSTCO", -142.18m, "Groceries"),
-                Transaction("0199b0b0-0000-7000-8000-000000000002", "2026-10-02T00:00:00Z", "PAYROLL", 2400m, "Salary"),
-            },
-            page = 1, pageSize = 1000, totalCount = 2
+            Transactions =
+            [
+                FinanceData.Transaction(Guid.Parse("0199b0b0-0000-7000-8000-000000000001"), FinanceData.Utc(2026, 10, 10), "COSTCO", -142.18m, "Groceries", "CIBC Visa"),
+                FinanceData.Transaction(Guid.Parse("0199b0b0-0000-7000-8000-000000000002"), FinanceData.Utc(2026, 10, 2), "PAYROLL", 2400m, "Salary", "CIBC Visa")
+            ],
+            Review = new ReviewReport { Spending = 1234.5m, Purchases = 41, NoSpendDays = 6 }
         };
-        data.Answers["GET /api/Reports/review"] = new { spending = 1234.5m, purchases = 41, noSpendDays = 6 };
-        finance?.Invoke(data);
-        var fake = await FakeFinance.StartAsync(data.RespondAsync);
+        finance?.Invoke(fake);
         var clock = new TestClock(Noon);
         var settings = fake.HostSettings(new Dictionary<string, string?>
         {
@@ -88,14 +85,8 @@ public class TimelineTests
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(clock);
         });
-        return new Host { Factory = factory, Clock = clock, Finance = fake, Data = data };
+        return new Host { Factory = factory, Clock = clock, Finance = fake };
     }
-
-    private static object Transaction(string id, string date, string description, decimal amount, string category) => new
-    {
-        id, date, description, amount, category = new { id = Guid.NewGuid(), name = category }, accountName = "CIBC Visa",
-        accountId = Guid.NewGuid(), hidden = false, tags = Array.Empty<object>()
-    };
 
     private static async Task SeedAsync(Host host)
     {
@@ -125,7 +116,7 @@ public class TimelineTests
     [Fact]
     public async Task TheTimeline_MergesEveryModule_DayByDay_NewestFirst()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
         await SeedAsync(host);
 
         var timeline = await host.TimelineAsync();
@@ -159,15 +150,14 @@ public class TimelineTests
         Assert.Equal(("contact", "Coffee with Marco Silva", "New job", (DateTimeOffset?)null), (contact.Kind, contact.Title, contact.Text, contact.At));
 
         // Finance got the days of the page, as the signed-in user.
-        var request = host.Finance.Requests.Single(r => r.Target == "/api/Transaction/Filter" && r.Body.Contains("startDate"));
-        Assert.Contains("\"startDate\":\"2026-10-04T00:00:00Z\"", request.Body);
-        Assert.Contains("\"endDate\":\"2026-10-10T00:00:00Z\"", request.Body);
+        var filter = host.Finance.Arguments<TransactionFilterDto>(FinanceQuery.FilterTransactions).Single(f => f.StartDate is not null);
+        Assert.Equal((FinanceData.Utc(2026, 10, 4), FinanceData.Utc(2026, 10, 10)), (filter.StartDate, filter.EndDate));
     }
 
     [Fact]
     public async Task ThePreviousPage_EndsTheDayBeforeEarlier_AndHasTheMonthReview()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
 
         var page = await host.TimelineAsync("?before=2026-10-04&days=7");
 
@@ -176,7 +166,7 @@ public class TimelineTests
         var review = Assert.Single(october1.Entries);
         Assert.Equal(("money.month-review.2026-09", "September in review", "41 purchases, 6 days without spending", (decimal?)-1234.5m,
             "/money/review?year=2026&month=9"), (review.Id, review.Title, review.Text, review.Amount, review.Link));
-        Assert.Contains(host.Finance.Requests, r => r.Target == "/api/Reports/review?year=2026&month=9");
+        Assert.Contains(new FinanceCall(FinanceQuery.GetReview, new ReviewPeriod(2026, 9)), host.Finance.Calls);
         // The transaction of Oct 2 is on this page; the one of today is not (finance gave it, but it is outside the days).
         Assert.Contains(page.Days.SelectMany(d => d.Entries), e => e.Title == "PAYROLL");
         Assert.DoesNotContain(page.Days.SelectMany(d => d.Entries), e => e.Title == "COSTCO");
@@ -185,7 +175,7 @@ public class TimelineTests
     [Fact]
     public async Task Earlier_SkipsTheDaysWithoutEntries()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
 
         // Oct 8 to 10: COSTCO. Before it, the latest entry is PAYROLL on Oct 2, so the next page ends on Oct 2.
         var page = await host.TimelineAsync("?days=3");
@@ -195,14 +185,14 @@ public class TimelineTests
         Assert.Equal(new DateOnly(2026, 10, 2), next.Days[0].Day);
         Assert.Contains(next.Days[0].Entries, e => e.Title == "PAYROLL");
         // Finance was asked for the latest transaction before the page: one, up to the day before it.
-        Assert.Contains(host.Finance.Requests, r => r.Target == "/api/Transaction/Filter" && r.Body.Contains("\"pageSize\":1")
-            && r.Body.Contains("\"endDate\":\"2026-10-07T00:00:00Z\"") && !r.Body.Contains("startDate"));
+        Assert.Contains(host.Finance.Arguments<TransactionFilterDto>(FinanceQuery.FilterTransactions),
+            f => f.PageSize == 1 && f.EndDate == FinanceData.Utc(2026, 10, 7) && f.StartDate is null);
     }
 
     [Fact]
     public async Task NothingEarlier_HasEarlierIsFalse()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
 
         // Sep 29 to Oct 1 (the review of September). No module has anything before it.
         var page = await host.TimelineAsync("?before=2026-10-02&days=3");
@@ -214,7 +204,7 @@ public class TimelineTests
     [Fact]
     public async Task ASourceThatFails_MayHaveMore_SoThereIsSomethingEarlier()
     {
-        await using var host = await StartAsync(data => data.Failures["POST /api/Transaction/Filter"] = 502);
+        await using var host = Start(fake => fake.Failing[FinanceQuery.FilterTransactions] = true);
 
         var page = await host.TimelineAsync("?before=2026-10-02&days=3");
 
@@ -225,7 +215,7 @@ public class TimelineTests
     [Fact]
     public async Task AMonthWithoutPurchasesOrSpending_HasNoReview()
     {
-        await using var host = await StartAsync(data => data.Answers["GET /api/Reports/review"] = new { spending = 0m, purchases = 0, noSpendDays = 30 });
+        await using var host = Start(fake => fake.Review = new ReviewReport { NoSpendDays = 30 });
 
         var page = await host.TimelineAsync("?before=2026-10-04&days=7");
 
@@ -236,7 +226,7 @@ public class TimelineTests
     [Fact]
     public async Task EveryModule_SaysItsLatestDayBefore()
     {
-        await using var host = await StartAsync(data => data.Answers["POST /api/Transaction/Filter"] = new { items = Array.Empty<object>(), totalCount = 0 });
+        await using var host = Start(fake => fake.Transactions = []);
         await SeedAsync(host);
 
         // The seed is on Oct 8 (contact), Oct 9 (person, document, item, task) and Oct 10 (journal).
@@ -259,7 +249,7 @@ public class TimelineTests
     [Fact]
     public async Task OneModule_AndAPageAfterToday_EndsToday()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
         await SeedAsync(host);
 
         var money = await host.TimelineAsync("?module=money&before=2026-12-01&days=3");
@@ -272,7 +262,7 @@ public class TimelineTests
     [Fact]
     public async Task FinanceDown_FailsMoneyOnly()
     {
-        await using var host = await StartAsync(data => data.Failures["POST /api/Transaction/Filter"] = 502);
+        await using var host = Start(fake => fake.Failing[FinanceQuery.FilterTransactions] = true);
         await SeedAsync(host);
 
         var timeline = await host.TimelineAsync();
@@ -286,7 +276,7 @@ public class TimelineTests
     [Fact]
     public async Task AReviewThatDoesNotLoad_MakesMoneyPartial()
     {
-        await using var host = await StartAsync(data => data.Failures["GET /api/Reports/review"] = 502);
+        await using var host = Start(fake => fake.Failing[FinanceQuery.GetReview] = true);
 
         var page = await host.TimelineAsync("?before=2026-10-04");
 
@@ -303,7 +293,7 @@ public class TimelineTests
     [InlineData("?before=0001-01-05&days=7")]
     public async Task BadParameters_Are400(string query)
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
 
         Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.GetAsync($"/api/timeline{query}")).StatusCode);
     }
@@ -311,7 +301,7 @@ public class TimelineTests
     [Fact]
     public async Task AReadOnlyUser_ReadsTheTimeline()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
         host.Client.DefaultRequestHeaders.Add(TestSignIn.ReadOnlyHeader, "yes");
 
         Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync("/api/timeline")).StatusCode);

@@ -1,7 +1,7 @@
-using Finance.Domain.Entities;
-using Finance.Domain.Helpers;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Helpers;
 
-namespace Finance.Application.Import;
+namespace Hestia.Modules.Finance.Application.Import;
 
 /// <summary>Picks a transaction's category from the category rules: the first rule whose keyword the description contains.</summary>
 public class CategoryMatcher

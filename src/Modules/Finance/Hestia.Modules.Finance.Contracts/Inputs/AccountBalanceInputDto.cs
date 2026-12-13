@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>An account's balance at the end of a day, as its bank or broker shows it.</summary>
 public class AccountBalanceInputDto

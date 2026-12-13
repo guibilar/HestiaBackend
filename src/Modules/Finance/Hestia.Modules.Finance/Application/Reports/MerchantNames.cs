@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Import;
 
-namespace Finance.Application.Reports;
+namespace Hestia.Modules.Finance.Application.Reports;
 
 /// <summary>Who a bank description is from, so the charges of one merchant group together whatever store or reference they carry.</summary>
 public static partial class MerchantNames

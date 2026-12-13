@@ -1,4 +1,4 @@
-namespace Finance.Domain.Entities;
+namespace Hestia.Modules.Finance.Domain.Entities;
 
 /// <summary>
 /// A category a budget counts by itself: its spending in the budget's period needs no linking. The category is the key,

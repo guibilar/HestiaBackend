@@ -1,6 +1,4 @@
 using System.Globalization;
-using global::Finance.Contracts.Inputs;
-using global::Finance.Contracts.Outputs;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Timeline.Contracts;
 using Microsoft.Extensions.Logging;

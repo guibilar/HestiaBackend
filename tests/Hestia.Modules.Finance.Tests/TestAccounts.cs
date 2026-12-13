@@ -1,8 +1,8 @@
-using Finance.Application.Import;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>The accounts every database starts with, one per kind.</summary>
 public static class TestAccounts

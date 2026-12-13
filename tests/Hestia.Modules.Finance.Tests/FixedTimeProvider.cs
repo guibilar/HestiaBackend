@@ -1,4 +1,4 @@
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 public class FixedTimeProvider(DateTimeOffset now) : TimeProvider
 {

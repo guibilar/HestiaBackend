@@ -1,13 +1,13 @@
-using Finance.Application.Abstractions;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Exceptions;
-using Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Hestia.Platform.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Finance.Infrastructure.Repositories;
+namespace Hestia.Modules.Finance.Infrastructure.Repositories;
 
 public class BaseRepository<T>(FinanceDbContext dbContext) : IBaseRepository<T> where T : BaseEntity
 {

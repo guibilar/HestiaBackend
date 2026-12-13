@@ -1,6 +1,5 @@
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Outputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 public class BudgetOutputDto
 {

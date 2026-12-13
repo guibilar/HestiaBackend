@@ -1,6 +1,6 @@
-using Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Models;
+namespace Hestia.Modules.Finance.Application.Models;
 
 /// <param name="Balance">The latest balance entered, if any.</param>
 /// <param name="Deposited">This year's money in counted as transfers (for a registered plan: contributions).</param>

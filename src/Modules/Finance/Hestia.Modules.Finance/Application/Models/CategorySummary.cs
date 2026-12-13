@@ -1,6 +1,6 @@
-using Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Models;
+namespace Hestia.Modules.Finance.Application.Models;
 
 /// <param name="TransactionCount">
 /// The ones the transactions list shows. Deleted (hidden) ones are left out, though deleting the category moves them too.

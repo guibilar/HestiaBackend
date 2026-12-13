@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Finance.Contracts.Outputs;
 
-namespace Finance.Contracts.Reports;
+namespace Hestia.Modules.Finance.Contracts;
 
 public class MonthlyCategorizedGraphData
 {

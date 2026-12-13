@@ -1,7 +1,7 @@
-using Finance.Application.Import;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Contracts;
 
-namespace Finance.Application.Abstractions;
+namespace Hestia.Modules.Finance.Application.Abstractions;
 
 /// <summary>Turns a bank statement export into its rows, before any rules are applied.</summary>
 public interface IStatementParser

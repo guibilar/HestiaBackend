@@ -1,14 +1,13 @@
 using System.Globalization;
-using Finance.Application.Abstractions;
-using Finance.Application.Models;
-using Finance.Application.Reports;
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Reports;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Helpers;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Helpers;
 
-namespace Finance.Application.Services;
+namespace Hestia.Modules.Finance.Application.Services;
 
 /// <summary>Where this month's spending is heading: what is spent, the payments still due, and usual spending for the days left.</summary>
 public class ForecastService(

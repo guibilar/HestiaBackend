@@ -1,18 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Contracts.Outputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Infrastructure.Persistence;
-using Hestia.Contracts.Finance;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Categories as data: added, renamed, recoloured and deleted, with everything that uses them following.</summary>
 public class CategoryTests

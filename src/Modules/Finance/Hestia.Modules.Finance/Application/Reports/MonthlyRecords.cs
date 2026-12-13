@@ -1,4 +1,4 @@
-namespace Finance.Application.Reports;
+namespace Hestia.Modules.Finance.Application.Reports;
 
 public class MonthlyRecords
 {

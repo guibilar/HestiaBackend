@@ -1,10 +1,10 @@
-using Finance.Application.Events;
-using Finance.Application.Reports;
-using Finance.Application.Services;
-using Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Application.Services;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Finance.Application;
+namespace Hestia.Modules.Finance.Application;
 
 public static class DependencyInjection
 {

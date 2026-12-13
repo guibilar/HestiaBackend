@@ -1,4 +1,3 @@
-using global::Finance.Contracts.Inputs;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Search.Contracts;
 

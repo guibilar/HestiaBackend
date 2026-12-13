@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>
 /// A manually entered transaction. Date, description, amount, type and account are required: an omitted value

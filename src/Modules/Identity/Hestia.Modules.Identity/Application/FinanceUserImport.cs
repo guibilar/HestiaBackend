@@ -11,7 +11,7 @@ namespace Hestia.Modules.Identity.Application;
 /// again once.
 /// <para>
 /// Input: one JSON object per line on standard input, with the columns of the finance table "AspNetUsers"
-/// (at least "UserName" and "PasswordHash"). The README shows the psql command that writes them.
+/// (at least "UserName" and "PasswordHash"). docs/sign-in.md shows the psql command that writes them.
 /// </para>
 /// <para>
 /// A new account keeps its finance id. An account that exists gets the finance password hash. Both get a new security
@@ -63,7 +63,7 @@ public sealed class FinanceUserImport : IModuleCommand
 
         if (accounts.Count == 0)
         {
-            await output.WriteLineAsync("No accounts on standard input. Nothing was imported. See the README, section \"Sign-in\".");
+            await output.WriteLineAsync("No accounts on standard input. Nothing was imported. See docs/sign-in.md.");
             return 1;
         }
 

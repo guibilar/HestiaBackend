@@ -1,6 +1,6 @@
-using Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Abstractions;
+namespace Hestia.Modules.Finance.Application.Abstractions;
 
 public interface ICategoryRuleRepository : IBaseRepository<CategoryRule>
 {

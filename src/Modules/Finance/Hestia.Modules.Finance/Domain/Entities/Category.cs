@@ -1,4 +1,4 @@
-namespace Finance.Domain.Entities;
+namespace Hestia.Modules.Finance.Domain.Entities;
 
 /// <summary>What a transaction was spent on. Categories are data: added, renamed, recoloured and deleted in the app.</summary>
 public class Category : BaseEntity

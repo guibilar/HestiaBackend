@@ -69,7 +69,7 @@ HESTIA_TEST_POSTGRES=container dotnet test
 
 ## 6. Events (when the module has them)
 
-A module event tells other modules that something changed (D7). See the README, section "Events".
+A module event tells other modules that something changed (D7). See [events.md](events.md).
 
 1. Put the event in the `.Contracts` project: a `sealed record` that implements `IIntegrationEvent`, with these two
    properties. Example: `SampleItemCreated`.
@@ -144,14 +144,14 @@ A module event tells other modules that something changed (D7). See the README, 
      stays, so the data changes once.
    - **Retries (T52):** a database failure (`DbUpdateException`, a transient PostgreSQL error) gets 3 more tries after
      0.1 s, 0.5 s, and 2 s. Other errors get no retry. A retry runs all consumers of the event again, so each consumer
-     that changes data must use the inbox. See the README, "Consumer retries".
+     that changes data must use the inbox. See "Consumer retries" in [events.md](events.md).
 6. In tests, each `HestiaApiFactory` records what the consumers get: `await factory.Events.WaitForAsync<DocumentAdded>()`.
    Add a test that delivers the same event twice and checks that the data changed once. Example:
    `tests/Hestia.Modules.Sample.Tests/IdempotentConsumerTests.cs`.
 
 ## 7. Tiles on Today (when the module has them)
 
-The Today screen shows cards from all modules (T08, see the README, section "Today"). A tile (a headline number) comes
+The Today screen shows cards from all modules (T08, see [today.md](today.md)). A tile (a headline number) comes
 from a Today provider. A "Needs attention" item is an alert: see step 8.
 
 1. In the internal `.csproj`, add a `ProjectReference` to `Hestia.Modules.Today.Contracts`.
@@ -188,7 +188,7 @@ so the list and the search agree. `Order` is your place (Money is 0). Register i
 
 ## 8. "Needs attention" items: alerts (when the module has them)
 
-The Alerts module (T15, see the README, section "Alerts") keeps one list of the things that need attention, from all
+The Alerts module (T15, see [alerts.md](alerts.md)) keeps one list of the things that need attention, from all
 modules. Today shows it, and the clients can poll it. The Documents module is the example (`DocumentExpiryAlerts`,
 `DocumentAlertsConsumer`).
 

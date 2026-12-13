@@ -1,4 +1,4 @@
-namespace Finance.Domain.Enums;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>What a transaction means for the reports, whichever account it is on.</summary>
 public enum Flow

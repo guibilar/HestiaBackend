@@ -1,8 +1,8 @@
-using Finance.Application.Models;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Services.Interfaces;
+namespace Hestia.Modules.Finance.Application.Services.Interfaces;
 
 /// <summary>The category rules used at import and by re-applying the rules; positions always run 0..n-1.</summary>
 public interface ICategoryRuleService

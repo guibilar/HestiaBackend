@@ -1,13 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Budgets for a merchant, and for a year or a stretch of days: spending counts by itself, without linking.</summary>
 public class BudgetMerchantTests

@@ -41,8 +41,7 @@ public sealed class TodayAgendaTests
     [Fact]
     public async Task Today_HasYourDay_TheNextDays_AndOnThisDay()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = await HostAsync(finance);
         var client = factory.CreateClient();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(FinanceData.TimeZone);
@@ -78,8 +77,7 @@ public sealed class TodayAgendaTests
     [Fact]
     public async Task AnEmptyDay_HasAnEmptyAgenda_AndNoMemories()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = await HostAsync(finance);
 
         var today = await (await factory.CreateClient().GetAsync("/api/today")).ReadAsync<TodayDto>();

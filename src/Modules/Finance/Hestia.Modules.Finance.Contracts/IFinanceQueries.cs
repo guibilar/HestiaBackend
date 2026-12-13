@@ -1,7 +1,3 @@
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
 
 namespace Hestia.Modules.Finance.Contracts;
 

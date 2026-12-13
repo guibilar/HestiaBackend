@@ -26,37 +26,10 @@ public class LinkTests
     private const string MoneyKind = ItemLinkKinds.MoneyTransaction;
     private const string HomeItem = "Home.Item";
 
-    /// <summary>Finance's transaction filter: it finds the transactions in <see cref="Known"/>.</summary>
-    private sealed class Transactions
+    private static (HomeHost Host, FakeFinance Finance) Start()
     {
-        public HashSet<Guid> Known { get; } = [];
-        public int Status { get; set; } = StatusCodes.Status200OK;
-        public FakeFinance Finance { get; set; } = null!;
-
-        public async Task RespondAsync(HttpContext context)
-        {
-            if (context.Request.Path == "/health/ready")
-            {
-                await context.Response.WriteAsync("Healthy");
-                return;
-            }
-            if (Status != StatusCodes.Status200OK)
-            {
-                context.Response.StatusCode = Status;
-                return;
-            }
-            var body = Finance.Requests.Last(request => request.Target == "/api/Transaction/Filter").Body;
-            var id = JsonDocument.Parse(body).RootElement.GetProperty("transactionId").GetGuid();
-            await context.Response.WriteAsJsonAsync(new { items = Array.Empty<object>(), page = 1, pageSize = 1, totalCount = Known.Contains(id) ? 1 : 0 });
-        }
-    }
-
-    private static async Task<(HomeHost Host, FakeFinance Finance, Transactions Transactions)> StartAsync()
-    {
-        var transactions = new Transactions();
-        var finance = await FakeFinance.StartAsync(transactions.RespondAsync);
-        transactions.Finance = finance;
-        return (HomeHost.Start(finance.HostSettings()), finance, transactions);
+        var finance = new FakeFinance();
+        return (HomeHost.Start(finance.HostSettings()), finance);
     }
 
     private static async Task<TaskDto> CreateTaskAsync(HomeHost host, CreateTaskRequest request)
@@ -69,7 +42,7 @@ public class LinkTests
     [Fact]
     public async Task ALink_ToADocument_IsChecked_Stored_AndShownWithTheItem()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var receipt = await host.UploadDocumentAsync("Dishwasher receipt");
@@ -82,7 +55,7 @@ public class LinkTests
         var link = await response.ReadAsync<ItemLinkDto>();
         Assert.Equal((DocumentKind, receipt.Id.ToString("D")), (link.Kind, link.TargetId));
         Assert.Equal($"{Items}/{item.Id}/links/{link.Id}", response.Headers.Location?.OriginalString);
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
         var changed = await host.Factory.Events.WaitForAsync<ItemChanged>(e => e.ItemId == item.Id && e.Change == ItemChange.Links);
         Assert.Equal("Dishwasher", changed.Name);
         var after = await host.GetAsync(item.Id);
@@ -96,25 +69,23 @@ public class LinkTests
     [Fact]
     public async Task ALink_ToATransaction_IsCheckedWithFinance_AsTheSignedInUser()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
         var item = await host.CreateAsync("Laptop");
 
         var response = await host.Client.PostAsJsonAsync($"{Items}/{item.Id}/links", new CreateItemLinkRequest(MoneyKind, transactionId.ToString()));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var request = Assert.Single(finance.Requests);
-        Assert.Equal(("POST", "/api/Transaction/Filter"), (request.Method, request.Target));
-        Assert.Equal(transactionId, JsonDocument.Parse(request.Body).RootElement.GetProperty("transactionId").GetGuid());
+        Assert.Equal(new FinanceCall(FinanceQuery.TransactionExists, transactionId), Assert.Single(finance.Calls));
     }
 
     [Fact]
     public async Task ALink_ThatCannotBeMade_IsABadRequest_OrNotFound_AndAnErrorWhenFinanceFails()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var item = await host.CreateAsync("Laptop");
@@ -129,7 +100,7 @@ public class LinkTests
         Assert.Equal(HttpStatusCode.NotFound, (await host.Client.PostAsJsonAsync($"{Items}/{Guid.NewGuid()}/links",
             new CreateItemLinkRequest(DocumentKind, Guid.NewGuid().ToString()))).StatusCode);
 
-        transactions.Status = StatusCodes.Status503ServiceUnavailable;
+        finance.FailAll = true;
         Assert.Equal(HttpStatusCode.InternalServerError, (await host.Client.PostAsJsonAsync(links,
             new CreateItemLinkRequest(MoneyKind, Guid.NewGuid().ToString()))).StatusCode);
         Assert.Empty((await host.GetAsync(item.Id)).Links);
@@ -138,7 +109,7 @@ public class LinkTests
     [Fact]
     public async Task Create_WithLinks_ChecksThemAll_BeforeItStoresTheItem()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var manual = await host.UploadDocumentAsync("Manual");
@@ -161,7 +132,7 @@ public class LinkTests
     [Fact]
     public async Task TheItem_ShowsItsDocumentsAndTasks_FromBothSidesOfTheLink()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var item = await host.CreateAsync("Furnace");
@@ -226,7 +197,7 @@ public class LinkTests
     [Fact]
     public async Task DocumentsAndTasks_CheckTheirHomeItemLinks()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var document = await host.UploadDocumentAsync("Receipt");
@@ -238,13 +209,13 @@ public class LinkTests
             new CreateDocumentLinkRequest(HomeItem, "1")), "targetId");
         await HomeHost.AssertBadRequestAsync(await host.Client.PostAsJsonAsync($"/api/tasks/{task.Id}/links",
             new CreateTaskLinkRequest(HomeItem, Guid.NewGuid().ToString())), "targetId");
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
     }
 
     [Fact]
     public async Task ADeletedItem_LosesTheLinksOfDocumentsAndTasks_AndTheyStay()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var item = await host.CreateAsync("Washer");
@@ -270,7 +241,7 @@ public class LinkTests
     [Fact]
     public async Task ADeletedDocumentOrTask_LosesItsItemLinks_AndTheItemStays()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var document = await host.UploadDocumentAsync("Receipt");
@@ -295,7 +266,7 @@ public class LinkTests
     [Fact]
     public async Task TheSameDeleteEvent_Twice_ChangesTheLinksOnce()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var item = await host.CreateAsync("Kettle");
@@ -323,7 +294,7 @@ public class LinkTests
     [Fact]
     public async Task TheSameItemDeleted_Twice_ChangesTheDocumentAndTaskLinksOnce()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var item = await host.CreateAsync("Kettle");

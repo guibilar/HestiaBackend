@@ -1,6 +1,6 @@
-using Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Import;
 
-namespace Finance.Application.Services.Interfaces;
+namespace Hestia.Modules.Finance.Application.Services.Interfaces;
 
 public interface IStatementImportService
 {

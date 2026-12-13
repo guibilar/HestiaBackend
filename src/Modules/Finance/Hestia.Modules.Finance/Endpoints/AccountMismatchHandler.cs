@@ -1,9 +1,9 @@
-using Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Domain.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace FinanceApi;
+namespace Hestia.Modules.Finance.Endpoints;
 
 /// <summary>
 /// The answer to a statement that does not look like the account's (<see cref="AccountMismatchException"/>): 409 with

@@ -1,18 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Application.Import;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Exceptions;
-using Finance.Infrastructure.Import;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Infrastructure.Import;
 using Hestia.Platform.Exceptions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using static FinanceTests.NeoStatementPdf;
+using static Hestia.Modules.Finance.Tests.NeoStatementPdf;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Neo's monthly PDF statements, read into a Neo account as its CSV exports are.</summary>
 public class NeoPdfImportTests

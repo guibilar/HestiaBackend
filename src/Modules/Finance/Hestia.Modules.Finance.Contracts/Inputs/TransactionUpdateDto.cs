@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>
 /// The parts of a transaction that can be corrected after import. Date, amount and account come from the bank,

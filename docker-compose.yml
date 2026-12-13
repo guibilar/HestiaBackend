@@ -85,7 +85,7 @@ services:
 
   # Dumps the database when it starts and every night (docker/backup.sh), into the Docker volume
   # "hestia_backups". Restore with docker/restore.sh. A backup on the same disk does not survive the
-  # disk: copy the dumps somewhere else too (see "Backups" in the README).
+  # disk: copy the dumps somewhere else too (see "Backups" in docs/deployment.md).
   backup:
     # Same image as the database, so pg_dump always matches the server version (17).
     image: postgres:17

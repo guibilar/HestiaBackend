@@ -1,7 +1,7 @@
 using System.Net.Http.Json;
 using Hestia.Api.Events;
 using Hestia.Contracts;
-using Hestia.Contracts.Finance;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Sample.Application;
 using Hestia.Modules.Sample.Contracts;
 using Hestia.Modules.Sample.Domain;
@@ -149,8 +149,8 @@ public class ModuleEventTests
         var types = HestiaEvents.EventTypes(ModuleLoader.Discover());
 
         Assert.Contains(typeof(SampleItemCreated), types);
-        Assert.Contains(typeof(Hestia.Contracts.Finance.TransactionsImported), types);
-        Assert.Contains(typeof(Hestia.Contracts.Finance.BudgetLimitReached), types);
+        Assert.Contains(typeof(Hestia.Modules.Finance.Contracts.TransactionsImported), types);
+        Assert.Contains(typeof(Hestia.Modules.Finance.Contracts.BudgetLimitReached), types);
     }
 
     [Fact]

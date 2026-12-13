@@ -1,4 +1,4 @@
-namespace Finance.Application.Models;
+namespace Hestia.Modules.Finance.Application.Models;
 
 /// <param name="Count">Transactions whose category the rule would change.</param>
 /// <param name="Examples">A few of their descriptions.</param>

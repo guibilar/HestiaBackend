@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Hestia.Modules.Alerts.Contracts;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Today.Contracts;
 using Hestia.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -78,20 +79,19 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task WithoutSignIn_Is401()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = new HestiaApiFactory(finance.HostSettings(), signedIn: false);
 
         var response = await factory.CreateClient().GetAsync(Today);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
     }
 
     [Fact]
     public async Task FinanceCards_MatchTheWebDashboard_ForTheSameData()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Host(finance, FinanceData.Now);
 
         var today = await GetTodayAsync(factory.CreateClient());
@@ -157,28 +157,22 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task TheTiles_AndTheAlerts_ReadTheirReports_AndTheBudgetQueryAsksForAllActiveBudgets()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Host(finance);
 
         await GetTodayAsync(factory.CreateClient());
 
         // The tiles read their reports. T15: the attention items come from the Alerts module, which reads its own.
-        Assert.Equal(FinanceData.TilePaths.Concat(FinanceData.AlertPaths).Order(),
-            finance.Requests.Select(r => $"{r.Method} {r.Target}").Order());
-        Assert.All(finance.Requests.Where(r => r.Method == "POST"), request =>
-        {
-            var filter = JsonDocument.Parse(request.Body).RootElement;
-            Assert.Equal(("Active", 1, 1000),
-                (filter.GetProperty("status").GetString(), filter.GetProperty("page").GetInt32(), filter.GetProperty("pageSize").GetInt32()));
-        });
+        Assert.Equal(FinanceData.TileQueries.Concat(FinanceData.AlertQueries).Order(),
+            finance.Calls.Select(call => call.Query).Order());
+        Assert.All(finance.Arguments<BudgetFilterDto>(FinanceQuery.FilterBudgets), filter =>
+            Assert.Equal((Status.Active, 1, 1000), (filter.Status, filter.Page, filter.PageSize)));
     }
 
     [Fact]
     public async Task AReadOnlyUser_CanCallIt()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Host(finance);
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add(TestSignIn.ReadOnlyHeader, "yes");
@@ -186,17 +180,16 @@ public sealed class TodayEndpointTests
         var today = await GetTodayAsync(client);
 
         Assert.Equal(TodayModuleStatus.Complete, Assert.Single(today.Modules).Status);
-        Assert.NotEmpty(finance.Requests);
+        Assert.NotEmpty(finance.Calls);
         Assert.Contains(today.Cards, card => card.Type == TodayCardType.Attention);
     }
 
     [Fact]
     public async Task OneReportFails_ItsTileHasNoValue_AndTheOtherCardsStay()
     {
-        var data = new FinanceData();
-        data.Failures["GET /api/Reports/net-worth"] = 500;
-        data.Failures["GET /api/Reports/recurring"] = 503;
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
+        finance.Failing[FinanceQuery.GetNetWorth] = true;
+        finance.Failing[FinanceQuery.GetRecurring] = true;
         await using var factory = Host(finance, FinanceData.Now);
 
         var today = await GetTodayAsync(factory.CreateClient());
@@ -214,12 +207,8 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task FinanceDown_TheMoneyModuleFails_AndTheAnswerIsStill200()
     {
-        var data = new FinanceData();
-        foreach (var path in FinanceData.Paths)
-        {
-            data.Failures[path] = 502;
-        }
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
+        finance.FailAll = true;
         await using var factory = Host(finance, FinanceData.Now);
 
         var today = await GetTodayAsync(factory.CreateClient());
@@ -231,8 +220,7 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task AProviderThatFails_OrDoesNotAnswer_GivesNoCards_AndTheOthersStay()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Host(finance, FinanceData.Now,
             new() { ["Today:ProviderTimeout"] = "00:00:02" },
             services =>
@@ -258,8 +246,7 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task Cards_AreInModuleOrder_TilesFirst_FinanceFirst()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Host(finance, FinanceData.Now, services: services =>
             services.AddScoped<ITodayCardProvider>(_ => new OtherProvider("Documents", 100, _ => Task.FromResult(
                 new TodayModuleCards(
@@ -282,38 +269,36 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task TheAnswer_IsKeptForEachUser_AndRefreshMakesANewOne()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Host(finance, FinanceData.Now);
         var client = factory.CreateClient();
         var readOnly = factory.CreateClient();
         readOnly.DefaultRequestHeaders.Add(TestSignIn.ReadOnlyHeader, "yes");
-        var tiles = FinanceData.TilePaths.Length;
-        var alerts = FinanceData.AlertPaths.Length;
+        var tiles = FinanceData.TileQueries.Length;
+        var alerts = FinanceData.AlertQueries.Length;
 
         // The first answer: the tiles, and the first alert check since the start.
         var first = await GetTodayAsync(client);
         var second = await GetTodayAsync(client);
-        Assert.Equal(tiles + alerts, finance.Requests.Count);
+        Assert.Equal(tiles + alerts, finance.Calls.Count);
         Assert.Equal(first.GeneratedAt, second.GeneratedAt);
 
         // The read-only scope has its own answer. The alerts are stored: no new check.
         await GetTodayAsync(readOnly);
-        Assert.Equal((2 * tiles) + alerts, finance.Requests.Count);
+        Assert.Equal((2 * tiles) + alerts, finance.Calls.Count);
 
         // Pull to refresh: new tiles, and a new alert check.
         var refreshed = await GetTodayAsync(client, $"{Today}?refresh=true");
-        Assert.Equal((3 * tiles) + (2 * alerts), finance.Requests.Count);
+        Assert.Equal((3 * tiles) + (2 * alerts), finance.Calls.Count);
         Assert.Equal(first.Cards.Select(card => card.Id), refreshed.Cards.Select(card => card.Id));
     }
 
     [Fact]
     public async Task APartialAnswer_IsNotKept_AndThePartialAlertsAreCheckedAgain()
     {
-        var data = new FinanceData();
+        await using var finance = FinanceData.Fake();
         // Only the alert rules read the accounts.
-        data.Failures["GET /api/Accounts"] = 500;
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        finance.Failing[FinanceQuery.GetAccounts] = true;
         await using var factory = Host(finance, FinanceData.Now);
         var client = factory.CreateClient();
 
@@ -321,12 +306,12 @@ public sealed class TodayEndpointTests
         Assert.Equal(TodayModuleStatus.Partial, Assert.Single(first.Modules).Status);
         Assert.DoesNotContain(first.Cards, card => card.Kind is "statements-behind" or "statements-not-imported");
 
-        data.Failures.Clear();
+        finance.Failing.Clear();
         var second = await GetTodayAsync(client);
 
         Assert.Equal(TodayModuleStatus.Complete, Assert.Single(second.Modules).Status);
         Assert.Contains(second.Cards, card => card.Kind == "statements-behind");
-        Assert.Equal(2 * (FinanceData.TilePaths.Length + FinanceData.AlertPaths.Length), finance.Requests.Count);
+        Assert.Equal(2 * (FinanceData.TileQueries.Length + FinanceData.AlertQueries.Length), finance.Calls.Count);
     }
 
     /// <summary>Alerts that fail at first, then answer with none.</summary>
@@ -343,8 +328,7 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task AnAnswerWithoutTheAlerts_IsNotKept()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         var alerts = new FlakyAlerts();
         await using var factory = Host(finance, FinanceData.Now, services: services =>
         {
@@ -362,8 +346,7 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task TheDay_IsTheDayInTheTimeZoneOfTheHost()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         // 03:00 UTC on October 1st is still September 30th in Toronto.
         await using var factory = Host(finance, new DateTimeOffset(2026, 10, 1, 3, 0, 0, TimeSpan.Zero));
 
@@ -375,7 +358,7 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task AnUnknownTimeZone_StopsTheHost()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = Host(finance, settings: new() { ["Today:TimeZone"] = "Mars/Olympus" });
 
         var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
@@ -386,7 +369,7 @@ public sealed class TodayEndpointTests
     [Fact]
     public async Task TheOpenApiDocument_DescribesTheTodayEndpoint()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = new HestiaApiFactory(finance.HostSettings());
 
         var response = await factory.CreateClient().GetAsync("/openapi/v1.json");
@@ -398,7 +381,9 @@ public sealed class TodayEndpointTests
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("TodayDto", out _));
         Assert.True(schemas.TryGetProperty("TodayCard", out _));
-        // The finance controllers are not in the document.
-        Assert.False(document.RootElement.GetProperty("paths").TryGetProperty("/api/Accounts", out _));
+        // The Finance endpoints are in the document too, as the endpoints of every module.
+        var accounts = document.RootElement.GetProperty("paths").GetProperty("/api/Accounts").GetProperty("get");
+        Assert.Equal("ListAccounts", accounts.GetProperty("operationId").GetString());
+        Assert.True(schemas.TryGetProperty("TransactionOutputDto", out _));
     }
 }

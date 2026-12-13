@@ -1,13 +1,13 @@
-using Finance.Application.Abstractions;
-using Finance.Application.Import;
-using Finance.Infrastructure.Import;
-using Finance.Infrastructure.Persistence;
-using Finance.Infrastructure.Repositories;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Infrastructure.Import;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Infrastructure.Repositories;
 using Hestia.Platform.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Finance.Infrastructure;
+namespace Hestia.Modules.Finance.Infrastructure;
 
 public static class DependencyInjection
 {

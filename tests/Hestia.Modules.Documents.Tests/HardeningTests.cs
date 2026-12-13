@@ -90,7 +90,7 @@ public class HardeningTests
     [Fact]
     public async Task Ready_Is200_WhenTheDocumentsFolderIsWritable_AndLeavesNoFile()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var host = DocumentsHost.Start(finance.HostSettings());
 
         var response = await host.Client.GetAsync("/health/ready");
@@ -102,7 +102,7 @@ public class HardeningTests
     [Fact]
     public async Task Ready_Is503_WhenTheDocumentsFolderIsMissing_AndLiveIs200()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         var missing = Path.Combine(Path.GetTempPath(), $"hestia-missing-{Guid.NewGuid():N}");
         await using var host = DocumentsHost.Start(finance.HostSettings(new Dictionary<string, string?> { ["Documents:StoragePath"] = missing }));
 

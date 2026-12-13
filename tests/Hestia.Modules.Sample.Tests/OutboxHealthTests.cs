@@ -30,7 +30,7 @@ public class OutboxHealthTests
     [Fact]
     public async Task TheCheck_IsHealthy_WithAnEmptyOutbox_AndIsPartOfReady()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = new HestiaApiFactory(finance.HostSettings(Durable));
         var client = factory.CreateClient();
 
@@ -43,7 +43,7 @@ public class OutboxHealthTests
     [Fact]
     public async Task TheCheck_IsDegraded_WhenARowFailedTooOften_AndReadyStays200()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = new HestiaApiFactory(finance.HostSettings(Durable));
         var client = factory.CreateClient();
         await AddRowAsync(factory, attempts: 10, nextAttempt: DateTimeOffset.UtcNow.AddHours(1));

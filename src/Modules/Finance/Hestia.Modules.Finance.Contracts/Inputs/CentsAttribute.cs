@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>A money amount in whole cents: 12.5 and 12.50 pass, 12.505 doesn't (no bank statement has it).</summary>
 [AttributeUsage(AttributeTargets.Property)]

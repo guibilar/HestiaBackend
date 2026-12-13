@@ -1,6 +1,5 @@
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Reports;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>
 /// What everything is worth: each account's balance today and at the end of each of the last twelve months, from the

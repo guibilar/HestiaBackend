@@ -20,48 +20,20 @@ public class LinkTests
     private const string Documents = DocumentsHost.Documents;
     private const string Kind = DocumentLinkKinds.MoneyTransaction;
 
-    /// <summary>Finance's transaction filter: it finds the transactions in <see cref="Known"/>.</summary>
-    private sealed class Transactions
+    private static (DocumentsHost Host, FakeFinance Finance) Start()
     {
-        public HashSet<Guid> Known { get; } = [];
-        public int Status { get; set; } = StatusCodes.Status200OK;
-        public FakeFinance Finance { get; set; } = null!;
-
-        public async Task RespondAsync(HttpContext context)
-        {
-            if (context.Request.Path == "/health/ready")
-            {
-                await context.Response.WriteAsync("Healthy");
-                return;
-            }
-            if (Status != StatusCodes.Status200OK)
-            {
-                context.Response.StatusCode = Status;
-                return;
-            }
-            // The fake read the body already; it is in the recorded request.
-            var body = Finance.Requests.Last(request => request.Target == "/api/Transaction/Filter").Body;
-            var id = JsonDocument.Parse(body).RootElement.GetProperty("transactionId").GetGuid();
-            await context.Response.WriteAsJsonAsync(new { items = Array.Empty<object>(), page = 1, pageSize = 1, totalCount = Known.Contains(id) ? 1 : 0 });
-        }
-    }
-
-    private static async Task<(DocumentsHost Host, FakeFinance Finance, Transactions Transactions)> StartAsync()
-    {
-        var transactions = new Transactions();
-        var finance = await FakeFinance.StartAsync(transactions.RespondAsync);
-        transactions.Finance = finance;
-        return (DocumentsHost.Start(finance.HostSettings()), finance, transactions);
+        var finance = new FakeFinance();
+        return (DocumentsHost.Start(finance.HostSettings()), finance);
     }
 
     [Fact]
     public async Task ALink_ToATransactionThatExists_IsStored_AndRaisesDocumentLinked()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _ = host;
         await using var __ = finance;
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
         var document = await host.UploadOkAsync();
 
         var response = await host.Client.PostAsJsonAsync($"{Documents}/{document.Id}/links",
@@ -73,11 +45,7 @@ public class LinkTests
         Assert.Equal($"{Documents}/{document.Id}/links/{link.Id}", response.Headers.Location?.OriginalString);
 
         // Finance got the question for this one transaction.
-        var request = Assert.Single(finance.Requests);
-        Assert.Equal(("POST", "/api/Transaction/Filter"), (request.Method, request.Target));
-        var filter = JsonDocument.Parse(request.Body).RootElement;
-        Assert.Equal((transactionId, 1, 1), (filter.GetProperty("transactionId").GetGuid(), filter.GetProperty("page").GetInt32(),
-            filter.GetProperty("pageSize").GetInt32()));
+        Assert.Equal(new FinanceCall(FinanceQuery.TransactionExists, transactionId), Assert.Single(finance.Calls));
 
         var linked = await host.Factory.Events.WaitForAsync<DocumentLinked>();
         Assert.Equal((document.Id, link.Id, Kind, link.TargetId), (linked.DocumentId, linked.LinkId, linked.LinkKind, linked.TargetId));
@@ -89,11 +57,11 @@ public class LinkTests
     [Fact]
     public async Task ByLink_ListsTheDocumentsOfATransaction()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _ = host;
         await using var __ = finance;
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
         var receipt = await host.UploadOkAsync("Receipt");
         var warranty = await host.UploadOkAsync("Warranty", "Warranty", files: [SampleFile.Pdf]);
         await host.UploadOkAsync("Not linked");
@@ -123,11 +91,11 @@ public class LinkTests
     [Fact]
     public async Task ALink_ThatCannotBeMade_IsABadRequest_OrNotFound_OrAConflict()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _ = host;
         await using var __ = finance;
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
         var document = await host.UploadOkAsync();
         var links = $"{Documents}/{document.Id}/links";
 
@@ -138,7 +106,7 @@ public class LinkTests
         Assert.Equal(HttpStatusCode.NotFound, (await host.Client.PostAsJsonAsync($"{Documents}/{Guid.NewGuid()}/links",
             new CreateDocumentLinkRequest(Kind, transactionId.ToString()))).StatusCode);
         // Only the first request asked finance: the others failed before.
-        Assert.Single(finance.Requests);
+        Assert.Single(finance.Calls);
 
         Assert.Equal(HttpStatusCode.Created, (await host.Client.PostAsJsonAsync(links, new CreateDocumentLinkRequest(Kind, transactionId.ToString()))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await host.Client.PostAsJsonAsync(links, new CreateDocumentLinkRequest(Kind, transactionId.ToString()))).StatusCode);
@@ -147,11 +115,11 @@ public class LinkTests
     [Fact]
     public async Task Counts_GivesTheDocumentsOfEachTransaction_ZeroIncluded()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var linked = Guid.NewGuid();
-        transactions.Known.Add(linked);
+        finance.KnownTransactions[linked] = true;
         var plain = Guid.NewGuid();
         var receipt = await host.UploadOkAsync("Receipt", "Receipt");
         var warranty = await host.UploadOkAsync("Warranty", "Warranty");
@@ -176,10 +144,10 @@ public class LinkTests
     [Fact]
     public async Task AFinanceFailure_IsAnError_AndNothingIsStored()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _ = host;
         await using var __ = finance;
-        transactions.Status = StatusCodes.Status503ServiceUnavailable;
+        finance.FailAll = true;
         var document = await host.UploadOkAsync();
 
         var response = await host.Client.PostAsJsonAsync($"{Documents}/{document.Id}/links", new CreateDocumentLinkRequest(Kind, Guid.NewGuid().ToString()));
@@ -191,11 +159,11 @@ public class LinkTests
     [Fact]
     public async Task RemoveLink_DeletesIt_AndRaisesDocumentUnlinked()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _ = host;
         await using var __ = finance;
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
         var document = await host.UploadOkAsync();
         var link = await (await host.Client.PostAsJsonAsync($"{Documents}/{document.Id}/links",
             new CreateDocumentLinkRequest(Kind, transactionId.ToString()))).ReadAsync<DocumentLinkDto>();
@@ -211,11 +179,14 @@ public class LinkTests
     [Fact]
     public async Task DeletingADocument_UnlinksItFirst_ThenRaisesDocumentDeleted()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _ = host;
         await using var __ = finance;
         var transactionIds = new[] { Guid.NewGuid(), Guid.NewGuid() };
-        transactions.Known.UnionWith(transactionIds);
+        foreach (var id in transactionIds)
+        {
+            finance.KnownTransactions[id] = true;
+        }
         var document = await host.UploadOkAsync();
         foreach (var id in transactionIds)
         {
@@ -234,7 +205,7 @@ public class LinkTests
     [Fact]
     public async Task ALink_ToAHomeItem_IsCheckedWithTheHomeModule_AndGoesWhenTheItemIsDeleted()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var document = await host.UploadOkAsync("Dishwasher manual", "Manual");
@@ -249,7 +220,7 @@ public class LinkTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var link = await response.ReadAsync<DocumentLinkDto>();
         Assert.Equal((DocumentLinkKinds.HomeItem, item.Id.ToString("D")), (link.Kind, link.TargetId));
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
         var found = await (await host.Client.GetAsync($"{Documents}/by-link?kind=Home.Item&id={item.Id}")).ReadAsync<List<DocumentSummaryDto>>();
         Assert.Equal(new[] { document.Id }, found.Select(d => d.Id));
 
@@ -265,7 +236,7 @@ public class LinkTests
     [Fact]
     public async Task ALink_ToAPerson_IsCheckedWithThePeopleModule_ShowsOnThePerson_AndGoesWhenThePersonIsDeleted()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var document = await host.UploadOkAsync("Prescription", "Other");
@@ -280,7 +251,7 @@ public class LinkTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var link = await response.ReadAsync<DocumentLinkDto>();
         Assert.Equal((DocumentLinkKinds.PeoplePerson, person.Id.ToString("D")), (link.Kind, link.TargetId));
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
 
         // The person page lists the document (the link belongs to the document), and the people of the document include
         // the person.

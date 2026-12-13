@@ -1,8 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Contracts.Reports;
-using Finance.Domain.Enums;
+using System.Text.Json.Serialization;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>The transaction list's criteria (all optional), without its paging and sorting.</summary>
 public class TransactionCriteriaInputDto
@@ -21,9 +20,11 @@ public class TransactionCriteriaInputDto
     public Flow? Flow { get; set; }
 
     /// <summary>Inclusive. Without it, the periods start at the first matching transaction.</summary>
+    [JsonConverter(typeof(CalendarDateConverter))]
     public DateTime? StartDate { get; set; }
 
     /// <summary>Inclusive, as in the list. Without it, the periods end at the last matching transaction.</summary>
+    [JsonConverter(typeof(CalendarDateConverter))]
     public DateTime? EndDate { get; set; }
 }
 

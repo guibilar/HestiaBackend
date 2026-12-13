@@ -1,9 +1,8 @@
-using Finance.Application.Models;
-using Finance.Contracts.Inputs;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Services.Interfaces;
+namespace Hestia.Modules.Finance.Application.Services.Interfaces;
 
 public interface IBudgetService
 {

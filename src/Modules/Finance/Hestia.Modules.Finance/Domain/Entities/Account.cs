@@ -1,6 +1,6 @@
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
 
-namespace Finance.Domain.Entities;
+namespace Hestia.Modules.Finance.Domain.Entities;
 
 /// <summary>A bank account or card that statements are imported into.</summary>
 public class Account : BaseEntity

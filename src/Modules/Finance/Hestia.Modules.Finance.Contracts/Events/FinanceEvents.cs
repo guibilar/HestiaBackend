@@ -1,4 +1,6 @@
-namespace Hestia.Contracts.Finance;
+using Hestia.Contracts;
+
+namespace Hestia.Modules.Finance.Contracts;
 
 // The events that the Finance module raises (D7). The module stores each event in its outbox (durable events, T38) in
 // the same database transaction as the change, and the host delivers it after the commit. A consumer can get an event

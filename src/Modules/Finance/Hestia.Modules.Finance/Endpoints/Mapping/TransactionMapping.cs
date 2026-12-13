@@ -1,12 +1,10 @@
-using Finance.Application.Import;
-using Finance.Application.Models;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Helpers;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Helpers;
 
-namespace FinanceApi.Mapping;
+namespace Hestia.Modules.Finance.Endpoints;
 
 public static class TransactionMapping
 {

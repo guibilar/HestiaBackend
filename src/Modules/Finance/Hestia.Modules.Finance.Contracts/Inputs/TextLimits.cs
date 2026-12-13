@@ -1,4 +1,4 @@
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>Longest text the API accepts (the frontend's inputs use the same limits).</summary>
 public static class TextLimits

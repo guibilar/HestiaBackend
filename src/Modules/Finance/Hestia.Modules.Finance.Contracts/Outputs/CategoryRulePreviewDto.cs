@@ -1,4 +1,4 @@
-namespace Finance.Contracts.Outputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 public class CategoryRulePreviewDto
 {

@@ -1,9 +1,9 @@
-using Finance.Application.Abstractions;
-using Finance.Domain.Entities;
-using Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Finance.Infrastructure.Repositories;
+namespace Hestia.Modules.Finance.Infrastructure.Repositories;
 
 public class FlowRuleRepository(FinanceDbContext dbContext) : BaseRepository<FlowRule>(dbContext), IFlowRuleRepository
 {

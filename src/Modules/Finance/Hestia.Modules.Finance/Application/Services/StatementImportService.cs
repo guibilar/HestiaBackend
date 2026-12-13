@@ -1,16 +1,15 @@
-using Finance.Application.Abstractions;
-using Finance.Application.Events;
-using Finance.Application.Import;
-using Finance.Application.Services.Interfaces;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Exceptions;
-using Finance.Domain.Helpers;
-using Hestia.Contracts.Finance;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Domain.Helpers;
 using Hestia.Platform.Exceptions;
 using Microsoft.Extensions.Logging;
 
-namespace Finance.Application.Services;
+namespace Hestia.Modules.Finance.Application.Services;
 
 /// <summary>
 /// Brings a statement file into an account: read with the account's format, classified by the rules, added where not

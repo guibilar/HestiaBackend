@@ -1,4 +1,4 @@
-namespace Finance.Domain.Enums;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>Which transactions count towards a budget's spending, by their date.</summary>
 public enum BudgetPeriod

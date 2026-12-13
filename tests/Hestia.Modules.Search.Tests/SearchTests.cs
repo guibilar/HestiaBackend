@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Search.Contracts;
 using Hestia.Testing;
 
@@ -43,23 +44,19 @@ public class SearchTests
 
     private sealed record Created(Guid Id);
 
-    private static async Task<Host> StartAsync(Action<FinanceData>? finance = null)
+    private static Host Start(Action<FakeFinance>? finance = null)
     {
-        var data = new FinanceData();
-        data.Answers["POST /api/Transaction/Filter"] = new
+        var fake = new FakeFinance
         {
-            items = new object[]
-            {
-                new
-                {
-                    id = "0199b0b0-0000-7000-8000-000000000003", date = "2025-09-08T00:00:00Z", description = "HOME DEPOT DISHWASHER",
-                    amount = -899m, category = new { id = Guid.NewGuid(), name = "Household" }, accountName = "CIBC Visa"
-                }
-            },
-            page = 1, pageSize = 5, totalCount = 3
+            // Finance says 3 matches in all, and gives the first one.
+            Transactions =
+            [
+                FinanceData.Transaction(Guid.Parse("0199b0b0-0000-7000-8000-000000000003"), FinanceData.Utc(2025, 9, 8), "HOME DEPOT DISHWASHER",
+                    -899m, "Household", "CIBC Visa")
+            ],
+            TransactionTotal = 3
         };
-        finance?.Invoke(data);
-        var fake = await FakeFinance.StartAsync(data.RespondAsync);
+        finance?.Invoke(fake);
         var factory = new HestiaApiFactory(fake.HostSettings(new Dictionary<string, string?> { ["Documents:Ocr:Enabled"] = "false" }));
         return new Host { Factory = factory, Finance = fake };
     }
@@ -86,7 +83,7 @@ public class SearchTests
     [Fact]
     public async Task OneSearch_FindsTheThingsOfEveryModule_InModuleOrder()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
         await SeedAsync(host);
 
         var result = await host.SearchAsync("?q=%20dishwasher%20");
@@ -111,15 +108,14 @@ public class SearchTests
         Assert.All(result.Modules.SelectMany(m => m.Hits), h => Assert.StartsWith("/", h.Link));
 
         // Finance got the text as the description, as the signed-in user, with the limit of a module.
-        var request = host.Finance.Requests.Single(r => r.Target == "/api/Transaction/Filter");
-        Assert.Contains("\"description\":\"dishwasher\"", request.Body);
-        Assert.Contains("\"pageSize\":5", request.Body);
+        var filter = Assert.Single(host.Finance.Arguments<TransactionFilterDto>(FinanceQuery.FilterTransactions));
+        Assert.Equal(("dishwasher", 5), (filter.Description, filter.PageSize));
     }
 
     [Fact]
     public async Task OneModule_GetsMoreHits()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
         await SeedAsync(host);
         for (var i = 0; i < 6; i++)
         {
@@ -132,13 +128,13 @@ public class SearchTests
         Assert.Equal((5, 7), (Hits(all, "Tasks").Count, all.Modules.Single(m => m.Module == "Tasks").Total));
         var only = Assert.Single(tasks.Modules);
         Assert.Equal(("Tasks", 7, 7), (only.Module, only.Total, only.Hits.Count));
-        Assert.Empty(host.Finance.Requests.Where(r => r.Target == "/api/Transaction/Filter").Skip(1));
+        Assert.Single(host.Finance.Calls, call => call.Query == FinanceQuery.FilterTransactions);
     }
 
     [Fact]
     public async Task FinanceDown_FailsMoneyOnly()
     {
-        await using var host = await StartAsync(data => data.Failures["POST /api/Transaction/Filter"] = 502);
+        await using var host = Start(fake => fake.FailAll = true);
         await SeedAsync(host);
 
         var result = await host.SearchAsync("?q=dishwasher");
@@ -157,7 +153,7 @@ public class SearchTests
     [InlineData("?q=dishwasher&module=Recipes")]
     public async Task BadParameters_Are400(string query)
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
 
         Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.GetAsync($"/api/search{query}")).StatusCode);
     }
@@ -165,7 +161,7 @@ public class SearchTests
     [Fact]
     public async Task ALongText_Is400_AndAReadOnlyUser_Searches()
     {
-        await using var host = await StartAsync();
+        await using var host = Start();
 
         Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.GetAsync($"/api/search?q={new string('a', 201)}")).StatusCode);
         host.Client.DefaultRequestHeaders.Add(TestSignIn.ReadOnlyHeader, "yes");

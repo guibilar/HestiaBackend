@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Finance.Domain.Helpers;
+namespace Hestia.Modules.Finance.Domain.Helpers;
 
 public static class TransactionHashHelper
 {

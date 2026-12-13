@@ -1,10 +1,10 @@
 using System.Net;
 using System.Text.Json;
-using Hestia.Contracts.Finance;
 using Hestia.Modules.Alerts.Application.Finance;
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.Alerts.Domain;
 using Hestia.Modules.Alerts.Infrastructure;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using static Hestia.Modules.Alerts.Tests.AlertsHost;
@@ -26,20 +26,19 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task WithoutSignIn_Is401()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = new HestiaApiFactory(finance.HostSettings(), signedIn: false);
 
         var response = await factory.CreateClient().GetAsync(AlertsPath);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
     }
 
     [Fact]
     public async Task TheFinanceAlerts_AreTheTodayItems_MostSevereFirst()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Start(finance, new TestClock(FinanceData.Now));
 
         // The first request after the start waits for the first check.
@@ -61,14 +60,13 @@ public sealed class AlertsApiTests
         Assert.Equal((AlertValue.Money(16.49m), AlertValue.Money(18.99m)), (list.Alerts[3].Values["from"], list.Alerts[3].Values["to"]));
 
         // The check read the finance reports of the rules, and no other.
-        Assert.Equal(FinanceData.AlertPaths.Order(), finance.Requests.Select(r => $"{r.Method} {r.Target}").Order());
+        Assert.Equal(FinanceData.AlertQueries.Order(), finance.Calls.Select(call => call.Query).Order());
     }
 
     [Fact]
     public async Task OrderModule_GivesTheTodayOrder_AndAnotherOrderIsABadRequest()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Start(finance, new TestClock(FinanceData.Now));
         var client = factory.CreateClient();
         await GetAlertsAsync(client);
@@ -87,8 +85,7 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task AReadOnlyUser_CanCallIt()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Start(finance);
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add(TestSignIn.ReadOnlyHeader, "yes");
@@ -103,8 +100,7 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task AConditionThatEnds_IsResolved_AndWhenItComesBack_ItIsANewAlert()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         var clock = new TestClock(FinanceData.Now);
         await using var factory = Start(finance, clock);
         var client = factory.CreateClient();
@@ -112,7 +108,7 @@ public sealed class AlertsApiTests
         var first = Assert.Single((await GetAlertsAsync(client)).Alerts, alert => alert.Id == budgetKey);
 
         // The budget is under its limit now (and under 80 %: no warning).
-        SetBudgets(data, FinanceData.BudgetJson(FinanceData.GroceriesId, "Groceries", 150m, 100m, 66.67m));
+        finance.Budgets = [FinanceData.Budget(FinanceData.GroceriesId, "Groceries", 150m, 100m, 66.67m)];
         clock.Now = FinanceData.Now.AddMinutes(10);
         var list = await GetAlertsAsync(client, refresh: true);
 
@@ -122,7 +118,7 @@ public sealed class AlertsApiTests
         Assert.Equal((first.AlertId, (DateTimeOffset?)clock.Now), (resolved.Id, resolved.ResolvedAt));
 
         // Over again: a new alert, with a new id and a new start.
-        SetBudgets(data, FinanceData.BudgetJson(FinanceData.GroceriesId, "Groceries", 150m, 180m, 120m));
+        finance.Budgets = [FinanceData.Budget(FinanceData.GroceriesId, "Groceries", 150m, 180m, 120m)];
         clock.Now = FinanceData.Now.AddMinutes(20);
         var again = Assert.Single((await GetAlertsAsync(client, refresh: true)).Alerts, alert => alert.Id == budgetKey);
 
@@ -134,14 +130,13 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task ANewValue_UpdatesTheAlert_AndKeepsItsIdAndStart()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         var clock = new TestClock(FinanceData.Now);
         await using var factory = Start(finance, clock);
         var client = factory.CreateClient();
         var first = Assert.Single((await GetAlertsAsync(client)).Alerts, alert => alert.Id == "money.unsorted");
 
-        data.Answers["GET /api/Reports/uncategorised"] = new { merchants = Array.Empty<object>(), transactionCount = 3 };
+        finance.Uncategorised = new Hestia.Modules.Finance.Contracts.UncategorisedReport { TransactionCount = 3 };
         clock.Now = FinanceData.Now.AddMinutes(5);
         var updated = Assert.Single((await GetAlertsAsync(client, refresh: true)).Alerts, alert => alert.Id == "money.unsorted");
 
@@ -159,14 +154,13 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task AReportThatDoesNotLoad_LeavesItsAlertsAsTheyAre_AndTheModuleIsPartial()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Start(finance, new TestClock(FinanceData.Now));
         var client = factory.CreateClient();
         await GetAlertsAsync(client);
 
-        data.Failures["GET /api/Accounts"] = 500;
-        data.Answers["GET /api/Reports/uncategorised"] = new { merchants = Array.Empty<object>(), transactionCount = 0 };
+        finance.Failing[FinanceQuery.GetAccounts] = true;
+        finance.Uncategorised = new Hestia.Modules.Finance.Contracts.UncategorisedReport { TransactionCount = 0 };
         var list = await GetAlertsAsync(client, refresh: true);
 
         Assert.Equal(AlertModuleStatus.Partial, Assert.Single(list.Modules).Status);
@@ -179,12 +173,8 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task FinanceDown_AtTheFirstCheck_TheModuleFails_AndTheAnswerIsStill200()
     {
-        var data = new FinanceData();
-        foreach (var path in FinanceData.Paths)
-        {
-            data.Failures[path] = 502;
-        }
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
+        finance.FailAll = true;
         await using var factory = Start(finance, new TestClock(FinanceData.Now));
 
         var list = await GetAlertsAsync(factory.CreateClient());
@@ -197,12 +187,8 @@ public sealed class AlertsApiTests
     public async Task BudgetLimitReached_RaisesItsAlertAtOnce_AndTheSameEventTwice_GivesOneAlert()
     {
         // Finance is down: only the event can raise the alert.
-        var data = new FinanceData();
-        foreach (var path in FinanceData.Paths)
-        {
-            data.Failures[path] = 502;
-        }
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
+        finance.FailAll = true;
         await using var factory = Start(finance, new TestClock(FinanceData.Now));
         var client = factory.CreateClient();
         var budgetId = Guid.NewGuid();
@@ -240,9 +226,8 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task ABudgetNearItsLimit_IsAWarning_ThatTheLimitReplaces()
     {
-        var data = new FinanceData();
-        SetBudgets(data, FinanceData.BudgetJson(FinanceData.GroceriesId, "Groceries", 150m, 126m, 84m));
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
+        finance.Budgets = [FinanceData.Budget(FinanceData.GroceriesId, "Groceries", 150m, 126m, 84m)];
         var clock = new TestClock(FinanceData.Now);
         await using var factory = Start(finance, clock);
         var client = factory.CreateClient();
@@ -255,7 +240,7 @@ public sealed class AlertsApiTests
         Assert.DoesNotContain((await GetAlertsAsync(client)).Alerts, alert => alert.Id == overKey);
 
         // Over the limit: the warning goes, and the "over" alert comes.
-        SetBudgets(data, FinanceData.BudgetJson(FinanceData.GroceriesId, "Groceries", 150m, 180m, 120m));
+        finance.Budgets = [FinanceData.Budget(FinanceData.GroceriesId, "Groceries", 150m, 180m, 120m)];
         clock.Now = FinanceData.Now.AddMinutes(10);
         var list = await GetAlertsAsync(client, refresh: true);
         Assert.Contains(list.Alerts, alert => alert.Id == overKey);
@@ -265,28 +250,26 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task AFinanceEvent_AsksForACheck()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Start(finance, new TestClock(FinanceData.Now));
         var client = factory.CreateClient();
         Assert.Contains((await GetAlertsAsync(client)).Alerts, alert => alert.Id == "money.unsorted");
 
         // A new rule sorts the last transaction, and a statement comes in.
-        data.Answers["GET /api/Reports/uncategorised"] = new { merchants = Array.Empty<object>(), transactionCount = 0 };
+        finance.Uncategorised = new Hestia.Modules.Finance.Contracts.UncategorisedReport { TransactionCount = 0 };
         await DeliverAsync(factory, new TransactionsImported(FinanceData.ChequingId, "Chequing", 3, 3, 0,
             new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 4), FinanceData.Now));
 
         // No refresh: the stored alerts. The check after the event resolves the item.
         await EventuallyAsync(async () => (await GetAlertsAsync(client)).Alerts.All(alert => alert.Id != "money.unsorted"),
             "the check after TransactionsImported resolves money.unsorted");
-        Assert.Equal(2 * FinanceData.AlertPaths.Length, finance.Requests.Count);
+        Assert.Equal(2 * FinanceData.AlertQueries.Length, finance.Calls.Count);
     }
 
     [Fact]
     public async Task TheTimer_ChecksWithoutARequest_AndDeletesOldResolvedAlerts()
     {
-        var data = new FinanceData();
-        await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
+        await using var finance = FinanceData.Fake();
         await using var factory = Start(finance, new TestClock(FinanceData.Now), new()
         {
             ["Alerts:CheckInterval"] = "00:00:01",
@@ -310,7 +293,7 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task TheOpenApiDocument_DescribesTheAlertsEndpoint()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = new HestiaApiFactory(finance.HostSettings());
 
         var response = await factory.CreateClient().GetAsync("/openapi/v1.json");
@@ -327,16 +310,13 @@ public sealed class AlertsApiTests
     [Fact]
     public async Task AnUnknownTimeZone_StopsTheHost()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = Start(finance, settings: new() { ["Alerts:TimeZone"] = "Mars/Olympus" });
 
         var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
 
         Assert.Contains("Alerts:TimeZone", error.ToString());
     }
-
-    private static void SetBudgets(FinanceData data, params object[] budgets) =>
-        data.Answers["POST /api/Budget/Filter"] = new { items = budgets, page = 1, pageSize = 1000, totalCount = budgets.Length };
 
     private static Alert OldAlert(string key, int resolvedDaysAgo) => new()
     {

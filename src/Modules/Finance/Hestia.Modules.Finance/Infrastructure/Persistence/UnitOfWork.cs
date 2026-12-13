@@ -1,7 +1,7 @@
-using Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
-namespace Finance.Infrastructure.Persistence;
+namespace Hestia.Modules.Finance.Infrastructure.Persistence;
 
 public class UnitOfWork(FinanceDbContext dbContext) : IUnitOfWork
 {

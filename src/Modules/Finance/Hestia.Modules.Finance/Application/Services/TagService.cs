@@ -1,11 +1,11 @@
-using Finance.Application.Abstractions;
-using Finance.Application.Models;
-using Finance.Application.Services.Interfaces;
-using Finance.Domain.Entities;
-using Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
 using Hestia.Platform.Exceptions;
 
-namespace Finance.Application.Services;
+namespace Hestia.Modules.Finance.Application.Services;
 
 public class TagService(ITagRepository tagRepository) : ITagService
 {

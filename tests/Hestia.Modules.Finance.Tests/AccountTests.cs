@@ -1,14 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Accounts as data: the defaults every database starts with, adding, renaming and deleting.</summary>
 public class AccountTests
@@ -88,7 +87,7 @@ public class AccountTests
         var renamed = await (await client.PutAsJsonAsync($"{Accounts}/{Account.DefaultCreditCardId}",
             new { name = "Visa", type = "Chequing" })).ReadAsync<AccountOutputDto>();
         var listed = await (await client.PostAsJsonAsync("/api/Transaction/Filter", new { }))
-            .ReadAsync<Finance.Domain.Common.PaginatedList<TransactionOutputDto>>();
+            .ReadAsync<Hestia.Modules.Finance.Contracts.PaginatedList<TransactionOutputDto>>();
 
         Assert.Equal(("Visa", AccountType.CreditCard, 1), (renamed.Name, renamed.Type, renamed.TransactionCount));
         Assert.Equal("Visa", Assert.Single(listed.Items).AccountName);
@@ -165,7 +164,7 @@ public class AccountTests
 
         async Task<List<string>> DescriptionsAsync(object filter) =>
             (await (await client.PostAsJsonAsync("/api/Transaction/Filter", filter, FinanceApiFactory.Json))
-                .ReadAsync<Finance.Domain.Common.PaginatedList<TransactionOutputDto>>()).Items.Select(t => t.Description).ToList();
+                .ReadAsync<Hestia.Modules.Finance.Contracts.PaginatedList<TransactionOutputDto>>()).Items.Select(t => t.Description).ToList();
 
         Assert.Equal(["PAYMENT THANK YOU", "METRO"], await DescriptionsAsync(new { accountId = Account.DefaultCreditCardId }));
         Assert.Equal(["SHELL", "METRO"], await DescriptionsAsync(new { flow = Flow.Spending }));

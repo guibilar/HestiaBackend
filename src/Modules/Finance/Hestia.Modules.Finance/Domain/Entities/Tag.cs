@@ -1,4 +1,4 @@
-namespace Finance.Domain.Entities;
+namespace Hestia.Modules.Finance.Domain.Entities;
 
 /// <summary>
 /// A label for transactions across categories ("trip-portugal", "tax-deductible"): any number of them per transaction,

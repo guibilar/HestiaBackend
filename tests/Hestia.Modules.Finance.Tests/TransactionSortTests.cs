@@ -1,11 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 public class TransactionSortTests : IAsyncLifetime
 {

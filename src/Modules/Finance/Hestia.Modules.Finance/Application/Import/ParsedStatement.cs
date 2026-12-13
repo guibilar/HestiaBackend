@@ -1,6 +1,6 @@
-using Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Import;
+namespace Hestia.Modules.Finance.Application.Import;
 
 /// <param name="Transactions">
 /// Every movement, in file order: unsaved, without account, hash or flow, and in category <c>Other</c>.

@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>
 /// One change for many transactions at once: a category, a flow, a budget to count towards (or none), a tag added or taken off. Only what is set

@@ -39,7 +39,7 @@ public class AuthTests
             .ToList();
         Assert.Equal(["/api/Auth/login", "/api/Auth/logout", "/health/live", "/health/ready"], anonymous);
 
-        // The other endpoints (the finance controllers included) answer 401 without a session. Authorization runs
+        // The other endpoints (the Finance endpoints included) answer 401 without a session. Authorization runs
         // before the route values or the body are checked.
         var others = endpoints.Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is null).ToList();
         Assert.Contains(others, e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/Accounts", StringComparison.Ordinal));

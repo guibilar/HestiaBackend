@@ -1,8 +1,8 @@
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Helpers;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Helpers;
 
-namespace Finance.Application.Import;
+namespace Hestia.Modules.Finance.Application.Import;
 
 /// <summary>
 /// Decides a transaction's <see cref="Flow"/>: the flow rule with the longest keyword the description contains, or

@@ -1,6 +1,6 @@
-using Finance.Domain.Helpers;
+using Hestia.Modules.Finance.Domain.Helpers;
 
-namespace Finance.Domain.Entities;
+namespace Hestia.Modules.Finance.Domain.Entities;
 
 /// <summary>
 /// A transaction whose description contains <see cref="Keyword"/> (ignoring case) gets <see cref="CategoryId"/>.

@@ -1,7 +1,5 @@
-using Finance.Contracts.Outputs;
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Reports;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>How often a recurring payment comes.</summary>
 public enum RecurringCadence

@@ -1,14 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Application.Reports;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Totals for what the transaction list's criteria pick, spread over weeks, months, quarters or years.</summary>
 public class BreakdownTests

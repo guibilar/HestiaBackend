@@ -1,4 +1,4 @@
-namespace Finance.Contracts.Reports;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>How long each period of a breakdown is. Weeks start on Monday.</summary>
 public enum BreakdownInterval

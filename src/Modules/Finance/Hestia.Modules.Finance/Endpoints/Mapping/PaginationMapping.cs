@@ -1,6 +1,6 @@
-using Finance.Domain.Common;
+using Hestia.Modules.Finance.Contracts;
 
-namespace FinanceApi.Mapping;
+namespace Hestia.Modules.Finance.Endpoints;
 
 public static class PaginationMapping
 {
