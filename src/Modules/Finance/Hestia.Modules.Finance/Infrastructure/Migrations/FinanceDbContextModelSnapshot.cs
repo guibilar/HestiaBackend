@@ -372,6 +372,23 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.ToTable("Gics", "finance");
                 });
 
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.PriceIndex", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Manual")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("numeric(9,3)");
+
+                    b.HasKey("Month");
+
+                    b.ToTable("PriceIndexes", "finance");
+                });
+
             modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.Tag", b =>
                 {
                     b.Property<Guid>("Id")

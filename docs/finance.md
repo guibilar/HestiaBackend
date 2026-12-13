@@ -413,6 +413,40 @@ the GIC (or a new date or amount) brings the statement row back.
 of a GIC publishes no finance event, so the alert follows at the next timed check (15 minutes) or refresh. A group of GICs (one issuer, one plan) whose maturity value is above the CDIC limit raises the warning
 `money.gic-insurance.<plan>.<issuer>` ("Over the CDIC limit").
 
+### Returns and inflation
+
+`GET /api/Reports/gic-returns` answers what the GICs earned a year, before and after inflation, for all GICs together
+(`total`) and for each GIC that is bought (`gics`, by maturity date). A GIC that starts after today is not in it.
+
+- **Nominal** (`nominal`): the XIRR of the money of the GICs. The money in is the principal on the start date. The money
+  out is each payment of the issuer up to today and, for a GIC that is active, what it is worth today. The maturity of
+  a GIC and the purchase of its renewal on the same day add up, so the total follows the money through a renewal.
+- **Real** (`real`): the same XIRR with each amount in the money of the last day: amount x CPI of the last day / CPI of
+  the month of the amount. `inflation` is the inflation a year of the same time: (1 + nominal) / (1 + real) - 1.
+- `from` is the first day of the money and `to` the last (the maturity date, or today). The rates are in percent a year
+  with 2 decimals. `nominal` is null when the time is shorter than a day; `real` and `inflation` are null when a month of
+  the time has no CPI value. `inflationTo` is the last month with a CPI value: a later month uses that value, because
+  the CPI of a month comes out some weeks after it.
+
+**The CPI.** The module keeps the total Consumer Price Index of Canada (Statistics Canada, not seasonally adjusted,
+2002 = 100) by month in `finance.PriceIndexes`. It reads the series `V41690973` from the Valet API of the Bank of Canada
+(`https://www.bankofcanada.ca/valet/observations/V41690973/json`) two minutes after the host starts, then each day, and
+one hour after a read that failed. The host must reach `www.bankofcanada.ca`. The series starts in January 1995.
+
+- `GET /api/Inflation`: `source`, `series`, `lastMonth`, `annualRate` (the inflation of the 12 months to the last month,
+  in percent with 1 decimal), `lastRefresh` and `lastError` (the last read since the host started), and `months`
+  (newest first: `month`, `value`, `manual`, `annualRate`).
+- `POST /api/Inflation/refresh`: reads the Bank of Canada now and answers like `GET`. When the read fails, `lastError`
+  says why and the stored months stay.
+- `PUT /api/Inflation/{month}` `{value}`: enters the CPI of a month that the bank has not published, or of a month
+  before 1995 (`month` is a day of the month, for example `2026-11-01`; `value` is from 1 to 10,000). A month of the
+  bank cannot be changed (409). When the bank publishes the month, its value replaces the value entered.
+- `DELETE /api/Inflation/{month}`: deletes a value entered by hand (409 for a value of the bank, 404 without a value).
+
+Settings (`Finance:Inflation`): `Enabled` (default `true`; `false` stops the daily read, the refresh endpoint still
+reads), `BaseAddress`, `Series`, `From` (default `1995-01-01`), `FirstDelay` (2 minutes), `Interval` (1 day),
+`RetryDelay` (1 hour), and `Timeout` (30 seconds).
+
 ## CLI
 
 `tools/Finance.Cli` makes charts and an Excel report from statement files, without the database. Put

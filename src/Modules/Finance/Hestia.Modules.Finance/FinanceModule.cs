@@ -55,6 +55,9 @@ public static class FinanceModuleExtensions
         // The rows of the GIC payments whose day has come.
         services.AddOptions<GicCashOptions>().Bind(configuration.GetSection(GicCashOptions.SectionName));
         services.AddHostedService<GicCashWorker>();
+        // The CPI of Canada for the real returns, read each day.
+        services.AddOptions<InflationOptions>().Bind(configuration.GetSection(InflationOptions.SectionName));
+        services.AddHostedService<InflationWorker>();
 
         // What the other modules read (D13).
         services.AddSingleton<IFinanceQueries, FinanceQueries>();

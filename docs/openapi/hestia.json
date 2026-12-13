@@ -1862,6 +1862,115 @@
         }
       }
     },
+    "/api/Inflation": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "The CPI by month, newest first, with the inflation of 12 months and the last read of the Bank of Canada.",
+        "operationId": "GetInflation",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InflationReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Inflation/refresh": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "Reads the CPI from the Bank of Canada now (the host also reads it each day).",
+        "description": "When the read fails, `lastError` says why and the stored months stay.",
+        "operationId": "RefreshInflation",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InflationReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Inflation/{month}": {
+      "put": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "Enters the CPI of a month that the Bank of Canada has not published.",
+        "description": "`month` is a day of the month (2026-11-01). A month that the bank published cannot be changed (409). When the bank publishes the month, its value replaces the value entered.",
+        "operationId": "SetInflationMonth",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceIndexInputDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceIndexMonth"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "Deletes the CPI of a month that was entered by hand (409 for a value of the bank).",
+        "operationId": "DeleteInflationMonth",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/Reports/recurring": {
       "get": {
         "tags": [
@@ -2212,6 +2321,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GicInsuranceReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Reports/gic-returns": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "What the GICs earned a year (XIRR), the inflation of the same time, and the real return, all together and for each GIC.",
+        "description": "The money in is the principal on the start date; the money out is each payment up to today and what an active GIC is worth today. The real return values each amount in the money of the last day, by the CPI of Canada (/api/Inflation). A month after the last CPI value uses that value.",
+        "operationId": "GetGicReturns",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GicReturnsReport"
                 }
               }
             }
@@ -8398,6 +8529,143 @@
           }
         }
       },
+      "GicReturn": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "nominal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "inflation": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "real": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "GicReturnLine": {
+        "required": [
+          "issuer",
+          "accountName"
+        ],
+        "type": "object",
+        "properties": {
+          "gicId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GicStatus"
+          },
+          "principal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "nominal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "inflation": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "real": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "GicReturnsReport": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "inflationTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "total": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GicReturn"
+              }
+            ]
+          },
+          "gics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GicReturnLine"
+            }
+          }
+        }
+      },
       "GicStatus": {
         "enum": [
           "Upcoming",
@@ -8835,6 +9103,56 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "InflationReport": {
+        "required": [
+          "source",
+          "series"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "series": {
+            "type": "string"
+          },
+          "lastMonth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "annualRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "lastRefresh": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceIndexMonth"
+            }
           }
         }
       },
@@ -10995,6 +11313,54 @@
           "since": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PriceIndexInputDto": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "maximum": 10000,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "PriceIndexMonth": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "annualRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
