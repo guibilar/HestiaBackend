@@ -191,6 +191,33 @@ public class GicCashTests
     }
 
     [Fact]
+    public async Task AStatementRow_ComesBack_WhenThePaymentNoLongerFitsIt()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var holding = await HoldingAccountAsync(client);
+        await client.PostAsync("/api/Transaction/Import", ImportTests.Statement("2026-07-03,EQ BANK GIC,10000.00,", "Chequing"));
+        var gic = await AddAsync(client, Gic(holding, 10_000m, 5m, "2026-07-01", "2027-07-01", GicInterest.CompoundAnnually, Chequing));
+        Assert.True((await StatementRowAsync(factory, "EQ BANK GIC")).Hidden);
+
+        // The principal was 12,000 after all: the statement row is other money.
+        var bigger = Gic(holding, 12_000m, 5m, "2026-07-01", "2027-07-01", GicInterest.CompoundAnnually, Chequing);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"{Gics}/{gic.Id}", bigger, FinanceApiFactory.Json)).StatusCode);
+
+        var bank = await StatementRowAsync(factory, "EQ BANK GIC");
+        Assert.False(bank.Hidden);
+        Assert.Null(bank.GicId);
+        Assert.Equal([("purchase", "2026-07-01", -12_000m, Flow.Transfer, false)], await RowsAsync(factory));
+
+        // Back to 10,000 in the savings account: the chequing row stays; a GIC row moves to the new account on its own day.
+        var savings = Gic(holding, 10_000m, 5m, "2026-07-01", "2027-07-01", GicInterest.CompoundAnnually, TestAccounts.Id(AccountType.Savings));
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"{Gics}/{gic.Id}", savings, FinanceApiFactory.Json)).StatusCode);
+        Assert.False((await StatementRowAsync(factory, "EQ BANK GIC")).Hidden);
+        Assert.Equal(TestAccounts.Id(AccountType.Savings),
+            await factory.QueryAsync(db => db.Transactions.Where(t => t.GicEvent == "purchase").Select(t => t.AccountId).SingleAsync()));
+    }
+
+    [Fact]
     public async Task ARenewal_MovesOnlyTheDifference_ThroughTheCashAccount()
     {
         await using var factory = FactoryOnOctober15();

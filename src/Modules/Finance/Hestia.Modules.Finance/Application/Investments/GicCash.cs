@@ -57,9 +57,22 @@ public class GicCash(
             .GroupBy(t => t.Hash).ToDictionary(g => g.Key, g => g.First());
         // The statement rows that a payment matched (hidden, or restored by a person): the payment is matched.
         var statementRows = stored.Where(t => !t.Hash.StartsWith(HashPrefix, StringComparison.Ordinal)).ToList();
-        var matched = statementRows.ToLookup(t => (t.GicId, t.GicEvent));
-
         var result = new GicCashResult();
+        // A payment that is no longer planned, or that no longer fits its statement row (another account, amount, or a day
+        // too far): the statement row comes back.
+        var payments = planned
+            .GroupBy(row => ((Guid?)row.GicId, (string?)row.Payment))
+            .ToDictionary(g => g.Key, g => (g.First().AccountId, g.First().Date, Signed: g.Sum(row => row.Signed)));
+        foreach (var row in statementRows.Where(t => t.GicId is not null))
+        {
+            if (!payments.TryGetValue((row.GicId, row.GicEvent), out var payment) || payment.AccountId != row.AccountId ||
+                payment.Signed != Signed(row) || Math.Abs((row.Date - payment.Date).TotalDays) > MatchDays)
+            {
+                Unlink(row, result);
+            }
+        }
+        var matched = statementRows.Where(t => t.GicId is not null).ToLookup(t => (t.GicId, t.GicEvent));
+
         var classifier = await rules.ClassifierAsync(cancellationToken);
         foreach (var row in planned)
         {
@@ -93,12 +106,6 @@ public class GicCash(
         {
             transactions.Unstage(gone);
             result.Removed.Add(gone);
-        }
-        // A payment that is no longer planned, or moved to another account: its statement rows come back.
-        var plannedPayments = planned.Select(row => ((Guid?)row.GicId, (string?)row.Payment, row.AccountId)).ToHashSet();
-        foreach (var row in statementRows.Where(t => t.GicId is not null && !plannedPayments.Contains((t.GicId, t.GicEvent, t.AccountId))))
-        {
-            Unlink(row, result);
         }
         await transactions.SaveChangesAsync(cancellationToken);
 
