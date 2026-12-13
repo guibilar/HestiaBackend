@@ -342,4 +342,39 @@ public class GicTests
         // No month is worth less than nothing, and none counts more accounts than exist.
         Assert.All(report.Months, month => Assert.True(month.Assets >= 0 && month.AccountsCounted <= report.Accounts.Count));
     }
+
+    [Fact]
+    public async Task GicEvents_AreThePaymentsOfTheDays_ByDayThenIssuer()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "EQ TFSA");
+        var monthly = await AddAsync(client, Gic(account.Id, "Oaken", 12_000m, 5m, "2026-08-15", "2027-02-15", GicInterest.PaidMonthly));
+        var compound = await AddAsync(client, Gic(account.Id, "EQ Bank", 10_000m, 5m, "2023-11-15", "2026-11-15"));
+        await AddAsync(client, Gic(account.Id, "Later", 1_000m, 5m, "2027-06-01", "2028-06-01"));
+
+        var events = await (await client.GetAsync("/api/Reports/gic-events?from=2026-10-15&to=2026-12-15")).ReadAsync<List<GicEvent>>();
+
+        Assert.Equal(
+        [
+            (monthly.Id, "Oaken", "EQ TFSA", new DateOnly(2026, 10, 15), GicEventKind.InterestPayment, 50m),
+            // The same day: by issuer.
+            (compound.Id, "EQ Bank", "EQ TFSA", new DateOnly(2026, 11, 15), GicEventKind.Maturity, 11_576.25m),
+            (monthly.Id, "Oaken", "EQ TFSA", new DateOnly(2026, 11, 15), GicEventKind.InterestPayment, 50m),
+            (monthly.Id, "Oaken", "EQ TFSA", new DateOnly(2026, 12, 15), GicEventKind.InterestPayment, 50m),
+        ], events.Select(e => (e.GicId, e.Issuer, e.AccountName, e.Date, e.Kind, e.Amount)));
+
+        // One day, and the last payment with the principal.
+        var maturity = Assert.Single(await (await client.GetAsync("/api/Reports/gic-events?from=2027-02-15&to=2027-02-15")).ReadAsync<List<GicEvent>>());
+        Assert.Equal((GicEventKind.Maturity, 12_050m), (maturity.Kind, maturity.Amount));
+
+        Assert.Equal("The last day must not be before the first day.",
+            await RefusalAsync(await client.GetAsync("/api/Reports/gic-events?from=2026-12-15&to=2026-10-15"), "to"));
+        // Without days: one year from today (October 15th, 2026), the last day included.
+        var year = await (await client.GetAsync("/api/Reports/gic-events")).ReadAsync<List<GicEvent>>();
+        Assert.Equal((6, new DateOnly(2026, 10, 15), new DateOnly(2027, 2, 15)), (year.Count, year[0].Date, year[^1].Date));
+        var fromJune = await (await client.GetAsync("/api/Reports/gic-events?from=2027-06-01")).ReadAsync<List<GicEvent>>();
+        Assert.Equal(("Later", new DateOnly(2028, 6, 1)), (Assert.Single(fromJune).Issuer, fromJune[0].Date));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/Reports/gic-events?from=soon&to=2026-12-15")).StatusCode);
+    }
 }

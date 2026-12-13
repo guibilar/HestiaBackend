@@ -326,6 +326,11 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
   `totalPrincipal`, `totalValue`, `totalMaturityValue`, `totalInterest`, `averageRate` and `averageDaysToMaturity`
   (both weighted by principal), `nextMaturity`, and `years`: what matures in each calendar year from the first
   maturity to the last (a year without a maturity has zeros, so a chart shows the gaps).
+- `GET /api/Reports/gic-events?from=&to=`: what the issuers pay from a day to a day (both included), by day then
+  issuer. Each item has `gicId`, `issuer`, `accountId`, `accountName`, `date`, `kind`, and `amount`. `InterestPayment`
+  is the interest of a period of a GIC that pays it out. `Maturity` is the principal with the interest that was not
+  paid before. The payments of a GIC add up to its principal and its total interest. Without `from`: from today.
+  Without `to`: to one year after the first day. The Calendar and the agenda of Today show these days.
 - `POST /api/Gics/ladder-preview` `{amount, startDate?, interest?, rungs: [{years, rate}]}`: a ladder to try before
   you buy. It splits the amount equally over the rungs (1 to 20 rungs of 1 to 10 years), and answers each rung with
   its maturity date and maturity value, the totals, and the years. It stores nothing; the read-only token can call it.
@@ -358,7 +363,9 @@ date, at its value of that day (on the maturity date the issuer pays it out, and
 Each account of the report has `gics` (the value today of the GICs it holds, or null) and `gicsInBalance` (true when
 they are in the balance already). `gics` of the report is the total of those in `assets`: a part, not an addition.
 
-Not yet: a maturity raises no alert.
+**Alerts.** A GIC that is held and matures in 30 days or fewer raises the alert `money.gic-maturing.<id>` ("matures on
+… and pays …"); in 7 days or fewer it is a warning. The rule is in the Alerts module (see [Alerts](alerts.md)). A change
+of a GIC publishes no finance event, so the alert follows at the next timed check (15 minutes) or refresh.
 
 ## CLI
 

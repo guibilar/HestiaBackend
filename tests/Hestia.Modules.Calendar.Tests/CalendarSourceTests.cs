@@ -68,7 +68,7 @@ public class CalendarSourceTests
         Assert.False(others.Single(i => i.Kind == "task-due").Done);
         Assert.All(others, i => Assert.True(i.AllDay));
         Assert.All(view.Modules, m => Assert.Equal(CalendarModuleStatus.Complete, m.Status));
-        Assert.Equal(["Calendar", "Documents", "Home", "People", "Tasks"], view.Modules.Select(m => m.Module));
+        Assert.Equal(["Calendar", "Documents", "Home", "Money", "People", "Tasks"], view.Modules.Select(m => m.Module));
         // In date order.
         Assert.Equal(view.Items.Select(i => i.StartDate).Order(), view.Items.Select(i => i.StartDate));
     }
@@ -84,5 +84,37 @@ public class CalendarSourceTests
         // February 29th is February 28th in a year without it.
         Assert.Equal([new DateOnly(2027, 2, 28), new DateOnly(2028, 2, 29)],
             view.Items.Where(i => i.Kind == "birthday").Select(i => i.StartDate));
+    }
+
+    [Fact]
+    public async Task GicMaturities_AndInterestPayments_AreOnTheCalendar_WithoutAmounts()
+    {
+        await using var host = CalendarHost.Start();
+        var client = host.Client;
+        var json = HestiaApiFactory.Json;
+        var account = await (await client.PostAsJsonAsync("/api/Accounts", new { name = "EQ TFSA", type = "Investment", format = "Manual" }, json))
+            .ReadAsync<Hestia.Modules.Finance.Contracts.AccountOutputDto>();
+        async Task<Guid> GicAsync(string issuer, string start, string maturity, string interest)
+        {
+            var response = await client.PostAsJsonAsync("/api/Gics",
+                new { accountId = account.Id, issuer, principal = 12_000m, rate = 5m, startDate = start, maturityDate = maturity, interest }, json);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            return (await response.ReadAsync<Hestia.Modules.Finance.Contracts.GicOutputDto>()).Id;
+        }
+        // Far from the days of the other tests: they share the database.
+        var matures = await GicAsync("EQ Bank", "2030-03-20", "2031-03-20", "CompoundAnnually");
+        var pays = await GicAsync("Oaken", "2031-02-25", "2031-08-25", "PaidMonthly");
+        await GicAsync("Later", "2031-06-01", "2032-06-01", "Simple");
+
+        var view = await host.ViewAsync(new DateOnly(2031, 3, 1), new DateOnly(2031, 3, 31));
+
+        Assert.Equal(CalendarModuleStatus.Complete, view.Modules.Single(m => m.Module == "Money").Status);
+        Assert.Equal(
+            [
+                ($"money.gic-maturity.{matures:D}", "gic-maturity", "EQ Bank GIC matures", "EQ TFSA", new DateOnly(2031, 3, 20), "/money/investments"),
+                ($"money.gic-interest.{pays:D}.20310325", "gic-interest", "Oaken GIC interest", "EQ TFSA", new DateOnly(2031, 3, 25), "/money/investments"),
+            ],
+            view.Items.Where(i => i.Module == "Money").Select(i => (i.Id, i.Kind, i.Title, i.Text, i.StartDate, i.Link)));
+        Assert.All(view.Items.Where(i => i.Module == "Money"), item => Assert.True(item.AllDay && item.StartDate == item.EndDate));
     }
 }

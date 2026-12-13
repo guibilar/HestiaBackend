@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Hestia.Modules.Alerts.Application.Finance;
 
 /// <summary>
-/// The finance (Money) alert rules. The source lives in the Alerts module. It reads four finance reports at the same
+/// The finance (Money) alert rules. The source lives in the Alerts module. It reads five finance reports at the same
 /// time through <see cref="IFinanceQueries"/> (D13, T42), and never reads the finance tables. It always checks everything: it ignores <see cref="AlertCheckContext.Target"/>.
 /// </summary>
 public sealed class FinanceAlertSource(IFinanceQueries finance, ILogger<FinanceAlertSource> logger) : IAlertSource
@@ -27,11 +27,12 @@ public sealed class FinanceAlertSource(IFinanceQueries finance, ILogger<FinanceA
         var uncategorised = Load(async () => new UncategorisedReport((await finance.GetUncategorisedAsync(cancellationToken)).TransactionCount));
         var recurring = Load(async () => FinanceMapping.Recurring(await finance.GetRecurringAsync(cancellationToken)));
         var accounts = Load(async () => (await finance.GetAccountsAsync(cancellationToken)).Select(FinanceMapping.Account).ToList());
+        var gics = Load(async () => FinanceMapping.Gics(await finance.GetGicLadderAsync(cancellationToken)));
 
-        await Task.WhenAll(budgets, uncategorised, recurring, accounts);
+        await Task.WhenAll(budgets, uncategorised, recurring, accounts, gics);
 
-        var inputs = new FinanceAlertRules.Inputs(budgets.Result, uncategorised.Result, recurring.Result, accounts.Result);
-        if (inputs is { Budgets: null, Uncategorised: null, Recurring: null, Accounts: null })
+        var inputs = new FinanceAlertRules.Inputs(budgets.Result, uncategorised.Result, recurring.Result, accounts.Result, gics.Result);
+        if (inputs is { Budgets: null, Uncategorised: null, Recurring: null, Accounts: null, Gics: null })
         {
             // No finance report loaded: the check failed, and all finance alerts stay as they are.
             throw new InvalidOperationException("Finance gave none of the reports for the alerts.");
@@ -76,4 +77,9 @@ internal static class FinanceMapping
     public static Account Account(global::Hestia.Modules.Finance.Contracts.AccountOutputDto a) => new(
         a.Id, a.Name, a.Format.ToString(), a.LastTransactionDate, a.LastImportedAt,
         a.Balance is null ? null : new AccountBalance(a.Balance.Date, a.Balance.Amount));
+
+    public static GicLadder Gics(GicLadderReport report) => new()
+    {
+        Rungs = report.Rungs.Select(g => new Gic(g.Id, g.Issuer, g.Status.ToString(), g.MaturityDate, g.DaysToMaturity, g.MaturityValue)).ToList()
+    };
 }

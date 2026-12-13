@@ -14,6 +14,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Hestia.Platform\Hestia.Platform.csproj" />
     <ProjectReference Include="..\Hestia.Modules.Calendar.Contracts\Hestia.Modules.Calendar.Contracts.csproj" />
+    <!-- The Money items (GIC maturities and interest payments) come from the finance queries (D13). -->
+    <ProjectReference Include="..\..\Finance\Hestia.Modules.Finance.Contracts\Hestia.Modules.Finance.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

@@ -23,8 +23,8 @@ public sealed class FinanceAlertRulesTests
     private static DateTime Utc(string value) => DateTime.Parse(value, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
 
     private static FinanceAlertRules.Inputs Inputs(BudgetPage? budgets = null, UncategorisedReport? unsorted = null,
-        RecurringReport? recurring = null, IReadOnlyList<Account>? accounts = null) =>
-        new(budgets, unsorted, recurring, accounts);
+        RecurringReport? recurring = null, IReadOnlyList<Account>? accounts = null, GicLadder? gics = null) =>
+        new(budgets, unsorted, recurring, accounts, gics);
 
     [Fact]
     public void AccountsBehind_StopBeforeLastMonth_ByTransactionsOrBalances()
@@ -158,15 +158,42 @@ public sealed class FinanceAlertRulesTests
     public void Check_CoversOnlyTheRulesWhoseReportLoaded()
     {
         var all = FinanceAlertRules.Check(
-            Inputs(new BudgetPage(), new UncategorisedReport(0), new RecurringReport(), []), September5, Toronto);
+            Inputs(new BudgetPage(), new UncategorisedReport(0), new RecurringReport(), [], new GicLadder()), September5, Toronto);
         Assert.True(all.Complete);
         Assert.Equal(
-            new[] { "money.budget-over.", "money.budget-warning.", "money.statements-not-imported", "money.statements-behind.", "money.price-changed.", "money.unsorted" },
+            new[] { "money.budget-over.", "money.budget-warning.", "money.statements-not-imported", "money.statements-behind.", "money.price-changed.", "money.unsorted", "money.gic-maturing." },
             all.Covered);
 
         var noAccounts = FinanceAlertRules.Check(
             Inputs(new BudgetPage(), new UncategorisedReport(0), new RecurringReport()), September5, Toronto);
         Assert.False(noAccounts.Complete);
         Assert.DoesNotContain(noAccounts.Covered, prefix => prefix.StartsWith("money.statements", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GicsThatMatureInThirtyDays_AreMentioned_AndInSevenDaysAsAWarning()
+    {
+        Gic NewGic(string issuer, int days, string status = "Active") =>
+            new(Guid.NewGuid(), issuer, status, September5.AddDays(days), days, 10_500m);
+        var ladder = new GicLadder
+        {
+            Rungs = [NewGic("Tomorrow", 1), NewGic("Week", 7), NewGic("Month", 30), NewGic("Later", 31), NewGic("Not bought", 20, "Upcoming")]
+        };
+
+        var result = FinanceAlertRules.Check(Inputs(gics: ladder), September5, Toronto);
+
+        Assert.Equal(
+        [
+            ("Tomorrow", "{issuer} matures tomorrow and pays {amount}", AlertSeverity.Warning, "6|0000"),
+            ("Week", "{issuer} matures on {date} and pays {amount}", AlertSeverity.Warning, "6|0001"),
+            ("Month", "{issuer} matures on {date} and pays {amount}", AlertSeverity.Neutral, "6|0002"),
+        ], result.Alerts.Select(a => (a.Values["issuer"].Text!, a.Text, a.Severity, a.SortKey)));
+        var week = result.Alerts[1];
+        Assert.Equal(($"money.gic-maturing.{ladder.Rungs[1].Id}", "gic-maturing", "GIC matures soon", "/money/investments"),
+            (week.Key, week.Kind, week.Title, week.Link));
+        Assert.Equal((AlertValue.Day(September5.AddDays(7)), AlertValue.Money(10_500m)), (week.Values["date"], week.Values["amount"]));
+        // Only the ladder loaded: the check covers its keys, and is not complete.
+        Assert.Equal(["money.gic-maturing."], result.Covered);
+        Assert.False(result.Complete);
     }
 }

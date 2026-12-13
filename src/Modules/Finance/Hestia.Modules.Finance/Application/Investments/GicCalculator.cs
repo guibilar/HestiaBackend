@@ -17,6 +17,11 @@ public readonly record struct GicAmounts(
     decimal TotalInterest,
     decimal AnnualYield);
 
+/// <summary>One payment of the issuer of a GIC.</summary>
+/// <param name="Amount">In cents. At maturity: the principal and the interest that was not paid before.</param>
+/// <param name="AtMaturity">True for the payment of the maturity date; false for the interest of a period.</param>
+public readonly record struct GicPayment(DateOnly Date, decimal Amount, bool AtMaturity);
+
 /// <summary>
 /// The interest rules of a GIC. The rate is the annual rate; a part of a year counts by its days over 365.
 /// <list type="bullet">
@@ -54,6 +59,35 @@ public static class GicCalculator
             terms.Principal + Cents(total) - Cents(totalPaidBefore),
             Cents(total),
             decimal.Round(AnnualYield(terms), 3, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>
+    /// All that the issuer pays, oldest first: the interest of each period of a paid-out GIC (not a payment of nothing,
+    /// at a rate of zero), then the payment of the maturity date. Their sum is the principal and the total interest.
+    /// </summary>
+    public static IReadOnlyList<GicPayment> Payments(GicTerms terms)
+    {
+        var payments = new List<GicPayment>();
+        if (IsPaidOut(terms.Interest))
+        {
+            var periods = PeriodsPerYear(terms.Interest);
+            var months = 12 / periods;
+            var perPeriod = terms.Principal * (terms.Rate / 100m) / periods;
+            var paid = 0m;
+            // The payment that falls on the maturity date comes with the principal.
+            for (var period = 1; terms.StartDate.AddMonths(months * period) < terms.MaturityDate; period++)
+            {
+                // The rounded total up to this period, less what was paid: so the payments add up to the amounts of Calculate.
+                var total = Cents(perPeriod * period);
+                if (total > paid)
+                {
+                    payments.Add(new GicPayment(terms.StartDate.AddMonths(months * period), total - paid, AtMaturity: false));
+                }
+                paid = total;
+            }
+        }
+        payments.Add(new GicPayment(terms.MaturityDate, Calculate(terms, terms.MaturityDate).MaturityValue, AtMaturity: true));
+        return payments;
     }
 
     /// <summary>

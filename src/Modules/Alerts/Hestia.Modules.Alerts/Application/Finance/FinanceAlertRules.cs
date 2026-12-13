@@ -18,6 +18,12 @@ public static class FinanceAlertRules
     /// <summary>Price changes this recent are worth a mention.</summary>
     public const int PriceChangeDays = 45;
 
+    /// <summary>A GIC that matures in this many days or fewer is worth a mention: time to compare rates.</summary>
+    public const int GicMaturingDays = 30;
+
+    /// <summary>In this many days or fewer, the mention is a warning.</summary>
+    public const int GicMaturingSoonDays = 7;
+
     public const string BudgetsLink = "/money/budgets";
     /// <summary>The Transactions page with the statement import open (T57).</summary>
     public const string TransactionsImportLink = "/money/transactions#import";
@@ -30,6 +36,7 @@ public static class FinanceAlertRules
         $"/money/transactions?importAccount={accountId:D}#import";
     public const string SubscriptionsLink = "/money/subscriptions";
     public const string UnsortedLink = "/money/rules#unsorted";
+    public const string InvestmentsLink = "/money/investments";
 
     // The key prefixes of each rule: what a check covers when the report of the rule loaded.
     public const string BudgetOverPrefix = "money.budget-over.";
@@ -38,6 +45,7 @@ public static class FinanceAlertRules
     public const string BehindPrefix = "money.statements-behind.";
     public const string PriceChangedPrefix = "money.price-changed.";
     public const string UnsortedKey = "money.unsorted";
+    public const string GicMaturingPrefix = "money.gic-maturing.";
 
     /// <summary>The sort key of a budget alert that an event raised: after the budgets that a check found, until the next check.</summary>
     public const string EventBudgetSortKey = "1|9999";
@@ -53,7 +61,8 @@ public static class FinanceAlertRules
         BudgetPage? Budgets,
         UncategorisedReport? Uncategorised,
         RecurringReport? Recurring,
-        IReadOnlyList<Account>? Accounts);
+        IReadOnlyList<Account>? Accounts,
+        GicLadder? Gics = null);
 
     /// <summary>The alerts, and the keys that the loaded reports cover.</summary>
     public static AlertCheckResult Check(Inputs inputs, DateOnly today, TimeZoneInfo timeZone)
@@ -77,8 +86,12 @@ public static class FinanceAlertRules
         {
             covered.Add(UnsortedKey);
         }
+        if (inputs.Gics is not null)
+        {
+            covered.Add(GicMaturingPrefix);
+        }
         var complete = inputs.Budgets is not null && inputs.Accounts is not null && inputs.Recurring is not null &&
-                       inputs.Uncategorised is not null;
+                       inputs.Uncategorised is not null && inputs.Gics is not null;
         return new AlertCheckResult(Alerts(inputs, today, timeZone).ToList(), covered, complete);
     }
 
@@ -153,7 +166,28 @@ public static class FinanceAlertRules
                 new Dictionary<string, AlertValue> { ["count"] = AlertValue.Count(unsorted) },
                 AlertSeverity.Warning, UnsortedLink, "5");
         }
+
+        // The ladder is by maturity date: the first to mature comes first.
+        index = 0;
+        foreach (var gic in (inputs.Gics?.Rungs ?? new List<Gic>()).Where(IsMaturing))
+        {
+            yield return Alert($"{GicMaturingPrefix}{gic.Id}", "gic-maturing", "GIC matures soon",
+                gic.DaysToMaturity == 1
+                    ? "{issuer} matures tomorrow and pays {amount}"
+                    : "{issuer} matures on {date} and pays {amount}",
+                new Dictionary<string, AlertValue>
+                {
+                    ["issuer"] = AlertValue.Plain(gic.Issuer),
+                    ["date"] = AlertValue.Day(gic.MaturityDate),
+                    ["amount"] = AlertValue.Money(gic.MaturityValue)
+                },
+                gic.DaysToMaturity <= GicMaturingSoonDays ? AlertSeverity.Warning : AlertSeverity.Neutral,
+                InvestmentsLink, $"6|{index++:D4}");
+        }
     }
+
+    /// <summary>A GIC that is held (not one that is not bought yet) and matures in <see cref="GicMaturingDays"/> days or fewer.</summary>
+    public static bool IsMaturing(Gic gic) => gic.Status == "Active" && gic.DaysToMaturity <= GicMaturingDays;
 
     /// <summary>A budget at or over its limit. The checks and the <c>BudgetLimitReached</c> event make the same alert.</summary>
     public static AlertCandidate BudgetOver(Guid budgetId, string name, decimal percentageUsed, string sortKey) =>

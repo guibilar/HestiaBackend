@@ -66,6 +66,34 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
         };
     }
 
+    public async Task<List<GicEvent>> GetEventsAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default)
+    {
+        var first = from ?? Today();
+        // The last year of the calendar has no day one year later.
+        var last = to ?? (first.Year < DateOnly.MaxValue.Year ? first.AddYears(1) : DateOnly.MaxValue);
+        if (last < first)
+        {
+            throw new InvalidInputException("to", "The last day must not be before the first day.");
+        }
+        return (await gics.GetAllAsync(cancellationToken))
+            // A GIC pays from after its start to its maturity date.
+            .Where(gic => gic.StartDate <= last && gic.MaturityDate >= first)
+            .SelectMany(gic => GicCalculator.Payments(Terms(gic))
+                .Where(payment => payment.Date >= first && payment.Date <= last)
+                .Select(payment => new GicEvent
+                {
+                    GicId = gic.Id,
+                    Issuer = gic.Issuer,
+                    AccountId = gic.AccountId,
+                    AccountName = gic.Account!.Name,
+                    Date = payment.Date,
+                    Kind = payment.AtMaturity ? GicEventKind.Maturity : GicEventKind.InterestPayment,
+                    Amount = payment.Amount,
+                }))
+            .OrderBy(e => e.Date).ThenBy(e => e.Issuer, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.GicId)
+            .ToList();
+    }
+
     public GicLadderPreview PreviewLadder(GicLadderPreviewInputDto input)
     {
         var start = input.StartDate ?? Today();
@@ -118,6 +146,8 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
             : throw new InvalidInputException("accountId", "A GIC is held in a savings or investment account.");
     }
 
+    private static GicTerms Terms(Gic gic) => new(gic.Principal, gic.Rate, gic.StartDate, gic.MaturityDate, gic.Interest);
+
     private static void Apply(Gic gic, GicInputDto input)
     {
         gic.AccountId = input.AccountId!.Value;
@@ -133,7 +163,7 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
 
     private static GicOutputDto ToOutput(Gic gic, Account account, DateOnly today)
     {
-        var amounts = GicCalculator.Calculate(new GicTerms(gic.Principal, gic.Rate, gic.StartDate, gic.MaturityDate, gic.Interest), today);
+        var amounts = GicCalculator.Calculate(Terms(gic), today);
         return new GicOutputDto
         {
             Id = gic.Id,

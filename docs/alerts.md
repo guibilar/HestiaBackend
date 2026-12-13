@@ -11,9 +11,9 @@ module rules (IAlertSource) ──check──> alert store (raise, update, resol
 
 - **Sources.** Each module adds its rules as an `IAlertSource` (`Hestia.Modules.Alerts.Contracts`). A check returns the
   alerts that hold now, and the key prefixes that it looked at completely (`Covered`). Four sources now:
-  - `Money.Finance`, in this module. It reads four finance reports with `IFinanceQueries`: budgets over their limit, no
+  - `Money.Finance`, in this module. It reads five finance reports with `IFinanceQueries`: budgets over their limit, no
     statement import for more than 7 days, accounts whose statements stop before last month, price changes of the last
-    45 days, and transactions that no rule sorts. The rules are the same as the web dashboard (`attention.ts`) and the
+    45 days, transactions that no rule sorts, and GICs that mature in 30 days or fewer. The rules are the same as the web dashboard (`attention.ts`) and the
     Android app (`core/logic/Attention.kt`). They were in the Today module until T15.
   - `Documents.Expiry` and `Documents.Files`, in the Documents module (see [Documents](documents.md)).
   - `System.Health`, in the host (`Hestia.Api/Events/SystemHealthAlerts.cs`, T80; see [System alerts](events.md#system-alerts-t80)).

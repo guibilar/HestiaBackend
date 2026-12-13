@@ -47,4 +47,7 @@ public interface IFinanceQueries
 
     /// <summary><c>GET /api/Reports/gic-ladder</c>.</summary>
     Task<GicLadderReport> GetGicLadderAsync(CancellationToken cancellationToken = default);
+
+    /// <summary><c>GET /api/Reports/gic-events</c>: the payments of the GIC issuers from a day to a day (both included).</summary>
+    Task<List<GicEvent>> GetGicEventsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
 }

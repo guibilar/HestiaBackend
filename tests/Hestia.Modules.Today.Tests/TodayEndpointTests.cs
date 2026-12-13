@@ -163,7 +163,8 @@ public sealed class TodayEndpointTests
         await GetTodayAsync(factory.CreateClient());
 
         // The tiles read their reports. T15: the attention items come from the Alerts module, which reads its own.
-        Assert.Equal(FinanceData.TileQueries.Concat(FinanceData.AlertQueries).Order(),
+        // The agenda reads the GIC events through the Calendar.
+        Assert.Equal(FinanceData.TileQueries.Concat(FinanceData.AlertQueries).Concat(FinanceData.AgendaQueries).Order(),
             finance.Calls.Select(call => call.Query).Order());
         Assert.All(finance.Arguments<BudgetFilterDto>(FinanceQuery.FilterBudgets), filter =>
             Assert.Equal((Status.Active, 1, 1000), (filter.Status, filter.Page, filter.PageSize)));
@@ -322,7 +323,8 @@ public sealed class TodayEndpointTests
         var client = factory.CreateClient();
         var readOnly = factory.CreateClient();
         readOnly.DefaultRequestHeaders.Add(TestSignIn.ReadOnlyHeader, "yes");
-        var tiles = FinanceData.TileQueries.Length;
+        // With each answer: the tiles, and the agenda (the GIC events).
+        var tiles = FinanceData.TileQueries.Length + FinanceData.AgendaQueries.Length;
         var alerts = FinanceData.AlertQueries.Length;
 
         // The first answer: the tiles, and the first alert check since the start.
@@ -359,7 +361,7 @@ public sealed class TodayEndpointTests
 
         Assert.Equal(TodayModuleStatus.Complete, Assert.Single(second.Modules).Status);
         Assert.Contains(second.Cards, card => card.Kind == "statements-behind");
-        Assert.Equal(2 * (FinanceData.TileQueries.Length + FinanceData.AlertQueries.Length), finance.Calls.Count);
+        Assert.Equal(2 * (FinanceData.TileQueries.Length + FinanceData.AgendaQueries.Length + FinanceData.AlertQueries.Length), finance.Calls.Count);
     }
 
     /// <summary>Alerts that fail at first, then answer with none.</summary>

@@ -69,3 +69,27 @@ public class GicLadderPreviewRung
     public decimal TotalInterest { get; set; }
     public decimal AnnualYield { get; set; }
 }
+
+/// <summary>What a payment of the issuer of a GIC is.</summary>
+public enum GicEventKind
+{
+    /// <summary>The interest of a period of a GIC that pays its interest out.</summary>
+    InterestPayment,
+
+    /// <summary>The maturity: the principal, and the interest that was not paid before.</summary>
+    Maturity,
+}
+
+/// <summary>A payment of the issuer of a GIC on a day: past or to come.</summary>
+public class GicEvent
+{
+    public Guid GicId { get; set; }
+    public required string Issuer { get; set; }
+    public Guid AccountId { get; set; }
+    public required string AccountName { get; set; }
+    public DateOnly Date { get; set; }
+    public GicEventKind Kind { get; set; }
+
+    /// <summary>What the issuer pays on that day.</summary>
+    public decimal Amount { get; set; }
+}

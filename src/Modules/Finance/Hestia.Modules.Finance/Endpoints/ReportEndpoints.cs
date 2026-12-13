@@ -69,6 +69,12 @@ public static class ReportEndpoints
             .WithName("GetGicLadder")
             .WithSummary("The GICs that are not matured, by maturity date, with the totals and what matures in each year.");
 
+        reports.MapGet("/gic-events", (DateOnly? from, DateOnly? to, IGicService service, CancellationToken cancellationToken) =>
+                service.GetEventsAsync(from, to, cancellationToken))
+            .WithName("GetGicEvents")
+            .WithSummary("What the issuers of the GICs pay from a day to a day (both included): interest payments and maturities.")
+            .WithDescription("Without `from`: from today. Without `to`: to one year after the first day.");
+
         reports.MapGet("/net-worth", (INetWorthService service, CancellationToken cancellationToken) => service.GetAsync(cancellationToken))
             .WithName("GetNetWorthReport")
             .WithSummary("What every account holds or owes today and at the end of each of the last twelve months, and the total.");
