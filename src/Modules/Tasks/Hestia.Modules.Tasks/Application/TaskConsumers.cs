@@ -52,23 +52,10 @@ public sealed class DocumentDeletedConsumer(TasksDbContext db, TimeProvider time
         {
             return; // Handled already.
         }
-        var target = message.DocumentId.ToString("D");
-        var links = await db.Links
-            .Where(l => l.Kind == TaskLinkKinds.DocumentsDocument && l.TargetId == target)
-            .ToListAsync(cancellationToken);
-        if (links.Count > 0)
+        var removed = await TaskLinkRemoval.RemoveAsync(db, time, TaskLinkKinds.DocumentsDocument, message.DocumentId, cancellationToken);
+        if (removed > 0)
         {
-            var taskIds = links.Select(l => l.TaskId).Distinct().ToList();
-            var tasks = await db.Tasks.Where(t => taskIds.Contains(t.Id)).ToListAsync(cancellationToken);
-            var now = time.GetUtcNow();
-            db.Links.RemoveRange(links);
-            foreach (var task in tasks)
-            {
-                task.UpdatedAt = now;
-                db.RaiseEvent(new TaskChanged(task.Id, TaskChange.Links, task.Title, task.DueOn, TaskTags.Read(task.Tags),
-                    task.Repeat, task.Status, now));
-            }
-            logger.LogInformation("Tasks: removed {Links} link(s) to the deleted document {DocumentId}", links.Count, message.DocumentId);
+            logger.LogInformation("Tasks: removed {Links} link(s) to the deleted document {DocumentId}", removed, message.DocumentId);
         }
         // The inbox row commits also without a change.
         await db.SaveChangesAsync(cancellationToken);
@@ -91,23 +78,10 @@ public sealed class TaskItemLinksConsumer(TasksDbContext db, TimeProvider time, 
         {
             return; // Handled already.
         }
-        var target = message.ItemId.ToString("D");
-        var links = await db.Links
-            .Where(l => l.Kind == TaskLinkKinds.HomeItem && l.TargetId == target)
-            .ToListAsync(cancellationToken);
-        if (links.Count > 0)
+        var removed = await TaskLinkRemoval.RemoveAsync(db, time, TaskLinkKinds.HomeItem, message.ItemId, cancellationToken);
+        if (removed > 0)
         {
-            var taskIds = links.Select(l => l.TaskId).Distinct().ToList();
-            var tasks = await db.Tasks.Where(t => taskIds.Contains(t.Id)).ToListAsync(cancellationToken);
-            var now = time.GetUtcNow();
-            db.Links.RemoveRange(links);
-            foreach (var task in tasks)
-            {
-                task.UpdatedAt = now;
-                db.RaiseEvent(new TaskChanged(task.Id, TaskChange.Links, task.Title, task.DueOn, TaskTags.Read(task.Tags),
-                    task.Repeat, task.Status, now));
-            }
-            logger.LogInformation("Tasks: removed {Links} link(s) to the deleted home item {ItemId}", links.Count, message.ItemId);
+            logger.LogInformation("Tasks: removed {Links} link(s) to the deleted home item {ItemId}", removed, message.ItemId);
         }
         // The inbox row commits also without a change.
         await db.SaveChangesAsync(cancellationToken);
@@ -129,25 +103,43 @@ public sealed class TaskPersonLinksConsumer(TasksDbContext db, TimeProvider time
         {
             return; // Handled already.
         }
-        var target = message.PersonId.ToString("D");
-        var links = await db.Links
-            .Where(l => l.Kind == TaskLinkKinds.PeoplePerson && l.TargetId == target)
-            .ToListAsync(cancellationToken);
-        if (links.Count > 0)
+        var removed = await TaskLinkRemoval.RemoveAsync(db, time, TaskLinkKinds.PeoplePerson, message.PersonId, cancellationToken);
+        if (removed > 0)
         {
-            var taskIds = links.Select(l => l.TaskId).Distinct().ToList();
-            var tasks = await db.Tasks.Where(t => taskIds.Contains(t.Id)).ToListAsync(cancellationToken);
-            var now = time.GetUtcNow();
-            db.Links.RemoveRange(links);
-            foreach (var task in tasks)
-            {
-                task.UpdatedAt = now;
-                db.RaiseEvent(new TaskChanged(task.Id, TaskChange.Links, task.Title, task.DueOn, TaskTags.Read(task.Tags),
-                    task.Repeat, task.Status, now));
-            }
-            logger.LogInformation("Tasks: removed {Links} link(s) to the deleted person {PersonId}", links.Count, message.PersonId);
+            logger.LogInformation("Tasks: removed {Links} link(s) to the deleted person {PersonId}", removed, message.PersonId);
         }
         // The inbox row commits also without a change.
         await db.SaveChangesAsync(cancellationToken);
+    }
+}
+
+/// <summary>The work that the link consumers share: the links to a deleted thing go, and the tasks stay.</summary>
+internal static class TaskLinkRemoval
+{
+    /// <summary>
+    /// Removes the links of the kind to the target, and raises <see cref="TaskChanged"/> (<see cref="TaskChange.Links"/>)
+    /// for each task that loses a link. It does not save. Returns the number of links.
+    /// </summary>
+    public static async Task<int> RemoveAsync(TasksDbContext db, TimeProvider time, string kind, Guid targetId, CancellationToken cancellationToken)
+    {
+        var target = targetId.ToString("D");
+        var links = await db.Links
+            .Where(l => l.Kind == kind && l.TargetId == target)
+            .ToListAsync(cancellationToken);
+        if (links.Count == 0)
+        {
+            return 0;
+        }
+        var taskIds = links.Select(l => l.TaskId).Distinct().ToList();
+        var tasks = await db.Tasks.Where(t => taskIds.Contains(t.Id)).ToListAsync(cancellationToken);
+        var now = time.GetUtcNow();
+        db.Links.RemoveRange(links);
+        foreach (var task in tasks)
+        {
+            task.UpdatedAt = now;
+            db.RaiseEvent(new TaskChanged(task.Id, TaskChange.Links, task.Title, task.DueOn, TaskTags.Read(task.Tags),
+                task.Repeat, task.Status, now));
+        }
+        return links.Count;
     }
 }

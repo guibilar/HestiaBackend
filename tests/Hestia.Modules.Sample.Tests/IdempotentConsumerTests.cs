@@ -24,8 +24,8 @@ public class IdempotentConsumerTests
         factory.CreateClient();
         var message = new SampleItemCreated(Guid.NewGuid(), "Kettle", DateTimeOffset.UtcNow);
 
-        await DeliverAsync(factory, message);
-        await DeliverAsync(factory, message);
+        await factory.DeliverAsync(message);
+        await factory.DeliverAsync(message);
 
         var activity = await factory.CreateClient().GetFromJsonAsync<SampleActivityDto>("/api/sample/activity");
         Assert.Equal(new SampleActivityDto(1, "Kettle"), activity);
@@ -42,8 +42,8 @@ public class IdempotentConsumerTests
         var first = new SampleItemCreated(Guid.NewGuid(), "Kettle", DateTimeOffset.UtcNow);
         var second = first with { EventId = Guid.CreateVersion7() };
 
-        await DeliverAsync(factory, first);
-        await DeliverAsync(factory, second);
+        await factory.DeliverAsync(first);
+        await factory.DeliverAsync(second);
 
         var activity = await factory.CreateClient().GetFromJsonAsync<SampleActivityDto>("/api/sample/activity");
         Assert.Equal(2, activity!.ItemsCreated);
@@ -67,13 +67,6 @@ public class IdempotentConsumerTests
         var activity = await factory.CreateClient().GetFromJsonAsync<SampleActivityDto>("/api/sample/activity");
         Assert.Equal(1, activity!.ItemsCreated);
         Assert.Equal(1, await InboxRowsAsync(factory, message.EventId));
-    }
-
-    /// <summary>A delivery through Wolverine: all consumers of the event run, and the call waits for them.</summary>
-    private static async Task DeliverAsync(HestiaApiFactory factory, SampleItemCreated message)
-    {
-        await using var scope = factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(message);
     }
 
     /// <summary>Runs the Sample consumer alone, in a new scope. Returns the exception, or null.</summary>

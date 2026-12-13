@@ -18,14 +18,6 @@ namespace Hestia.Api.Tests;
 /// </summary>
 public class SystemAlertTests
 {
-    /// <summary>A clock that a test can move.</summary>
-    private sealed class TestClock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     private static readonly DateTimeOffset Start = new(2026, 10, 14, 15, 0, 0, TimeSpan.Zero);
 
     private static HestiaApiFactory Host(Dictionary<string, string?> settings, TimeProvider? clock = null) =>

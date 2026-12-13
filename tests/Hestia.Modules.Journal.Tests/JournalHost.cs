@@ -6,14 +6,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hestia.Modules.Journal.Tests;
 
-/// <summary>A clock that a test sets and moves.</summary>
-public sealed class TestClock(DateTimeOffset now) : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = now;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}
-
 /// <summary>
 /// The host with all modules (<see cref="HestiaApiFactory"/>), with a clock that the test controls: noon in Toronto on
 /// Saturday, October 10th, 2026 (<see cref="Today"/>), and the time zone of all modules set to Toronto.

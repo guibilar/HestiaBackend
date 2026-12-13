@@ -198,9 +198,9 @@ public sealed class AlertsApiTests
         var warning = new BudgetLimitReached(fuelId, "Fuel", BudgetLimitReached.WarningPercent, 200m, 165m,
             new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30), FinanceData.Now);
 
-        await DeliverAsync(factory, limit);
-        await DeliverAsync(factory, limit);
-        await DeliverAsync(factory, warning);
+        await factory.DeliverAsync(limit);
+        await factory.DeliverAsync(limit);
+        await factory.DeliverAsync(warning);
 
         var rows = await RowsAsync(factory);
         Assert.Equal(
@@ -257,7 +257,7 @@ public sealed class AlertsApiTests
 
         // A new rule sorts the last transaction, and a statement comes in.
         finance.Uncategorised = new Hestia.Modules.Finance.Contracts.UncategorisedReport { TransactionCount = 0 };
-        await DeliverAsync(factory, new TransactionsImported(FinanceData.ChequingId, "Chequing", 3, 3, 0,
+        await factory.DeliverAsync(new TransactionsImported(FinanceData.ChequingId, "Chequing", 3, 3, 0,
             new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 4), FinanceData.Now));
 
         // No refresh: the stored alerts. The check after the event resolves the item.

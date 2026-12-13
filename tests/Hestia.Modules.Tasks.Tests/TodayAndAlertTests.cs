@@ -150,8 +150,8 @@ public class TodayAndAlertTests
             a => a.Id == key);
         var again = new TaskCreated(late.Id, "Late", Today.AddDays(-2), [], null, TasksHost.Now);
 
-        await DeliverAsync(host, again);
-        await DeliverAsync(host, again);
+        await host.Factory.DeliverAsync(again);
+        await host.Factory.DeliverAsync(again);
 
         Assert.Equal(first.AlertId, Assert.Single((await AlertsAsync(host)).Alerts, a => a.Id == key).AlertId);
         Assert.Equal(1, await host.Factory.WithScopeAsync(services => services.GetRequiredService<AlertsDbContext>().Set<InboxEntry>()
@@ -179,11 +179,5 @@ public class TodayAndAlertTests
         var response = await host.Client.GetAsync(refresh ? "/api/alerts?refresh=true" : "/api/alerts");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.ReadAsync<AlertList>();
-    }
-
-    private static async Task DeliverAsync(TasksHost host, object message)
-    {
-        await using var scope = host.Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(message);
     }
 }

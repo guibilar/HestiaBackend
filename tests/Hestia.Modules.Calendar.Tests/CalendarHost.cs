@@ -6,14 +6,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hestia.Modules.Calendar.Tests;
 
-/// <summary>A clock that a test sets.</summary>
-public sealed class TestClock(DateTimeOffset now) : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = now;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}
-
 /// <summary>
 /// The host with all modules, with a clock at noon in Toronto on Friday, October 16th, 2026 (<see cref="Today"/>), and the
 /// time zone of all modules set to Toronto. Summer time ends there on Sunday, November 1st, 2026.
