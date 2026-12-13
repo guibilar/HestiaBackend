@@ -46,6 +46,17 @@ public sealed record GicLadder
     public List<Gic> Rungs { get; init; } = [];
 }
 
+/// <summary><c>GET /api/Reports/gic-insurance</c>: the groups of GICs (one issuer, one plan) above the CDIC limit.</summary>
+public sealed record GicInsurance
+{
+    public List<GicInsuranceGroup> OverLimit { get; init; } = [];
+}
+
+/// <param name="Plan">"None", "Tfsa", "Rrsp" or "Fhsa".</param>
+/// <param name="MaturityValue">What the GICs of the group pay at maturity.</param>
+/// <param name="OverLimit">The part above the limit.</param>
+public sealed record GicInsuranceGroup(string Issuer, string Plan, decimal MaturityValue, decimal OverLimit);
+
 /// <param name="Status">"Upcoming" or "Active".</param>
 /// <param name="DaysToMaturity">From today.</param>
 /// <param name="MaturityValue">What the issuer pays at maturity.</param>

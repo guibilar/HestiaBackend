@@ -75,6 +75,19 @@ public static class ReportEndpoints
             .WithSummary("What the issuers of the GICs pay from a day to a day (both included): interest payments and maturities.")
             .WithDescription("Without `from`: from today. Without `to`: to one year after the first day.");
 
+        reports.MapGet("/gic-tax", (int? year, IGicService service, CancellationToken cancellationToken) =>
+                service.GetTaxAsync(year, cancellationToken))
+            .WithName("GetGicTax")
+            .WithSummary("The GIC interest that is income of a calendar year, by the Canadian rules (default: this year).")
+            .WithDescription(
+                "Paid-out interest counts in the year it is paid; other interest on each anniversary of the start (annual " +
+                "accrual) and at maturity. Interest in a TFSA, RRSP or FHSA is listed apart, as not taxable.");
+
+        reports.MapGet("/gic-insurance", (IGicService service, CancellationToken cancellationToken) =>
+                service.GetInsuranceAsync(cancellationToken))
+            .WithName("GetGicInsurance")
+            .WithSummary("The GICs that are not matured, by issuer and registered plan, against the CDIC limit of 100,000 dollars.");
+
         reports.MapGet("/net-worth", (INetWorthService service, CancellationToken cancellationToken) => service.GetAsync(cancellationToken))
             .WithName("GetNetWorthReport")
             .WithSummary("What every account holds or owes today and at the end of each of the last twelve months, and the total.");

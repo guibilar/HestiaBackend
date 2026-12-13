@@ -38,6 +38,7 @@ public static class FinanceData
         FinanceQuery.FilterBudgets,
         FinanceQuery.GetUncategorised,
         FinanceQuery.GetGicLadder,
+        FinanceQuery.GetGicInsurance,
         FinanceQuery.GetRecurring,
         FinanceQuery.GetAccounts
     ];

@@ -44,6 +44,8 @@ public sealed class FakeFinance : IFinanceQueries, IAsyncDisposable
     public NetWorthReport NetWorth { get; set; } = new();
     public GicLadderReport GicLadder { get; set; } = new();
 
+    public GicInsuranceReport GicInsurance { get; set; } = new() { Limit = 100_000m };
+
     /// <summary>The GICs that exist (<see cref="GicExistsAsync"/>).</summary>
     public ConcurrentDictionary<Guid, bool> KnownGics { get; } = new();
 
@@ -124,6 +126,9 @@ public sealed class FakeFinance : IFinanceQueries, IAsyncDisposable
     public Task<GicLadderReport> GetGicLadderAsync(CancellationToken cancellationToken = default) =>
         Answer(FinanceQuery.GetGicLadder, null, cancellationToken, () => GicLadder);
 
+    public Task<GicInsuranceReport> GetGicInsuranceAsync(CancellationToken cancellationToken = default) =>
+        Answer(FinanceQuery.GetGicInsurance, null, cancellationToken, () => GicInsurance);
+
     public Task<bool> GicExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
         Answer(FinanceQuery.GicExists, id, cancellationToken, () => KnownGics.ContainsKey(id));
 
@@ -164,6 +169,7 @@ public static class FinanceQuery
     public const string GetCashFlow = nameof(IFinanceQueries.GetCashFlowAsync);
     public const string GetNetWorth = nameof(IFinanceQueries.GetNetWorthAsync);
     public const string GetGicLadder = nameof(IFinanceQueries.GetGicLadderAsync);
+    public const string GetGicInsurance = nameof(IFinanceQueries.GetGicInsuranceAsync);
     public const string GicExists = nameof(IFinanceQueries.GicExistsAsync);
     public const string GetGicEvents = nameof(IFinanceQueries.GetGicEventsAsync);
 }

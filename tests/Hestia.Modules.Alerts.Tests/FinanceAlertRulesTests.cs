@@ -23,8 +23,9 @@ public sealed class FinanceAlertRulesTests
     private static DateTime Utc(string value) => DateTime.Parse(value, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
 
     private static FinanceAlertRules.Inputs Inputs(BudgetPage? budgets = null, UncategorisedReport? unsorted = null,
-        RecurringReport? recurring = null, IReadOnlyList<Account>? accounts = null, GicLadder? gics = null) =>
-        new(budgets, unsorted, recurring, accounts, gics);
+        RecurringReport? recurring = null, IReadOnlyList<Account>? accounts = null, GicLadder? gics = null,
+        GicInsurance? insurance = null) =>
+        new(budgets, unsorted, recurring, accounts, gics, insurance);
 
     [Fact]
     public void AccountsBehind_StopBeforeLastMonth_ByTransactionsOrBalances()
@@ -158,10 +159,10 @@ public sealed class FinanceAlertRulesTests
     public void Check_CoversOnlyTheRulesWhoseReportLoaded()
     {
         var all = FinanceAlertRules.Check(
-            Inputs(new BudgetPage(), new UncategorisedReport(0), new RecurringReport(), [], new GicLadder()), September5, Toronto);
+            Inputs(new BudgetPage(), new UncategorisedReport(0), new RecurringReport(), [], new GicLadder(), new GicInsurance()), September5, Toronto);
         Assert.True(all.Complete);
         Assert.Equal(
-            new[] { "money.budget-over.", "money.budget-warning.", "money.statements-not-imported", "money.statements-behind.", "money.price-changed.", "money.unsorted", "money.gic-maturing." },
+            new[] { "money.budget-over.", "money.budget-warning.", "money.statements-not-imported", "money.statements-behind.", "money.price-changed.", "money.unsorted", "money.gic-maturing.", "money.gic-insurance." },
             all.Covered);
 
         var noAccounts = FinanceAlertRules.Check(
@@ -196,5 +197,36 @@ public sealed class FinanceAlertRulesTests
         // Only the ladder loaded: the check covers its keys, and is not complete.
         Assert.Equal(["money.gic-maturing."], result.Covered);
         Assert.False(result.Complete);
+    }
+
+    [Fact]
+    public void GicsAboveTheCdicLimit_RaiseAWarning_ForEachIssuerAndPlan()
+    {
+        var insurance = new GicInsurance
+        {
+            OverLimit =
+            [
+                new GicInsuranceGroup("EQ  Bank", "None", 130_000m, 30_000m),
+                new GicInsuranceGroup("Oaken", "Tfsa", 100_000.01m, 0.01m),
+            ]
+        };
+
+        var result = FinanceAlertRules.Check(Inputs(insurance: insurance), September5, Toronto);
+
+        Assert.Equal(
+        [
+            ("money.gic-insurance.none.eq-bank", "Your {issuer} GICs pay {amount} at maturity: {over} above the CDIC limit", "7|0000"),
+            ("money.gic-insurance.tfsa.oaken", "Your {issuer} GICs in your {plan} pay {amount} at maturity: {over} above the CDIC limit", "7|0001"),
+        ], result.Alerts.Select(a => (a.Key, a.Text, a.SortKey)));
+        Assert.All(result.Alerts, a => Assert.Equal(("gic-insurance", "Over the CDIC limit", AlertSeverity.Warning, "/money/investments"),
+            (a.Kind, a.Title, a.Severity, a.Link)));
+        var tfsa = result.Alerts[1];
+        Assert.Equal((AlertValue.Plain("Oaken"), AlertValue.Plain("TFSA"), AlertValue.Money(100_000.01m), AlertValue.Money(0.01m)),
+            (tfsa.Values["issuer"], tfsa.Values["plan"], tfsa.Values["amount"], tfsa.Values["over"]));
+        Assert.Equal(["money.gic-insurance."], result.Covered);
+        // Within the limit: no alert, and the prefix is still covered, so an old alert goes.
+        var within = FinanceAlertRules.Check(Inputs(insurance: new GicInsurance()), September5, Toronto);
+        Assert.Empty(within.Alerts);
+        Assert.Equal(["money.gic-insurance."], within.Covered);
     }
 }

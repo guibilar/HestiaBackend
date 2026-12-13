@@ -32,6 +32,12 @@ public interface IGicService
     /// </summary>
     Task<List<GicEvent>> GetEventsAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
 
+    /// <summary>The GIC interest that is income of <paramref name="year"/> (default: this year), by the Canadian rules.</summary>
+    Task<GicTaxReport> GetTaxAsync(int? year, CancellationToken cancellationToken = default);
+
+    /// <summary>The GICs that are not matured, by issuer and plan, against the CDIC limit.</summary>
+    Task<GicInsuranceReport> GetInsuranceAsync(CancellationToken cancellationToken = default);
+
     /// <summary>A ladder calculated from an amount and the rungs. Nothing is stored.</summary>
     GicLadderPreview PreviewLadder(GicLadderPreviewInputDto input);
 }

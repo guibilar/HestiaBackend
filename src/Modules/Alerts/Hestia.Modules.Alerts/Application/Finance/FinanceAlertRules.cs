@@ -46,6 +46,7 @@ public static class FinanceAlertRules
     public const string PriceChangedPrefix = "money.price-changed.";
     public const string UnsortedKey = "money.unsorted";
     public const string GicMaturingPrefix = "money.gic-maturing.";
+    public const string GicInsurancePrefix = "money.gic-insurance.";
 
     /// <summary>The sort key of a budget alert that an event raised: after the budgets that a check found, until the next check.</summary>
     public const string EventBudgetSortKey = "1|9999";
@@ -62,7 +63,8 @@ public static class FinanceAlertRules
         UncategorisedReport? Uncategorised,
         RecurringReport? Recurring,
         IReadOnlyList<Account>? Accounts,
-        GicLadder? Gics = null);
+        GicLadder? Gics = null,
+        GicInsurance? Insurance = null);
 
     /// <summary>The alerts, and the keys that the loaded reports cover.</summary>
     public static AlertCheckResult Check(Inputs inputs, DateOnly today, TimeZoneInfo timeZone)
@@ -90,8 +92,12 @@ public static class FinanceAlertRules
         {
             covered.Add(GicMaturingPrefix);
         }
+        if (inputs.Insurance is not null)
+        {
+            covered.Add(GicInsurancePrefix);
+        }
         var complete = inputs.Budgets is not null && inputs.Accounts is not null && inputs.Recurring is not null &&
-                       inputs.Uncategorised is not null && inputs.Gics is not null;
+                       inputs.Uncategorised is not null && inputs.Gics is not null && inputs.Insurance is not null;
         return new AlertCheckResult(Alerts(inputs, today, timeZone).ToList(), covered, complete);
     }
 
@@ -184,7 +190,38 @@ public static class FinanceAlertRules
                 gic.DaysToMaturity <= GicMaturingSoonDays ? AlertSeverity.Warning : AlertSeverity.Neutral,
                 InvestmentsLink, $"6|{index++:D4}");
         }
+
+        // One alert for each issuer and plan above the CDIC limit, the most over first (the order of the report).
+        index = 0;
+        foreach (var group in inputs.Insurance?.OverLimit ?? [])
+        {
+            yield return Alert($"{GicInsurancePrefix}{group.Plan.ToLowerInvariant()}.{InsuranceKey(group.Issuer)}", "gic-insurance",
+                "Over the CDIC limit",
+                group.Plan == "None"
+                    ? "Your {issuer} GICs pay {amount} at maturity: {over} above the CDIC limit"
+                    : "Your {issuer} GICs in your {plan} pay {amount} at maturity: {over} above the CDIC limit",
+                new Dictionary<string, AlertValue>
+                {
+                    ["issuer"] = AlertValue.Plain(group.Issuer),
+                    ["plan"] = AlertValue.Plain(PlanName(group.Plan)),
+                    ["amount"] = AlertValue.Money(group.MaturityValue),
+                    ["over"] = AlertValue.Money(group.OverLimit)
+                },
+                AlertSeverity.Warning, InvestmentsLink, $"7|{index++:D4}");
+        }
     }
+
+    /// <summary>"EQ  Bank" is "eq-bank": the same issuer, as the report groups it, has the same key.</summary>
+    public static string InsuranceKey(string issuer) =>
+        string.Join('-', issuer.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+
+    private static string PlanName(string plan) => plan switch
+    {
+        "Tfsa" => "TFSA",
+        "Rrsp" => "RRSP",
+        "Fhsa" => "FHSA",
+        _ => plan,
+    };
 
     /// <summary>
     /// A GIC that is held (not one that is not bought yet), matures in <see cref="GicMaturingDays"/> days or fewer, and has
