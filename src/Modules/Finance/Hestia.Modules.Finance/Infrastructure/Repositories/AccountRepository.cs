@@ -120,6 +120,9 @@ public class AccountRepository(FinanceDbContext dbContext) : BaseRepository<Acco
         await base.RemoveAsync(entity, cancellationToken);
     }
 
+    public Task<int> CountGicsAsync(Guid id, CancellationToken cancellationToken = default) =>
+        DbContext.Gics.CountAsync(g => g.AccountId == id, cancellationToken);
+
     public Task<int> CountTransactionsAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return DbContext.Transactions.IgnoreQueryFilters().CountAsync(t => t.AccountId == id, cancellationToken);

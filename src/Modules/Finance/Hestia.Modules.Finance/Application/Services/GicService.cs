@@ -1,0 +1,183 @@
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Investments;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Platform.Exceptions;
+
+namespace Hestia.Modules.Finance.Application.Services;
+
+public class GicService(IGicRepository gics, IAccountRepository accounts, ReportingCalendar calendar) : IGicService
+{
+    public async Task<List<GicOutputDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        var today = Today();
+        return (await gics.GetAllAsync(cancellationToken)).Select(gic => ToOutput(gic, gic.Account!, today)).ToList();
+    }
+
+    public async Task<GicOutputDto> AddAsync(GicInputDto input, CancellationToken cancellationToken = default)
+    {
+        var account = await HoldingAccountAsync(input.AccountId!.Value, cancellationToken);
+        var gic = new Gic { Id = Guid.CreateVersion7(), Issuer = input.Issuer.Trim() };
+        Apply(gic, input);
+        await gics.AddAsync(gic, cancellationToken);
+        return ToOutput(gic, account, Today());
+    }
+
+    public async Task<GicOutputDto> UpdateAsync(Guid id, GicInputDto input, CancellationToken cancellationToken = default)
+    {
+        var gic = await gics.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(nameof(Gic), id);
+        var account = await HoldingAccountAsync(input.AccountId!.Value, cancellationToken);
+        Apply(gic, input);
+        await gics.SaveChangesAsync(cancellationToken);
+        return ToOutput(gic, account, Today());
+    }
+
+    public async Task RemoveAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var gic = await gics.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(nameof(Gic), id);
+        await gics.RemoveAsync(gic, cancellationToken);
+    }
+
+    public async Task<GicLadderReport> GetLadderAsync(CancellationToken cancellationToken = default)
+    {
+        var today = Today();
+        var rungs = (await gics.GetAllAsync(cancellationToken))
+            .Select(gic => ToOutput(gic, gic.Account!, today))
+            .Where(gic => gic.Status != GicStatus.Matured)
+            .ToList();
+        var principal = rungs.Sum(r => r.Principal);
+        return new GicLadderReport
+        {
+            AsOf = today,
+            Count = rungs.Count,
+            TotalPrincipal = principal,
+            TotalValue = rungs.Sum(r => r.Value),
+            TotalMaturityValue = rungs.Sum(r => r.MaturityValue),
+            TotalInterest = rungs.Sum(r => r.TotalInterest),
+            AverageRate = rungs.Count == 0 ? null : WeightedRate(rungs.Select(r => (r.Principal, r.Rate))),
+            AverageDaysToMaturity = rungs.Count == 0
+                ? null
+                : (int)decimal.Round(rungs.Sum(r => r.Principal * r.DaysToMaturity) / principal, MidpointRounding.AwayFromZero),
+            NextMaturity = rungs.FirstOrDefault(),
+            Rungs = rungs,
+            Years = Years(rungs.Select(r => (r.MaturityDate, r.Principal, r.MaturityValue))),
+        };
+    }
+
+    public GicLadderPreview PreviewLadder(GicLadderPreviewInputDto input)
+    {
+        var start = input.StartDate ?? Today();
+        var interest = input.Interest ?? GicInterest.CompoundAnnually;
+        var amount = input.Amount!.Value;
+        // Equal parts in whole cents; the last rung gets the cents that are left.
+        var part = decimal.Floor(amount * 100m / input.Rungs.Count) / 100m;
+        if (part <= 0m)
+        {
+            throw new InvalidInputException("amount", "The amount is too small for this number of rungs.");
+        }
+        var rungs = input.Rungs.Select((rung, index) =>
+        {
+            var principal = index == input.Rungs.Count - 1 ? amount - (part * (input.Rungs.Count - 1)) : part;
+            var maturity = start.AddYears(rung.Years!.Value);
+            var amounts = GicCalculator.Calculate(new GicTerms(principal, rung.Rate!.Value, start, maturity, interest), start);
+            return new GicLadderPreviewRung
+            {
+                Years = rung.Years.Value,
+                Rate = rung.Rate.Value,
+                Principal = principal,
+                MaturityDate = maturity,
+                MaturityValue = amounts.MaturityValue,
+                TotalInterest = amounts.TotalInterest,
+                AnnualYield = amounts.AnnualYield,
+            };
+        }).OrderBy(r => r.MaturityDate).ToList();
+        return new GicLadderPreview
+        {
+            StartDate = start,
+            Interest = interest,
+            Amount = amount,
+            TotalMaturityValue = rungs.Sum(r => r.MaturityValue),
+            TotalInterest = rungs.Sum(r => r.TotalInterest),
+            AverageRate = WeightedRate(rungs.Select(r => (r.Principal, r.Rate))),
+            Rungs = rungs,
+            Years = Years(rungs.Select(r => (r.MaturityDate, r.Principal, r.MaturityValue))),
+        };
+    }
+
+    private DateOnly Today() => DateOnly.FromDateTime(calendar.Today());
+
+    /// <summary>A GIC is held in a savings or investment account: there its plan (TFSA, RRSP, FHSA) is known.</summary>
+    private async Task<Account> HoldingAccountAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        var account = await accounts.GetByIdAsync(accountId, cancellationToken)
+                      ?? throw new InvalidInputException("accountId", "This account does not exist.");
+        return account.Type.HoldsSavings()
+            ? account
+            : throw new InvalidInputException("accountId", "A GIC is held in a savings or investment account.");
+    }
+
+    private static void Apply(Gic gic, GicInputDto input)
+    {
+        gic.AccountId = input.AccountId!.Value;
+        gic.Issuer = input.Issuer.Trim();
+        gic.Principal = input.Principal!.Value;
+        gic.Rate = input.Rate!.Value;
+        gic.StartDate = input.StartDate!.Value;
+        gic.MaturityDate = input.MaturityDate!.Value;
+        gic.Interest = input.Interest ?? GicInterest.CompoundAnnually;
+        gic.Cashable = input.Cashable;
+        gic.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
+    }
+
+    private static GicOutputDto ToOutput(Gic gic, Account account, DateOnly today)
+    {
+        var amounts = GicCalculator.Calculate(new GicTerms(gic.Principal, gic.Rate, gic.StartDate, gic.MaturityDate, gic.Interest), today);
+        return new GicOutputDto
+        {
+            Id = gic.Id,
+            AccountId = gic.AccountId,
+            AccountName = account.Name,
+            Plan = account.Plan,
+            Issuer = gic.Issuer,
+            Principal = gic.Principal,
+            Rate = gic.Rate,
+            StartDate = gic.StartDate,
+            MaturityDate = gic.MaturityDate,
+            Interest = gic.Interest,
+            Cashable = gic.Cashable,
+            Note = gic.Note,
+            Status = amounts.Status,
+            TermDays = amounts.TermDays,
+            DaysToMaturity = amounts.DaysToMaturity,
+            Value = amounts.Value,
+            InterestEarned = amounts.InterestEarned,
+            InterestPaidOut = amounts.InterestPaidOut,
+            MaturityValue = amounts.MaturityValue,
+            TotalInterest = amounts.TotalInterest,
+            AnnualYield = amounts.AnnualYield,
+        };
+    }
+
+    private static decimal WeightedRate(IEnumerable<(decimal Principal, decimal Rate)> rungs)
+    {
+        var all = rungs.ToList();
+        return decimal.Round(all.Sum(r => r.Principal * r.Rate) / all.Sum(r => r.Principal), 3, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>One entry per year from the first maturity to the last, so a chart shows the gaps of the ladder.</summary>
+    private static List<GicLadderYear> Years(IEnumerable<(DateOnly Maturity, decimal Principal, decimal MaturityValue)> rungs)
+    {
+        var byYear = rungs.GroupBy(r => r.Maturity.Year).ToDictionary(g => g.Key, g => g.ToList());
+        if (byYear.Count == 0)
+        {
+            return [];
+        }
+        return Enumerable.Range(byYear.Keys.Min(), byYear.Keys.Max() - byYear.Keys.Min() + 1)
+            .Select(year => byYear.TryGetValue(year, out var matures)
+                ? new GicLadderYear { Year = year, Count = matures.Count, Principal = matures.Sum(r => r.Principal), MaturityValue = matures.Sum(r => r.MaturityValue) }
+                : new GicLadderYear { Year = year })
+            .ToList();
+    }
+}

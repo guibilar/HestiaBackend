@@ -309,6 +309,43 @@ budget (409), moving any linked to another.
 The dashboard's current month and year follow `Hestia:TimeZone` in `appsettings.json`
 (IANA id, default `America/Toronto`; override with `Reports__TimeZone`). An unknown id stops the API at startup.
 
+## GICs
+
+A GIC (guaranteed investment certificate) is a principal at a fixed annual rate, from a start date to a maturity date.
+Its terms are fixed, so the module calculates its value on each day. You do not enter balances for it.
+
+- `GET /api/Gics`: all GICs, matured ones included, by maturity date. Each has its terms, the `accountName` and the
+  `plan` of its account, and its amounts today: `status` (`Upcoming`, `Active`, `Matured`), `termDays`,
+  `daysToMaturity`, `value`, `interestEarned`, `interestPaidOut`, `maturityValue`, `totalInterest`, `annualYield`.
+- `POST /api/Gics` and `PUT /api/Gics/{id}` `{accountId, issuer, principal, rate, startDate, maturityDate, interest?,
+  cashable?, note?}`: `rate` is the annual rate in percent (4.25), with at most 3 decimal places, from 0 to 30. The
+  maturity date is after the start date, at most 10 years later. The account is a savings or investment account (400
+  otherwise). `interest` is `CompoundAnnually` when left out.
+- `DELETE /api/Gics/{id}`. An account that holds a GIC cannot be deleted (409).
+- `GET /api/Reports/gic-ladder`: the GICs that are not matured, as a ladder: `rungs` by maturity date, `count`,
+  `totalPrincipal`, `totalValue`, `totalMaturityValue`, `totalInterest`, `averageRate` and `averageDaysToMaturity`
+  (both weighted by principal), `nextMaturity`, and `years`: what matures in each calendar year from the first
+  maturity to the last (a year without a maturity has zeros, so a chart shows the gaps).
+- `POST /api/Gics/ladder-preview` `{amount, startDate?, interest?, rungs: [{years, rate}]}`: a ladder to try before
+  you buy. It splits the amount equally over the rungs (1 to 20 rungs of 1 to 10 years), and answers each rung with
+  its maturity date and maturity value, the totals, and the years. It stores nothing; the read-only token can call it.
+
+### Interest rules
+
+The rate is the annual rate. A part of a year counts by its days over 365 (`GicCalculator`).
+
+| `interest` | Rule |
+| --- | --- |
+| `Simple` | principal x rate x days / 365, paid with the principal at maturity. |
+| `CompoundAnnually`, `CompoundSemiAnnually`, `CompoundMonthly` | At the end of each period (a year, six months, a month, counted from the start date), the interest of the period joins the value. Inside a period, the interest is simple on the value at its start. |
+| `PaidMonthly`, `PaidAnnually` | At the end of each period the issuer pays principal x rate / periods per year. The value is the principal and the simple interest since the last payment. The interest of the last period comes with the principal. |
+
+`annualYield` is the effective annual yield: above the rate only when the interest compounds more than once a year.
+From the maturity date on, a GIC is `Matured`: its amounts stay the ones of the maturity date. Issuers can use other
+day-count rules, so a value can differ from the statement of the issuer by some cents.
+
+Not yet: the value of the GICs is not in the net-worth report, and a maturity raises no alert.
+
 ## CLI
 
 `tools/Finance.Cli` makes charts and an Excel report from statement files, without the database. Put

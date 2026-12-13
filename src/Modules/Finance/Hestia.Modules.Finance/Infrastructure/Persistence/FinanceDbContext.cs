@@ -34,6 +34,7 @@ public class FinanceDbContext : ModuleDbContext
     public DbSet<Budget> Budgets { get; set; } = null!;
     public DbSet<Account> Accounts { get; set; } = null!;
     public DbSet<AccountBalance> AccountBalances { get; set; } = null!;
+    public DbSet<Gic> Gics { get; set; } = null!;
     public DbSet<Category> Categories { get; set; } = null!;
     public DbSet<Tag> Tags { get; set; } = null!;
     public DbSet<CategoryRule> CategoryRules { get; set; } = null!;
@@ -75,6 +76,7 @@ public class FinanceDbContext : ModuleDbContext
         configurationBuilder.Properties<BudgetPeriod>().HaveConversion<string>();
         configurationBuilder.Properties<Flow>().HaveConversion<string>();
         configurationBuilder.Properties<StatementFormat>().HaveConversion<string>();
+        configurationBuilder.Properties<GicInterest>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -155,6 +157,18 @@ public class FinanceDbContext : ModuleDbContext
             entity.HasIndex(b => new { b.AccountId, b.Date }).IsUnique();
             // An account can only be deleted while it has no transactions; its balances go with it.
             entity.HasOne(b => b.Account).WithMany().HasForeignKey(b => b.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Gic>(entity =>
+        {
+            entity.HasKey(g => g.Id);
+            entity.Property(g => g.Issuer).IsRequired().HasMaxLength(TextLimits.GicIssuer);
+            entity.Property(g => g.Interest).HasMaxLength(24);
+            entity.Property(g => g.Note).HasMaxLength(TextLimits.GicNote);
+            // The ladder reads them by maturity.
+            entity.HasIndex(g => g.MaturityDate);
+            // An account that holds GICs can't be deleted: delete or move its GICs first.
+            entity.HasOne(g => g.Account).WithMany().HasForeignKey(g => g.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<FlowRule>(entity =>

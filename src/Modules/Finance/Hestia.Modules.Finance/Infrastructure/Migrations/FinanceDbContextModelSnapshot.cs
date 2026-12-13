@@ -314,6 +314,53 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.ToTable("FlowRules", "finance");
                 });
 
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.Gic", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Cashable")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Interest")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly>("MaturityDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("Principal")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("MaturityDate");
+
+                    b.ToTable("Gics", "finance");
+                });
+
             modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.Tag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -504,6 +551,17 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.Gic", b =>
+                {
+                    b.HasOne("Hestia.Modules.Finance.Domain.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
                 });
 
             modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.Transaction", b =>

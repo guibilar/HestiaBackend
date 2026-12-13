@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<INetWorthService, NetWorthService>();
+        services.AddScoped<IGicService, GicService>();
         services.AddSingleton<ReportingCalendar>();
         // The finance events (T04): the finance DbContext raises them as module events in each save.
         services.AddScoped<FinanceEventCollector>();

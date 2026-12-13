@@ -16,4 +16,6 @@ public static class TextLimits
     public const int CategoryName = 50;
     public const int TransactionNote = 500;
     public const int TagName = 40;
+    public const int GicIssuer = 100;
+    public const int GicNote = 500;
 }

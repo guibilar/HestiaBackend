@@ -1,0 +1,125 @@
+using Hestia.Modules.Finance.Contracts;
+
+namespace Hestia.Modules.Finance.Application.Investments;
+
+/// <summary>The fixed terms of a GIC: all that its amounts depend on.</summary>
+public readonly record struct GicTerms(decimal Principal, decimal Rate, DateOnly StartDate, DateOnly MaturityDate, GicInterest Interest);
+
+/// <summary>The amounts of a GIC on a day, in cents.</summary>
+public readonly record struct GicAmounts(
+    GicStatus Status,
+    int TermDays,
+    int DaysToMaturity,
+    decimal Value,
+    decimal InterestEarned,
+    decimal InterestPaidOut,
+    decimal MaturityValue,
+    decimal TotalInterest,
+    decimal AnnualYield);
+
+/// <summary>
+/// The interest rules of a GIC. The rate is the annual rate; a part of a year counts by its days over 365.
+/// <list type="bullet">
+/// <item><b>Simple</b>: principal x rate x days / 365.</item>
+/// <item><b>Compound</b>: at the end of each period (a year, six months, a month, counted from the start date) the
+/// interest of the period joins the value. Inside a period, the interest is simple on the value at its start.</item>
+/// <item><b>Paid out</b>: at the end of each period the issuer pays principal x rate / periods per year. The value is
+/// the principal and the simple interest since the last payment. The interest of a last, shorter period is paid at maturity.</item>
+/// </list>
+/// From the maturity date on, the GIC is paid out: its amounts stay the ones of the maturity date.
+/// </summary>
+public static class GicCalculator
+{
+    private const decimal DaysInYear = 365m;
+
+    public static GicAmounts Calculate(GicTerms terms, DateOnly day)
+    {
+        var termDays = terms.MaturityDate.DayNumber - terms.StartDate.DayNumber;
+        var status = day < terms.StartDate ? GicStatus.Upcoming : day >= terms.MaturityDate ? GicStatus.Matured : GicStatus.Active;
+        // Before the start there is no interest; after the maturity there is no more.
+        var at = day < terms.StartDate ? terms.StartDate : day > terms.MaturityDate ? terms.MaturityDate : day;
+
+        var (earned, paidOut) = InterestTo(terms, at, atMaturity: at == terms.MaturityDate);
+        var (total, totalPaidBefore) = InterestTo(terms, terms.MaturityDate, atMaturity: true);
+        return new GicAmounts(
+            status,
+            termDays,
+            status == GicStatus.Matured ? 0 : terms.MaturityDate.DayNumber - (day < terms.StartDate ? terms.StartDate : day).DayNumber,
+            Cents(terms.Principal + earned - paidOut),
+            Cents(earned),
+            Cents(paidOut),
+            Cents(terms.Principal + total - totalPaidBefore),
+            Cents(total),
+            decimal.Round(AnnualYield(terms), 3, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>
+    /// The interest earned from the start to <paramref name="day"/>, and the part of it that was paid out before that
+    /// day. At maturity, the payment of the maturity date itself is not "before": it comes with the principal.
+    /// </summary>
+    private static (decimal Earned, decimal PaidOut) InterestTo(GicTerms terms, DateOnly day, bool atMaturity)
+    {
+        var rate = terms.Rate / 100m;
+        var periods = PeriodsPerYear(terms.Interest);
+        if (periods == 0)
+        {
+            return (terms.Principal * rate * (day.DayNumber - terms.StartDate.DayNumber) / DaysInYear, 0m);
+        }
+
+        // The periods that ended on or before the day, and the start of the one the day is in.
+        var months = 12 / periods;
+        var complete = 0;
+        while (terms.StartDate.AddMonths(months * (complete + 1)) <= day)
+        {
+            complete++;
+        }
+        var periodStart = terms.StartDate.AddMonths(months * complete);
+        var partOfYear = (day.DayNumber - periodStart.DayNumber) / DaysInYear;
+
+        if (IsPaidOut(terms.Interest))
+        {
+            var perPeriod = terms.Principal * rate / periods;
+            var earned = (perPeriod * complete) + (terms.Principal * rate * partOfYear);
+            // The payment that falls on the maturity date comes with the principal.
+            var paid = atMaturity && periodStart == day && complete > 0 ? complete - 1 : complete;
+            return (earned, perPeriod * paid);
+        }
+
+        var value = terms.Principal * Power(1m + (rate / periods), complete);
+        value += value * rate * partOfYear;
+        return (value - terms.Principal, 0m);
+    }
+
+    /// <summary>The effective annual yield in percent: above the rate only when the interest compounds more than once a year.</summary>
+    private static decimal AnnualYield(GicTerms terms)
+    {
+        var periods = PeriodsPerYear(terms.Interest);
+        return periods <= 1 || IsPaidOut(terms.Interest)
+            ? terms.Rate
+            : (Power(1m + (terms.Rate / 100m / periods), periods) - 1m) * 100m;
+    }
+
+    private static int PeriodsPerYear(GicInterest interest) => interest switch
+    {
+        GicInterest.Simple => 0,
+        GicInterest.CompoundAnnually or GicInterest.PaidAnnually => 1,
+        GicInterest.CompoundSemiAnnually => 2,
+        GicInterest.CompoundMonthly or GicInterest.PaidMonthly => 12,
+        _ => throw new ArgumentOutOfRangeException(nameof(interest), interest, null),
+    };
+
+    private static bool IsPaidOut(GicInterest interest) => interest is GicInterest.PaidMonthly or GicInterest.PaidAnnually;
+
+    // Exact decimal arithmetic: at most 120 factors (10 years of months).
+    private static decimal Power(decimal value, int exponent)
+    {
+        var result = 1m;
+        for (var i = 0; i < exponent; i++)
+        {
+            result *= value;
+        }
+        return result;
+    }
+
+    private static decimal Cents(decimal amount) => decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
+}

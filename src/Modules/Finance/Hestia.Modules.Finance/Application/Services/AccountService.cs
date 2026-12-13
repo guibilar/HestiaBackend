@@ -83,6 +83,11 @@ public class AccountService(IAccountRepository accountRepository, ReportingCalen
             throw new ConflictException(
                 $"\"{account.Name}\" has {transactions} transaction{(transactions == 1 ? "" : "s")} (deleted ones included); only an empty account can be deleted.");
         }
+        var gics = await accountRepository.CountGicsAsync(id, cancellationToken);
+        if (gics > 0)
+        {
+            throw new ConflictException($"\"{account.Name}\" holds {gics} GIC{(gics == 1 ? "" : "s")}; delete or move {(gics == 1 ? "it" : "them")} first.");
+        }
         await accountRepository.RemoveAsync(account, cancellationToken);
     }
 
