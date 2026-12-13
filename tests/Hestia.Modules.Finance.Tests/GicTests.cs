@@ -377,4 +377,85 @@ public class GicTests
         Assert.Equal(("Later", new DateOnly(2028, 6, 1)), (Assert.Single(fromJune).Issuer, fromJune[0].Date));
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/Reports/gic-events?from=soon&to=2026-12-15")).StatusCode);
     }
+
+    [Fact]
+    public async Task ARenewal_IsANewGic_LinkedToTheGicThatItRenews()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "EQ TFSA");
+        var old = await AddAsync(client, Gic(account.Id, "EQ Bank", 10_000m, 5m, "2025-11-01", "2026-11-01"));
+        Assert.Equal((null, null), (old.RenewedFromId, old.RenewedToId));
+
+        // Before the maturity date: the money is not free yet.
+        var early = await client.PostAsJsonAsync($"{Gics}/{old.Id}/renew", Gic(account.Id, "EQ Bank", 10_500m, 4m, "2026-10-31", "2027-11-01"), FinanceApiFactory.Json);
+        Assert.Equal("A renewal starts when the GIC matures (2026-11-01) or later.", await RefusalAsync(early, "startDate"));
+
+        var response = await client.PostAsJsonAsync($"{Gics}/{old.Id}/renew", Gic(account.Id, " Oaken ", 10_500m, 4m, "2026-11-01", "2027-11-01"), FinanceApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var renewal = await response.ReadAsync<GicOutputDto>();
+        Assert.Equal(("Oaken", 10_500m, old.Id, null, GicStatus.Upcoming), (renewal.Issuer, renewal.Principal, renewal.RenewedFromId, renewal.RenewedToId, renewal.Status));
+
+        var listed = await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>();
+        Assert.Equal([(old.Id, null, renewal.Id), (renewal.Id, old.Id, null)], listed.Select(g => (g.Id, g.RenewedFromId, g.RenewedToId)));
+        var ladder = await (await client.GetAsync("/api/Reports/gic-ladder")).ReadAsync<GicLadderReport>();
+        Assert.Equal([renewal.Id, null], ladder.Rungs.Select(g => g.RenewedToId));
+
+        // One renewal for each GIC; the renewal itself can be renewed (a chain).
+        var again = await client.PostAsJsonAsync($"{Gics}/{old.Id}/renew", Gic(account.Id, "Oaken", 10_500m, 4m, "2026-11-01", "2027-11-01"), FinanceApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        var next = await client.PostAsJsonAsync($"{Gics}/{renewal.Id}/renew", Gic(account.Id, "Oaken", 10_920m, 4m, "2027-11-05", "2028-11-05"), FinanceApiFactory.Json);
+        Assert.Equal(renewal.Id, (await next.ReadAsync<GicOutputDto>()).RenewedFromId);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"{Gics}/{Guid.NewGuid()}/renew", Gic(account.Id, "X", 1m, 1m, "2026-11-01", "2027-11-01"), FinanceApiFactory.Json)).StatusCode);
+        // The body has the rules of a new GIC.
+        var noRate = await client.PostAsJsonAsync($"{Gics}/{old.Id}/renew", new { accountId = account.Id, issuer = "X", principal = 1m, startDate = "2026-11-01", maturityDate = "2027-11-01" }, FinanceApiFactory.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, noRate.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheDatesOfAGicAndItsRenewal_StayInOrder_AndADeleteUnlinks()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "EQ TFSA");
+        var old = await AddAsync(client, Gic(account.Id, "EQ Bank", 10_000m, 5m, "2025-11-01", "2026-11-01"));
+        var renewal = await (await client.PostAsJsonAsync($"{Gics}/{old.Id}/renew", Gic(account.Id, "EQ Bank", 10_500m, 4m, "2026-11-03", "2027-11-03"), FinanceApiFactory.Json))
+            .ReadAsync<GicOutputDto>();
+
+        // The old GIC cannot mature after the start of its renewal; up to that day it can.
+        var late = await client.PutAsJsonAsync($"{Gics}/{old.Id}", Gic(account.Id, "EQ Bank", 10_000m, 5m, "2025-11-01", "2026-11-04"), FinanceApiFactory.Json);
+        Assert.Equal("The renewal of this GIC starts on 2026-11-03. The maturity date must not be after that day.", await RefusalAsync(late, "maturityDate"));
+        var moved = await client.PutAsJsonAsync($"{Gics}/{old.Id}", Gic(account.Id, "EQ Bank", 10_000m, 5m, "2025-11-01", "2026-11-03"), FinanceApiFactory.Json);
+        Assert.Equal((HttpStatusCode.OK, renewal.Id), (moved.StatusCode, (await moved.ReadAsync<GicOutputDto>()).RenewedToId));
+        // The renewal cannot start before the maturity of the old GIC.
+        var before = await client.PutAsJsonAsync($"{Gics}/{renewal.Id}", Gic(account.Id, "EQ Bank", 10_500m, 4m, "2026-11-02", "2027-11-03"), FinanceApiFactory.Json);
+        Assert.Equal("A renewal starts when the GIC matures (2026-11-03) or later.", await RefusalAsync(before, "startDate"));
+        var edited = await client.PutAsJsonAsync($"{Gics}/{renewal.Id}", Gic(account.Id, "EQ Bank", 10_600m, 4m, "2026-11-03", "2027-11-03"), FinanceApiFactory.Json);
+        Assert.Equal((10_600m, old.Id), ((await edited.ReadAsync<GicOutputDto>()) is var e ? (e.Principal, e.RenewedFromId) : default));
+
+        // Without its renewal the GIC can be renewed again.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Gics}/{renewal.Id}")).StatusCode);
+        Assert.Null(Assert.Single(await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>()).RenewedToId);
+        var second = await (await client.PostAsJsonAsync($"{Gics}/{old.Id}/renew", Gic(account.Id, "Oaken", 10_500m, 4m, "2026-11-03", "2027-11-03"), FinanceApiFactory.Json))
+            .ReadAsync<GicOutputDto>();
+        // The renewal stays when the old GIC is deleted, as a GIC of its own.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Gics}/{old.Id}")).StatusCode);
+        var left = Assert.Single(await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>());
+        Assert.Equal((second.Id, null), (left.Id, left.RenewedFromId));
+    }
+
+    [Fact]
+    public async Task NetWorth_DoesNotDrop_WhenAGicIsRenewedOnItsMaturityDate()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "Ladder", AccountType.Savings);
+        // Matured on October 1st with 10,500; the renewal holds that money from the same day.
+        var old = await AddAsync(client, Gic(account.Id, "EQ Bank", 10_000m, 5m, "2025-10-01", "2026-10-01", GicInterest.Simple));
+        await client.PostAsJsonAsync($"{Gics}/{old.Id}/renew", Gic(account.Id, "EQ Bank", 10_500m, 0m, "2026-10-01", "2027-10-01", GicInterest.Simple), FinanceApiFactory.Json);
+
+        var report = await (await client.GetAsync("/api/Reports/net-worth")).ReadAsync<NetWorthReport>();
+
+        Assert.Equal((10_500m, 10_500m), (report.NetWorth, report.Gics));
+    }
 }

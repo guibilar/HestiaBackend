@@ -186,8 +186,11 @@ public static class FinanceAlertRules
         }
     }
 
-    /// <summary>A GIC that is held (not one that is not bought yet) and matures in <see cref="GicMaturingDays"/> days or fewer.</summary>
-    public static bool IsMaturing(Gic gic) => gic.Status == "Active" && gic.DaysToMaturity <= GicMaturingDays;
+    /// <summary>
+    /// A GIC that is held (not one that is not bought yet), matures in <see cref="GicMaturingDays"/> days or fewer, and has
+    /// no renewal: with a renewal the decision is made.
+    /// </summary>
+    public static bool IsMaturing(Gic gic) => gic is { Status: "Active", Renewed: false } && gic.DaysToMaturity <= GicMaturingDays;
 
     /// <summary>A budget at or over its limit. The checks and the <c>BudgetLimitReached</c> event make the same alert.</summary>
     public static AlertCandidate BudgetOver(Guid budgetId, string name, decimal percentageUsed, string sortKey) =>

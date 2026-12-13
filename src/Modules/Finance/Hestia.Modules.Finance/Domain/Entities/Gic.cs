@@ -23,4 +23,10 @@ public class Gic : BaseEntity
     public GicInterest Interest { get; set; }
     public bool Cashable { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>
+    /// The GIC that this one renews: the money of that GIC went into this one at its maturity. Null for a GIC bought with
+    /// new money. A GIC has at most one renewal.
+    /// </summary>
+    public Guid? RenewedFromId { get; set; }
 }

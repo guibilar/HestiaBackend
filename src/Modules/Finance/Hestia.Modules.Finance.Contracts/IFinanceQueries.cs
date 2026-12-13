@@ -18,6 +18,9 @@ public interface IFinanceQueries
     /// <summary>True when a visible (not deleted) transaction has this id.</summary>
     Task<bool> TransactionExistsAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>True when a GIC has this id.</summary>
+    Task<bool> GicExistsAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary><c>POST /api/Budget/Filter</c>: a page of the budgets, each with its totals.</summary>
     Task<PaginatedList<BudgetOutputDto>> FilterBudgetsAsync(BudgetFilterDto filter, CancellationToken cancellationToken = default);
 

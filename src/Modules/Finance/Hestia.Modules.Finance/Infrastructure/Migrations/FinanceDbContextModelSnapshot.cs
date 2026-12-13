@@ -349,6 +349,9 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.Property<decimal>("Rate")
                         .HasColumnType("numeric");
 
+                    b.Property<Guid?>("RenewedFromId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
 
@@ -357,6 +360,9 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.HasIndex("AccountId");
 
                     b.HasIndex("MaturityDate");
+
+                    b.HasIndex("RenewedFromId")
+                        .IsUnique();
 
                     b.ToTable("Gics", "finance");
                 });
@@ -560,6 +566,11 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Hestia.Modules.Finance.Domain.Entities.Gic", null)
+                        .WithMany()
+                        .HasForeignKey("RenewedFromId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Account");
                 });

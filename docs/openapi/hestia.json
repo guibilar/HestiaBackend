@@ -1788,6 +1788,49 @@
         }
       }
     },
+    "/api/Gics/{id}/renew": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "Adds the GIC that renews this one: the money goes into the new GIC at maturity.",
+        "description": "The body is the new GIC. It starts on the maturity date of the renewed GIC, or later. A GIC has at most one renewal (409).",
+        "operationId": "RenewGic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GicInputDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GicOutputDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Gics/ladder-preview": {
       "post": {
         "tags": [
@@ -4801,6 +4844,40 @@
           },
           {
             "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/open-with-link": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "The open tasks with at least one link of a kind, for example ?kind=Money.Gic: all reminders about GICs.",
+        "description": "Each task has its links, so the caller sees the targets. In list order (due date first).",
+        "operationId": "ListOpenTasksWithLink",
+        "parameters": [
+          {
+            "name": "kind",
             "in": "query",
             "schema": {
               "type": "string"
@@ -8088,6 +8165,20 @@
               "null",
               "string"
             ]
+          },
+          "renewedFromId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "renewedToId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "status": {
             "$ref": "#/components/schemas/GicStatus"

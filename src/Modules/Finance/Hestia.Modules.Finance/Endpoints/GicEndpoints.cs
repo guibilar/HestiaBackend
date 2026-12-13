@@ -28,6 +28,15 @@ public static class GicEndpoints
             .WithName("UpdateGic")
             .WithSummary("Replaces the terms of a GIC.");
 
+        gics.MapPost("/{id:guid}/renew", async Task<Created<GicOutputDto>> (Guid id, GicInputDto gic, IGicService service,
+                CancellationToken cancellationToken) =>
+                TypedResults.Created((string?)null, await service.RenewAsync(id, gic, cancellationToken)))
+            .WithName("RenewGic")
+            .WithSummary("Adds the GIC that renews this one: the money goes into the new GIC at maturity.")
+            .WithDescription(
+                "The body is the new GIC. It starts on the maturity date of the renewed GIC, or later. A GIC has at most one " +
+                "renewal (409).");
+
         gics.MapDelete("/{id:guid}", async Task<NoContent> (Guid id, IGicService service, CancellationToken cancellationToken) =>
             {
                 await service.RemoveAsync(id, cancellationToken);

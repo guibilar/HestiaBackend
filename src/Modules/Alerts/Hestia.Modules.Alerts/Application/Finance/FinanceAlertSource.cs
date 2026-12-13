@@ -80,6 +80,7 @@ internal static class FinanceMapping
 
     public static GicLadder Gics(GicLadderReport report) => new()
     {
-        Rungs = report.Rungs.Select(g => new Gic(g.Id, g.Issuer, g.Status.ToString(), g.MaturityDate, g.DaysToMaturity, g.MaturityValue)).ToList()
+        Rungs = report.Rungs.Select(g => new Gic(g.Id, g.Issuer, g.Status.ToString(), g.MaturityDate, g.DaysToMaturity, g.MaturityValue,
+            g.RenewedToId is not null)).ToList()
     };
 }

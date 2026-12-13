@@ -49,4 +49,6 @@ public sealed record GicLadder
 /// <param name="Status">"Upcoming" or "Active".</param>
 /// <param name="DaysToMaturity">From today.</param>
 /// <param name="MaturityValue">What the issuer pays at maturity.</param>
-public sealed record Gic(Guid Id, string Issuer, string Status, DateOnly MaturityDate, int DaysToMaturity, decimal MaturityValue);
+/// <param name="Renewed">The GIC has a renewal: the money goes into another GIC at maturity.</param>
+public sealed record Gic(Guid Id, string Issuer, string Status, DateOnly MaturityDate, int DaysToMaturity, decimal MaturityValue,
+    bool Renewed = false);

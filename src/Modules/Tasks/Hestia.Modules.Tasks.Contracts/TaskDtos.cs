@@ -173,5 +173,11 @@ public static class TaskLinkKinds
     /// <summary>A person of the People module (T93), for example "Call Marco". The target id is the person id.</summary>
     public const string PeoplePerson = "People.Person";
 
-    public static readonly IReadOnlyList<string> All = [DocumentsDocument, MoneyTransaction, HomeItem, PeoplePerson];
+    /// <summary>
+    /// A GIC of the finance module, for example "Renew or cash out the EQ Bank GIC" before its maturity. The target id is
+    /// the GIC id (a GUID).
+    /// </summary>
+    public const string MoneyGic = "Money.Gic";
+
+    public static readonly IReadOnlyList<string> All = [DocumentsDocument, MoneyTransaction, HomeItem, PeoplePerson, MoneyGic];
 }
