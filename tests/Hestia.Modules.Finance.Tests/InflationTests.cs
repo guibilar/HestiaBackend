@@ -161,6 +161,39 @@ public class InflationTests
     }
 
     [Theory]
+    [InlineData("2026-11-01")]
+    [InlineData("1899-12-01")]
+    public async Task AMonthAfterThisMonth_OrBefore1900_IsRefused(string month)
+    {
+        var (factory, _) = FactoryOnOctober15();
+        await using var __ = factory;
+        var client = factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync($"{Inflation}/{month}", new { value = 170m }, FinanceApiFactory.Json);
+
+        await TestHost.AssertBadRequestAsync(response, "month");
+    }
+
+    [Fact]
+    public async Task AMonthAheadOfTheBank_CountsForTheMonthsBetween()
+    {
+        var (factory, source) = FactoryOnOctober15();
+        await using var _ = factory;
+        var client = factory.CreateClient();
+        var account = await HoldingAccountAsync(client);
+        // Paid monthly: a payment on August 15th, a month that has no value of its own.
+        await AddGicAsync(client, account, 10_000m, 4m, "2026-06-15", "2027-06-15", GicInterest.PaidMonthly);
+        source.Months.Add((Month(2026, 6), 100m));
+        await RefreshAsync(client);
+        await client.PutAsJsonAsync($"{Inflation}/2026-09-01", new { value = 101m }, FinanceApiFactory.Json);
+
+        var line = Assert.Single((await (await client.GetAsync(Returns)).ReadAsync<GicReturnsReport>()).Gics);
+
+        Assert.NotNull(line.Real);
+        Assert.True(line.Real < line.Nominal);
+    }
+
+    [Theory]
     [InlineData("{}")]
     [InlineData("{\"value\":0}")]
     [InlineData("{\"value\":10001}")]

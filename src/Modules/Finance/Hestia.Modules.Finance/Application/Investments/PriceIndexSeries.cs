@@ -16,8 +16,9 @@ public sealed class PriceIndexSeries
     public DateOnly? LastMonth => _months.Count == 0 ? null : _months.Keys[^1];
 
     /// <summary>
-    /// The index of the month of <paramref name="day"/>. After the last month: the last value (the CPI of a month comes
-    /// out some weeks after it). Before the first month, or in a month without a value between two: null.
+    /// The index of the month of <paramref name="day"/>. A month without a value has the value of the last month before
+    /// it: after the last month, because the CPI of a month comes out some weeks after it; between two months, because
+    /// a month entered by hand can be ahead of the bank. Before the first month: null.
     /// </summary>
     public decimal? At(DateOnly day)
     {
@@ -26,7 +27,21 @@ public sealed class PriceIndexSeries
         {
             return value;
         }
-        return LastMonth is { } last && month > last ? _months.Values[^1] : null;
+        // The last month before: a binary search in the sorted months.
+        var (low, high) = (0, _months.Count - 1);
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (_months.Keys[middle] < month)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+        return high >= 0 ? _months.Values[high] : null;
     }
 
     /// <summary>The inflation of the 12 months to <paramref name="month"/> in percent, with 1 decimal like Statistics Canada; null without both values.</summary>

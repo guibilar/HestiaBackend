@@ -67,7 +67,7 @@ public class XirrTests
     }
 
     [Fact]
-    public void TheCpiOfADay_IsTheValueOfItsMonth_OrTheLastValueAfterTheLastMonth()
+    public void TheCpiOfADay_IsTheValueOfItsMonth_OrOfTheLastMonthBeforeIt()
     {
         var series = new PriceIndexSeries(
         [
@@ -79,9 +79,10 @@ public class XirrTests
         Assert.Equal(Day(2026, 9, 1), series.LastMonth);
         Assert.Equal(163m, series.At(Day(2026, 7, 31)));
         Assert.Equal(164m, series.At(Day(2026, 12, 25)));
-        // Before the first month, and a month without a value between two: no value.
+        // A month without a value between two: the month before. Before the first month: no value.
+        Assert.Equal(163m, series.At(Day(2026, 8, 15)));
+        Assert.Equal(160m, series.At(Day(2026, 6, 30)));
         Assert.Null(series.At(Day(2025, 8, 31)));
-        Assert.Null(series.At(Day(2026, 8, 15)));
         // 164 / 160 - 1 = 2.5%.
         Assert.Equal(2.5m, series.AnnualRate(Day(2026, 9, 1)));
         Assert.Null(series.AnnualRate(Day(2026, 7, 1)));

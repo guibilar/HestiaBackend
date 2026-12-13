@@ -1,5 +1,6 @@
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Investments;
+using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Application.Services.Interfaces;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Finance.Domain.Entities;
@@ -13,6 +14,7 @@ public class InflationService(
     IInflationSource source,
     InflationStatus status,
     IOptions<InflationOptions> options,
+    ReportingCalendar calendar,
     TimeProvider timeProvider,
     ILogger<InflationService> logger) : IInflationService
 {
@@ -41,7 +43,7 @@ public class InflationService(
             // The last value of a month wins, if the source sends one twice.
             foreach (var (month, value) in months.GroupBy(m => m.Month).Select(g => g.Last()))
             {
-                if (value >= MaxValue)
+                if (value > MaxValue)
                 {
                     continue;
                 }
@@ -74,6 +76,11 @@ public class InflationService(
     public async Task<PriceIndexMonth> SetAsync(DateOnly month, PriceIndexInputDto input, CancellationToken cancellationToken = default)
     {
         var first = FirstDay(month);
+        var thisMonth = FirstDay(DateOnly.FromDateTime(calendar.Today()));
+        if (first > thisMonth || first < FirstMonth)
+        {
+            throw new InvalidInputException("month", $"The month must be from {FirstMonth:yyyy-MM} to this month ({thisMonth:yyyy-MM}).");
+        }
         await status.Lock.WaitAsync(cancellationToken);
         try
         {
@@ -120,8 +127,10 @@ public class InflationService(
         }
     }
 
-    /// <summary>Above the largest value that the column holds (9 digits, 3 of them decimals).</summary>
-    private const decimal MaxValue = 1_000_000m;
+    /// <summary>Above the largest value that a month can have: the limit of a value entered by hand.</summary>
+    private const decimal MaxValue = 10_000m;
+
+    private static readonly DateOnly FirstMonth = new(1900, 1, 1);
 
     private static DateOnly FirstDay(DateOnly day) => new(day.Year, day.Month, 1);
 

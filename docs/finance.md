@@ -424,9 +424,9 @@ of a GIC publishes no finance event, so the alert follows at the next timed chec
 - **Real** (`real`): the same XIRR with each amount in the money of the last day: amount x CPI of the last day / CPI of
   the month of the amount. `inflation` is the inflation a year of the same time: (1 + nominal) / (1 + real) - 1.
 - `from` is the first day of the money and `to` the last (the maturity date, or today). The rates are in percent a year
-  with 2 decimals. `nominal` is null when the time is shorter than a day; `real` and `inflation` are null when a month of
-  the time has no CPI value. `inflationTo` is the last month with a CPI value: a later month uses that value, because
-  the CPI of a month comes out some weeks after it.
+  with 2 decimals. `nominal` is null when the time is shorter than a day; `real` and `inflation` are null when the time
+  starts before the first month with a CPI value. A month without a value uses the value of the last month before it:
+  the CPI of a month comes out some weeks after it. `inflationTo` is the last month with a CPI value.
 
 **The CPI.** The module keeps the total Consumer Price Index of Canada (Statistics Canada, not seasonally adjusted,
 2002 = 100) by month in `finance.PriceIndexes`. It reads the series `V41690973` from the Valet API of the Bank of Canada
@@ -439,8 +439,8 @@ one hour after a read that failed. The host must reach `www.bankofcanada.ca`. Th
 - `POST /api/Inflation/refresh`: reads the Bank of Canada now and answers like `GET`. When the read fails, `lastError`
   says why and the stored months stay.
 - `PUT /api/Inflation/{month}` `{value}`: enters the CPI of a month that the bank has not published, or of a month
-  before 1995 (`month` is a day of the month, for example `2026-11-01`; `value` is from 1 to 10,000). A month of the
-  bank cannot be changed (409). When the bank publishes the month, its value replaces the value entered.
+  before 1995 (`month` is a day of the month, for example `2026-11-01`, from 1900 to this month; `value` is from 1 to
+  10,000). A month of the bank cannot be changed (409). A value of the bank above 10,000 is left out. When the bank publishes the month, its value replaces the value entered.
 - `DELETE /api/Inflation/{month}`: deletes a value entered by hand (409 for a value of the bank, 404 without a value).
 
 Settings (`Finance:Inflation`): `Enabled` (default `true`; `false` stops the daily read, the refresh endpoint still

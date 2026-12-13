@@ -46,7 +46,8 @@ public class PriceIndexMonth
 /// <summary>
 /// What the GICs earned a year: the nominal return (XIRR of the money in and out, with what an active GIC is worth today
 /// as money out), the inflation of the same time, and the real return (the same XIRR with each amount in the money of
-/// today, by the CPI). A month after the last CPI value uses that last value. GICs that are not bought yet are not in it.
+/// today, by the CPI). A month without a CPI value uses the value of the last month before it. GICs that are not bought
+/// yet are not in it.
 /// </summary>
 public class GicReturnsReport
 {
@@ -75,7 +76,7 @@ public class GicReturn
     /// <summary>The nominal return a year; null when the time is shorter than a day.</summary>
     public decimal? Nominal { get; set; }
 
-    /// <summary>The inflation a year over the same time; null without the CPI of a month of the time.</summary>
+    /// <summary>The inflation a year over the same time; null when the time starts before the first month with a CPI value.</summary>
     public decimal? Inflation { get; set; }
 
     /// <summary>The return a year after inflation; null like <see cref="Inflation"/>.</summary>

@@ -14,7 +14,7 @@ public interface IInflationService
     /// </summary>
     Task<InflationReport> RefreshAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Enters the CPI of a month that the source has not published.</summary>
+    /// <summary>Enters the CPI of a month that the source has not published: from 1900 to this month.</summary>
     /// <exception cref="ConflictException">The source published the month.</exception>
     Task<PriceIndexMonth> SetAsync(DateOnly month, PriceIndexInputDto input, CancellationToken cancellationToken = default);
 
