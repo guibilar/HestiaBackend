@@ -45,6 +45,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var documentDeleted = (Hestia.Modules.Documents.Contracts.DocumentDeleted)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Documents.Application.DocumentAlertsConsumer, Hestia.Modules.Home.Application.ItemLinkCleanupConsumer, Hestia.Modules.People.Application.PersonLinkCleanupConsumer, Hestia.Modules.Tasks.Application.DocumentDeletedConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Documents.Contracts.DocumentDeleted>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Documents.Application.DocumentAlertsConsumer, Hestia.Modules.Home.Application.ItemLinkCleanupConsumer, Hestia.Modules.People.Application.PersonLinkCleanupConsumer, Hestia.Modules.Tasks.Application.DocumentDeletedConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Documents.Contracts.DocumentDeleted>");
             var documentAlertsConsumer = new Hestia.Modules.Documents.Application.DocumentAlertsConsumer(_alertChecks);
             var itemLinkCleanupConsumer = new Hestia.Modules.Home.Application.ItemLinkCleanupConsumer(homeDbContext, _timeProvider, _loggerOfItemLinkCleanupConsumer);
             var personLinkCleanupConsumer = new Hestia.Modules.People.Application.PersonLinkCleanupConsumer(peopleDbContext, _timeProvider, _loggerOfPersonLinkCleanupConsumer);

@@ -23,8 +23,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var giftChanged = (Hestia.Modules.People.Contracts.GiftChanged)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Hestia.Api.Events.EventLog<Hestia.Modules.People.Contracts.GiftChanged>");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Hestia.Api.Events.EventLog<Hestia.Modules.People.Contracts.GiftChanged>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Api.Events.EventLog<Hestia.Modules.People.Contracts.GiftChanged>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Api.Events.EventLog<Hestia.Modules.People.Contracts.GiftChanged>");
             var eventLogOfGiftChanged = new Hestia.Api.Events.EventLog<Hestia.Modules.People.Contracts.GiftChanged>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfGiftChanged);
             
             // The actual message execution

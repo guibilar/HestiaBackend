@@ -26,6 +26,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var interactionChanged = (Hestia.Modules.People.Contracts.InteractionChanged)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.People.Application.PeopleAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.People.Contracts.InteractionChanged>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.People.Application.PeopleAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.People.Contracts.InteractionChanged>");
             var peopleAlertsConsumer = new Hestia.Modules.People.Application.PeopleAlertsConsumer(_alertChecks);
             var eventLogOfInteractionChanged = new Hestia.Api.Events.EventLog<Hestia.Modules.People.Contracts.InteractionChanged>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfInteractionChanged);
             

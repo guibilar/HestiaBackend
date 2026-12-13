@@ -26,6 +26,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var taskReopened = (Hestia.Modules.Tasks.Contracts.TaskReopened)context.Envelope.Message;
 
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Modules.Tasks.Application.TaskAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Tasks.Contracts.TaskReopened>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Modules.Tasks.Application.TaskAlertsConsumer, Hestia.Api.Events.EventLog<Hestia.Modules.Tasks.Contracts.TaskReopened>");
             var taskAlertsConsumer = new Hestia.Modules.Tasks.Application.TaskAlertsConsumer(_alertChecks);
             var eventLogOfTaskReopened = new Hestia.Api.Events.EventLog<Hestia.Modules.Tasks.Contracts.TaskReopened>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfTaskReopened);
             

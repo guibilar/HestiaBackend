@@ -23,8 +23,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var journalEntrySaved = (Hestia.Modules.Journal.Contracts.JournalEntrySaved)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntrySaved>");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntrySaved>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntrySaved>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntrySaved>");
             var eventLogOfJournalEntrySaved = new Hestia.Api.Events.EventLog<Hestia.Modules.Journal.Contracts.JournalEntrySaved>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfJournalEntrySaved);
             
             // The actual message execution

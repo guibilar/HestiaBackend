@@ -23,8 +23,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var roomChanged = (Hestia.Modules.Home.Contracts.RoomChanged)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Hestia.Api.Events.EventLog<Hestia.Modules.Home.Contracts.RoomChanged>");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Hestia.Api.Events.EventLog<Hestia.Modules.Home.Contracts.RoomChanged>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Hestia.Api.Events.EventLog<Hestia.Modules.Home.Contracts.RoomChanged>");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Hestia.Api.Events.EventLog<Hestia.Modules.Home.Contracts.RoomChanged>");
             var eventLogOfRoomChanged = new Hestia.Api.Events.EventLog<Hestia.Modules.Home.Contracts.RoomChanged>(_optionsMonitorOfEventsOptions, _loggerOfEventLogOfRoomChanged);
             
             // The actual message execution
