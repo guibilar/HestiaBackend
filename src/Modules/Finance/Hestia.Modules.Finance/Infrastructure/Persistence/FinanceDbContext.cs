@@ -35,6 +35,7 @@ public class FinanceDbContext : ModuleDbContext
     public DbSet<Account> Accounts { get; set; } = null!;
     public DbSet<AccountBalance> AccountBalances { get; set; } = null!;
     public DbSet<Gic> Gics { get; set; } = null!;
+    public DbSet<PriceIndex> PriceIndexes { get; set; } = null!;
     public DbSet<Category> Categories { get; set; } = null!;
     public DbSet<Tag> Tags { get; set; } = null!;
     public DbSet<CategoryRule> CategoryRules { get; set; } = null!;
@@ -178,6 +179,13 @@ public class FinanceDbContext : ModuleDbContext
             entity.HasOne<Gic>().WithMany().HasForeignKey(g => g.RenewedFromId).OnDelete(DeleteBehavior.SetNull);
             // Deleting the cash account is refused while it has transactions; without them, the GIC keeps no cash account.
             entity.HasOne(g => g.CashAccount).WithMany().HasForeignKey(g => g.CashAccountId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PriceIndex>(entity =>
+        {
+            // One value a month.
+            entity.HasKey(p => p.Month);
+            entity.Property(p => p.Value).HasPrecision(9, 3);
         });
 
         modelBuilder.Entity<FlowRule>(entity =>

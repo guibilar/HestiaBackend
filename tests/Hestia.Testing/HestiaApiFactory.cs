@@ -93,6 +93,8 @@ public class HestiaApiFactory(
         builder.UseSetting("Identity:InitialUser:Password", "");
         Directory.CreateDirectory(_documentsPath);
         builder.UseSetting("Documents:StoragePath", _documentsPath);
+        // No read of the Bank of Canada by itself: a test that needs the CPI gives its own source.
+        builder.UseSetting("Finance:Inflation:Enabled", "false");
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);

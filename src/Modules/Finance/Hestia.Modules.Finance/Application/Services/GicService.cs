@@ -13,6 +13,7 @@ namespace Hestia.Modules.Finance.Application.Services;
 public class GicService(
     IGicRepository gics,
     IAccountRepository accounts,
+    IPriceIndexRepository prices,
     ReportingCalendar calendar,
     FinanceChanges changes,
     GicCash cash) : IGicService
@@ -223,6 +224,10 @@ public class GicService(
             .ToList();
         return new GicInsuranceReport { Limit = DepositInsuranceLimit, Groups = groups };
     }
+
+    public async Task<GicReturnsReport> GetReturnsAsync(CancellationToken cancellationToken = default) =>
+        GicReturns.Calculate(await gics.GetAllAsync(cancellationToken), Today(),
+            new PriceIndexSeries(await prices.GetAllAsync(cancellationToken)));
 
     /// <summary>The CDIC limit for each depositor, member institution and category.</summary>
     public const decimal DepositInsuranceLimit = 100_000m;

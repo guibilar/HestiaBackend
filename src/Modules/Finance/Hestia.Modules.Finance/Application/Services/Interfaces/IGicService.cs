@@ -38,6 +38,9 @@ public interface IGicService
     /// <summary>The GICs that are not matured, by issuer and plan, against the CDIC limit.</summary>
     Task<GicInsuranceReport> GetInsuranceAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>What the GICs that are bought earned a year, before and after inflation.</summary>
+    Task<GicReturnsReport> GetReturnsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>A ladder calculated from an amount and the rungs. Nothing is stored.</summary>
     GicLadderPreview PreviewLadder(GicLadderPreviewInputDto input);
 }

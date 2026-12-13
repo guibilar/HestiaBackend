@@ -1,11 +1,14 @@
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Investments;
 using Hestia.Modules.Finance.Infrastructure.Import;
+using Hestia.Modules.Finance.Infrastructure.Inflation;
 using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Hestia.Modules.Finance.Infrastructure.Repositories;
 using Hestia.Platform.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.Finance.Infrastructure;
 
@@ -33,6 +36,14 @@ public static class DependencyInjection
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IGicRepository, GicRepository>();
+        services.AddScoped<IPriceIndexRepository, PriceIndexRepository>();
+        // The CPI from the Bank of Canada (Finance:Inflation).
+        services.AddHttpClient<IInflationSource, BankOfCanadaValet>((provider, http) =>
+        {
+            var options = provider.GetRequiredService<IOptions<InflationOptions>>().Value;
+            http.BaseAddress = options.BaseAddress;
+            http.Timeout = options.Timeout;
+        });
         services.AddScoped<IStatementParser, CibcCsvParser>();
         services.AddScoped<IStatementParser, NeoCsvParser>();
         services.AddScoped<IStatementParser, WealthsimplePdfParser>();

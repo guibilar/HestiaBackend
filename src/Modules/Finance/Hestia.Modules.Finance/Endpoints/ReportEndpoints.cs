@@ -88,6 +88,15 @@ public static class ReportEndpoints
             .WithName("GetGicInsurance")
             .WithSummary("The GICs that are not matured, by issuer and registered plan, against the CDIC limit of 100,000 dollars.");
 
+        reports.MapGet("/gic-returns", (IGicService service, CancellationToken cancellationToken) =>
+                service.GetReturnsAsync(cancellationToken))
+            .WithName("GetGicReturns")
+            .WithSummary("What the GICs earned a year (XIRR), the inflation of the same time, and the real return, all together and for each GIC.")
+            .WithDescription(
+                "The money in is the principal on the start date; the money out is each payment up to today and what an active " +
+                "GIC is worth today. The real return values each amount in the money of the last day, by the CPI of Canada " +
+                "(/api/Inflation). A month after the last CPI value uses that value.");
+
         reports.MapGet("/net-worth", (INetWorthService service, CancellationToken cancellationToken) => service.GetAsync(cancellationToken))
             .WithName("GetNetWorthReport")
             .WithSummary("What every account holds or owes today and at the end of each of the last twelve months, and the total.");
