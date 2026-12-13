@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Investments;
 using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Application.Services.Interfaces;
 using Hestia.Modules.Finance.Contracts;
@@ -11,10 +12,18 @@ namespace Hestia.Modules.Finance.Application.Services;
 /// Balances between the ones entered. After a balance, the account's transactions carry it on; before the first one, a
 /// bank account's or card's transactions carry it back to just before its first transaction. An investment's value also
 /// moves with the market, so it is only known from its first balance, and is moved only by money in and out.
+/// <para>
+/// A GIC counts from its start date to the day before its maturity date, at its value of the day. The balance of a
+/// savings account is its cash, so its GICs are added to it. The balance of an investment account is the value of all
+/// that it holds, so its GICs are in it already. An account without a balance entered is worth its GICs. An account
+/// with balances is not known on a day that no balance reaches, also when it holds a GIC then: a part of its value
+/// would read as a jump when the first balance comes.
+/// </para>
 /// </summary>
 public class NetWorthService(
     IAccountRepository accountRepository,
     ITransactionRepository transactionRepository,
+    IGicRepository gicRepository,
     ReportingCalendar calendar) : INetWorthService
 {
     private const int MonthsShown = 12;
@@ -29,8 +38,15 @@ public class NetWorthService(
             .Where(t => t.TransactionType is not null && t.Flow != Flow.Ignored)
             .ToLookup(t => t.AccountId);
 
+        var gics = (await gicRepository.GetAllAsync(cancellationToken))
+            .ToLookup(g => g.AccountId, g => new GicTerms(g.Principal, g.Rate, g.StartDate, g.MaturityDate, g.Interest));
+
         var histories = accounts
-            .Select(a => new History(a, balances[a.Id].OrderBy(b => b.Date).ToList(), transactions[a.Id].OrderBy(t => t.Date).ToList()))
+            .Select(a => new History(
+                a,
+                balances[a.Id].OrderBy(b => b.Date).ToList(),
+                transactions[a.Id].OrderBy(t => t.Date).ToList(),
+                gics[a.Id].ToList()))
             .ToList();
 
         var report = new NetWorthReport
@@ -44,8 +60,10 @@ public class NetWorthService(
                     Name = h.Account.Name,
                     Type = h.Account.Type,
                     Plan = h.Account.Plan,
-                    Balance = latest is null ? null : h.At(today),
+                    Balance = h.At(today),
                     BalanceDate = latest?.Date,
+                    Gics = h.GicsAt(today),
+                    GicsInBalance = h.GicsAt(today) is not null && h.GicsAreInBalance,
                     MovedSince = latest is not null && h.Transactions.Any(t => t.Date > latest.Date && t.Date <= today),
                     IsLiability = h.IsLiability,
                 };
@@ -54,6 +72,8 @@ public class NetWorthService(
         report.Assets = histories.Where(h => !h.IsLiability).Sum(h => h.At(today) ?? 0);
         report.Liabilities = histories.Where(h => h.IsLiability).Sum(h => h.At(today) ?? 0);
         report.NetWorth = report.Assets - report.Liabilities;
+        // Only the GICs that are in the assets: not those of an account whose value today is not known.
+        report.Gics = report.Accounts.Where(a => a.Balance is not null).Sum(a => a.Gics ?? 0);
 
         var currentMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         for (var i = MonthsShown - 1; i >= 0; i--)
@@ -79,7 +99,8 @@ public class NetWorthService(
 
     /// <param name="Balances">Oldest first.</param>
     /// <param name="Transactions">Oldest first; only those that move money.</param>
-    private sealed record History(Account Account, List<AccountBalance> Balances, List<Transaction> Transactions)
+    /// <param name="Gics">The GICs held in the account.</param>
+    private sealed record History(Account Account, List<AccountBalance> Balances, List<Transaction> Transactions, List<GicTerms> Gics)
     {
         public bool IsLiability => Account.Type == AccountType.CreditCard;
 
@@ -92,8 +113,29 @@ public class NetWorthService(
             return IsLiability ? -signed : signed;
         }
 
-        /// <summary>The balance at the end of <paramref name="day"/>; null when nothing says what it was.</summary>
+        /// <summary>The value at the end of <paramref name="day"/>, with the GICs; null when nothing says what it was.</summary>
         public decimal? At(DateTime day)
+        {
+            var gics = GicsAt(day);
+            if (Balances.Count == 0) return gics;
+            if (BalanceAt(day) is not { } balance) return null;
+            return GicsAreInBalance ? balance : balance + (gics ?? 0);
+        }
+
+        /// <summary>The value of the GICs held on <paramref name="day"/>; null when none is held then.</summary>
+        public decimal? GicsAt(DateTime day)
+        {
+            var date = DateOnly.FromDateTime(day);
+            // On the maturity date the issuer pays the GIC out: from then on the money is cash.
+            var held = Gics.Where(g => g.StartDate <= date && date < g.MaturityDate).ToList();
+            return held.Count == 0 ? null : held.Sum(g => GicCalculator.Calculate(g, date).Value);
+        }
+
+        /// <summary>True when the balances have the GICs in them: an investment account with a balance entered.</summary>
+        public bool GicsAreInBalance => Account.Type == AccountType.Investment && Balances.Count > 0;
+
+        /// <summary>The balance at the end of <paramref name="day"/>, without the GICs; null when nothing says what it was.</summary>
+        private decimal? BalanceAt(DateTime day)
         {
             if (Balances.Count == 0) return null;
             var before = Balances.LastOrDefault(b => b.Date <= day);

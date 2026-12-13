@@ -25,7 +25,8 @@ public static class FinanceData
         FinanceQuery.GetMonthlySpending,
         FinanceQuery.GetCashFlow,
         FinanceQuery.GetNetWorth,
-        FinanceQuery.FilterBudgets
+        FinanceQuery.FilterBudgets,
+        FinanceQuery.GetGicLadder
     ];
 
     /// <summary>The queries that the finance alert rules read (T15).</summary>

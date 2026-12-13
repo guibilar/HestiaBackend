@@ -243,4 +243,103 @@ public class GicTests
             await client.PostAsJsonAsync($"{Gics}/ladder-preview", new { amount = 100m, startDate = start, rungs = new[] { new { years = 10, rate = 4m } } }, FinanceApiFactory.Json),
             "StartDate"));
     }
+
+    [Fact]
+    public async Task NetWorth_CountsEachGic_AtItsValueOfTheDay_AndNotTwiceInAnInvestmentBalance()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var savings = await AddAccountAsync(client, "HISA", AccountType.Savings);
+        var broker = await AddAccountAsync(client, "Broker");
+        var ladder = await AddAccountAsync(client, "Ladder");
+        var done = await AddAccountAsync(client, "Done");
+        await client.PostAsJsonAsync($"/api/Accounts/{savings.Id}/Balances", new { date = "2026-09-30", amount = 2000m });
+        await client.PostAsJsonAsync($"/api/Accounts/{broker.Id}/Balances", new { date = "2026-09-30", amount = 20_000m });
+        await AddAsync(client, Gic(savings.Id, "EQ Bank", 10_000m, 5m, "2026-01-01", "2029-01-01"));
+        await AddAsync(client, Gic(broker.Id, "Tangerine", 5_000m, 4m, "2026-07-01", "2027-07-01", GicInterest.Simple));
+        await AddAsync(client, Gic(ladder.Id, "Oaken", 1_000m, 3m, "2026-08-01", "2027-08-01", GicInterest.Simple));
+        // Paid out already, and not bought yet: neither is held today.
+        await AddAsync(client, Gic(done.Id, "Old", 3_000m, 3m, "2025-01-01", "2026-01-01"));
+        await AddAsync(client, Gic(done.Id, "Later", 4_000m, 3m, "2026-12-01", "2027-12-01"));
+
+        var report = await (await client.GetAsync("/api/Reports/net-worth")).ReadAsync<NetWorthReport>();
+
+        var byName = report.Accounts.ToDictionary(a => a.Name);
+        // A savings balance is cash: the GIC is added. 10,000 x 5% x 287 / 365 = 393.15.
+        Assert.Equal((12_393.15m, 10_393.15m, false), (byName["HISA"].Balance, byName["HISA"].Gics, byName["HISA"].GicsInBalance));
+        // An investment balance has the GIC in it. 5,000 x 4% x 106 / 365 = 58.08.
+        Assert.Equal((20_000m, 5_058.08m, true), (byName["Broker"].Balance, byName["Broker"].Gics, byName["Broker"].GicsInBalance));
+        // No balance: the GIC is all that is known. 1,000 x 3% x 75 / 365 = 6.16.
+        Assert.Equal((1_006.16m, 1_006.16m, false, null), (byName["Ladder"].Balance, byName["Ladder"].Gics, byName["Ladder"].GicsInBalance, byName["Ladder"].BalanceDate));
+        Assert.Equal((null, null, false), (byName["Done"].Balance, byName["Done"].Gics, byName["Done"].GicsInBalance));
+        Assert.Equal((33_399.31m, 0m, 33_399.31m, 16_457.39m), (report.Assets, report.Liabilities, report.NetWorth, report.Gics));
+
+        var months = report.Months.ToDictionary(m => m.Month, m => (m.Assets, m.AccountsCounted));
+        // December 2025: the last day of the GIC of "Done". 3,000 x 3% x 364 / 365 = 89.75.
+        Assert.Equal((3_089.75m, 1), months["Dec 2025"]);
+        // January to July: "Done" is paid out. The accounts with a balance are not known before it, also with a GIC.
+        Assert.DoesNotContain("Jan 2026", months.Keys);
+        Assert.DoesNotContain("Jul 2026", months.Keys);
+        // August: the account without a balance is worth its GIC. 30 days: 2.47.
+        Assert.Equal((1_002.47m, 1), months["Aug 2026"]);
+        // September: the balances are known. 2,000 + 10,372.60 (272 days) + 20,000 + 1,004.93 (60 days).
+        Assert.Equal((33_377.53m, 3), months["Sep 2026"]);
+        Assert.Equal((33_399.31m, 3), months["Oct 2026"]);
+    }
+
+    [Fact]
+    public async Task NetWorth_WithManyGics_AddsUp()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var random = new Random(20261015);
+        var accounts = new List<AccountOutputDto>();
+        for (var i = 0; i < 8; i++)
+        {
+            var account = await AddAccountAsync(client, $"Account {i}", i % 2 == 0 ? AccountType.Savings : AccountType.Investment);
+            accounts.Add(account);
+            // Some accounts have no balance, some one in the past year.
+            if (i % 3 != 0)
+            {
+                var date = new DateOnly(2026, 10, 15).AddDays(-random.Next(0, 300)).ToString("yyyy-MM-dd");
+                await client.PostAsJsonAsync($"/api/Accounts/{account.Id}/Balances", new { date, amount = random.Next(0, 50_000) });
+            }
+        }
+        var interests = Enum.GetValues<GicInterest>();
+        for (var i = 0; i < 40; i++)
+        {
+            // Starts from three years ago to one year ahead; terms from a month to five years.
+            var start = new DateOnly(2026, 10, 15).AddDays(random.Next(-1100, 365));
+            var maturity = start.AddMonths(random.Next(1, 61));
+            await AddAsync(client, Gic(accounts[random.Next(accounts.Count)].Id, $"Issuer {i}", random.Next(100, 20_000), random.Next(0, 80) / 10m,
+                start.ToString("yyyy-MM-dd"), maturity.ToString("yyyy-MM-dd"), interests[random.Next(interests.Length)]));
+        }
+
+        var report = await (await client.GetAsync("/api/Reports/net-worth")).ReadAsync<NetWorthReport>();
+        var gics = await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>();
+
+        Assert.Equal(report.Accounts.Where(a => !a.IsLiability).Sum(a => a.Balance ?? 0), report.Assets);
+        Assert.Equal(report.Assets - report.Liabilities, report.NetWorth);
+        Assert.Equal(report.Accounts.Where(a => a.Balance is not null).Sum(a => a.Gics ?? 0), report.Gics);
+        Assert.True(report.Gics <= report.Assets);
+        Assert.Equal((report.Assets, report.NetWorth), (report.Months[^1].Assets, report.Months[^1].NetWorth));
+        foreach (var account in report.Accounts)
+        {
+            // The GICs of an account are the active ones of the GIC list, at the same value.
+            var held = gics.Where(g => g.AccountId == account.Id && g.Status == GicStatus.Active).ToList();
+            Assert.Equal(held.Count == 0 ? null : held.Sum(g => g.Value), account.Gics);
+            if (account.Gics is not { } value) continue;
+            if (account.BalanceDate is null)
+            {
+                Assert.Equal((value, false), (account.Balance, account.GicsInBalance));
+            }
+            else
+            {
+                Assert.Equal(account.Type == AccountType.Investment, account.GicsInBalance);
+                Assert.True(account.GicsInBalance || account.Balance >= value);
+            }
+        }
+        // No month is worth less than nothing, and none counts more accounts than exist.
+        Assert.All(report.Months, month => Assert.True(month.Assets >= 0 && month.AccountsCounted <= report.Accounts.Count));
+    }
 }

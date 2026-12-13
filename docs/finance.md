@@ -344,7 +344,21 @@ The rate is the annual rate. A part of a year counts by its days over 365 (`GicC
 From the maturity date on, a GIC is `Matured`: its amounts stay the ones of the maturity date. Issuers can use other
 day-count rules, so a value can differ from the statement of the issuer by some cents.
 
-Not yet: the value of the GICs is not in the net-worth report, and a maturity raises no alert.
+**In the net worth.** A GIC counts in `GET /api/Reports/net-worth` from its start date to the day before its maturity
+date, at its value of that day (on the maturity date the issuer pays it out, and the money is cash from then on):
+
+- In a **savings** account, the balance is the cash, so the GICs are added to it.
+- In an **investment** account, the balance entered is the value of all that the account holds, so the GICs are in it
+  already and are not added.
+- An account **without a balance** entered is worth its GICs. An account with balances is not known on a day that no
+  balance reaches, also when it holds a GIC then (a part of its value would read as a jump at the first balance).
+- At the maturity date the GIC leaves the net worth. In a savings account the payment of the issuer is a transaction,
+  so an imported statement brings the money back as cash. Without statements, enter the new balance.
+
+Each account of the report has `gics` (the value today of the GICs it holds, or null) and `gicsInBalance` (true when
+they are in the balance already). `gics` of the report is the total of those in `assets`: a part, not an addition.
+
+Not yet: a maturity raises no alert.
 
 ## CLI
 

@@ -42,6 +42,7 @@ public sealed class FakeFinance : IFinanceQueries, IAsyncDisposable
     public MonthlyCategorizedGraphData MonthlySpending { get; set; } = new();
     public CashFlowReport CashFlow { get; set; } = new();
     public NetWorthReport NetWorth { get; set; } = new();
+    public GicLadderReport GicLadder { get; set; } = new();
 
     /// <summary>The queries that throw (<see cref="FinanceQuery"/> names).</summary>
     public ConcurrentDictionary<string, bool> Failing { get; } = new(StringComparer.Ordinal);
@@ -114,6 +115,9 @@ public sealed class FakeFinance : IFinanceQueries, IAsyncDisposable
     public Task<NetWorthReport> GetNetWorthAsync(CancellationToken cancellationToken = default) =>
         Answer(FinanceQuery.GetNetWorth, null, cancellationToken, () => NetWorth);
 
+    public Task<GicLadderReport> GetGicLadderAsync(CancellationToken cancellationToken = default) =>
+        Answer(FinanceQuery.GetGicLadder, null, cancellationToken, () => GicLadder);
+
     private Task<T> Answer<T>(string query, object? argument, CancellationToken cancellationToken, Func<T> answer)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -147,6 +151,7 @@ public static class FinanceQuery
     public const string GetMonthlySpending = nameof(IFinanceQueries.GetMonthlySpendingAsync);
     public const string GetCashFlow = nameof(IFinanceQueries.GetCashFlowAsync);
     public const string GetNetWorth = nameof(IFinanceQueries.GetNetWorthAsync);
+    public const string GetGicLadder = nameof(IFinanceQueries.GetGicLadderAsync);
 }
 
 /// <summary>One call of a finance query: its name (<see cref="FinanceQuery"/>) and its criteria (a filter, an id, a period, or null).</summary>
