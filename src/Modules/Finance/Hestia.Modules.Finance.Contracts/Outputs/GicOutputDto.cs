@@ -27,7 +27,7 @@ public class GicOutputDto
     /// <summary>The days from the start to the maturity.</summary>
     public int TermDays { get; set; }
 
-    /// <summary>The days that are left; 0 when matured.</summary>
+    /// <summary>The days from today to the maturity date, also for a GIC that has not started; 0 when matured.</summary>
     public int DaysToMaturity { get; set; }
 
     /// <summary>What it is worth today: the principal and the interest that is earned and not paid out.</summary>

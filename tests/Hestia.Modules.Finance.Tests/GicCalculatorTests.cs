@@ -93,7 +93,8 @@ public class GicCalculatorTests
         var before = GicCalculator.Calculate(terms, Day(2026, 5, 1));
         var after = GicCalculator.Calculate(terms, Day(2030, 1, 1));
 
-        Assert.Equal((GicStatus.Upcoming, 5_000m, 0m, 365), (before.Status, before.Value, before.InterestEarned, before.DaysToMaturity));
+        // May 1 to June 1 of the next year: the 31 days to the start and the 365 of the term.
+        Assert.Equal((GicStatus.Upcoming, 5_000m, 0m, 396, 365), (before.Status, before.Value, before.InterestEarned, before.DaysToMaturity, before.TermDays));
         Assert.Equal((GicStatus.Matured, 5_200m, 200m, 0), (after.Status, after.Value, after.InterestEarned, after.DaysToMaturity));
     }
 
