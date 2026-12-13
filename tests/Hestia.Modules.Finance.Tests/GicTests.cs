@@ -210,4 +210,36 @@ public class GicTests
         await RefusalAsync(await Post(new { rungs = new[] { new { years = 1, rate = 4m } } }), "Amount");
         Assert.Contains("too small", await RefusalAsync(await Post(new { amount = 0.01m, rungs = new[] { new { years = 1, rate = 4m }, new { years = 2, rate = 4m } } }), "amount"));
     }
+
+    [Fact]
+    public async Task ARungOutOfItsLimits_OrAMissingOne_IsRefused()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        Task<HttpResponseMessage> Post(object ladder) => client.PostAsJsonAsync($"{Gics}/ladder-preview", ladder, FinanceApiFactory.Json);
+
+        await RefusalAsync(await Post(new { amount = 100m, rungs = new[] { new { years = 0, rate = 4m } } }), "Rungs[0].Years");
+        await RefusalAsync(await Post(new { amount = 100m, rungs = new[] { new { years = 1, rate = 4m }, new { years = 11, rate = 4m } } }), "Rungs[1].Years");
+        await RefusalAsync(await Post(new { amount = 100m, rungs = new[] { new { years = 2, rate = 30.001m } } }), "Rungs[0].Rate");
+        await RefusalAsync(await Post(new { amount = 100m, rungs = new object[] { new { rate = 4m } } }), "Rungs[0].Years");
+        await RefusalAsync(await Post(new { amount = 100m, rungs = new object?[] { null } }), "Rungs[0].Years");
+    }
+
+    [Theory]
+    [InlineData("0001-01-01", "0002-01-01")]
+    [InlineData("1899-12-31", "1900-12-31")]
+    [InlineData("2201-01-01", "2202-01-01")]
+    [InlineData("9995-01-01", "9996-01-01")]
+    public async Task AStartDateOutOfTheCalendarOfAGic_IsRefused(string start, string maturity)
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "Brokerage");
+
+        Assert.Contains("1900 to 2200", await RefusalAsync(
+            await client.PostAsJsonAsync(Gics, Gic(account.Id, "EQ Bank", 1_000m, 4m, start, maturity), FinanceApiFactory.Json), "StartDate"));
+        Assert.Contains("1900 to 2200", await RefusalAsync(
+            await client.PostAsJsonAsync($"{Gics}/ladder-preview", new { amount = 100m, startDate = start, rungs = new[] { new { years = 10, rate = 4m } } }, FinanceApiFactory.Json),
+            "StartDate"));
+    }
 }

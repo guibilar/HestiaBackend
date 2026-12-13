@@ -38,7 +38,11 @@ public class GicInputDto : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (StartDate is { } start && MaturityDate is { } maturity)
+        if (StartDate is { } outside && !GicLimits.IsStartDate(outside))
+        {
+            yield return new ValidationResult(GicLimits.StartDateMessage, [nameof(StartDate)]);
+        }
+        else if (StartDate is { } start && MaturityDate is { } maturity)
         {
             if (maturity <= start)
             {
@@ -57,7 +61,7 @@ public class GicInputDto : IValidatableObject
 }
 
 /// <summary>A ladder to try before buying: one amount split equally over GICs of different terms. Nothing is stored.</summary>
-public class GicLadderPreviewInputDto
+public class GicLadderPreviewInputDto : IValidatableObject
 {
     /// <summary>The total to invest; each rung gets an equal part (the last one gets the cents that are left).</summary>
     [Required, Range(typeof(decimal), "0.01", "100000000"), Cents]
@@ -72,6 +76,27 @@ public class GicLadderPreviewInputDto
     /// <summary>One per GIC: its term and its rate.</summary>
     [Required, MinLength(1), MaxLength(GicLimits.MaxRungs)]
     public List<GicLadderRungInputDto> Rungs { get; set; } = [];
+
+    // The rungs are checked here: the validation of the host does not go into the items of a list.
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (StartDate is { } start && !GicLimits.IsStartDate(start))
+        {
+            yield return new ValidationResult(GicLimits.StartDateMessage, [nameof(StartDate)]);
+        }
+        for (var i = 0; i < (Rungs?.Count ?? 0); i++)
+        {
+            var rung = Rungs![i];
+            if (rung?.Years is not (>= 1 and <= GicLimits.MaxTermYears))
+            {
+                yield return new ValidationResult($"The term of a rung is 1 to {GicLimits.MaxTermYears} years.", [$"{nameof(Rungs)}[{i}].{nameof(GicLadderRungInputDto.Years)}"]);
+            }
+            if (rung?.Rate is not (>= 0m and <= GicLimits.MaxRate))
+            {
+                yield return new ValidationResult($"The rate of a rung is 0 to {GicLimits.MaxRate}.", [$"{nameof(Rungs)}[{i}].{nameof(GicLadderRungInputDto.Rate)}"]);
+            }
+        }
+    }
 }
 
 public class GicLadderRungInputDto
@@ -89,4 +114,12 @@ public static class GicLimits
 {
     public const int MaxTermYears = 10;
     public const int MaxRungs = 20;
+    public const int MaxRate = 30;
+
+    /// <summary>The start dates that make sense. Outside them, date arithmetic can also leave the calendar.</summary>
+    public static readonly DateOnly FirstStartDate = new(1900, 1, 1);
+    public static readonly DateOnly LastStartDate = new(2200, 12, 31);
+    public const string StartDateMessage = "The start date must be from 1900 to 2200.";
+
+    public static bool IsStartDate(DateOnly day) => day >= FirstStartDate && day <= LastStartDate;
 }
