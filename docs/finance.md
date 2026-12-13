@@ -399,7 +399,7 @@ With a cash account, Finance adds the money of the GIC to that account as transa
 The rows have `gicId`, their flow is locked, and their hash starts with `gic:`. A change to a GIC (add, edit, renew,
 delete) brings its rows up to date in the same database transaction. A worker adds the payments whose day has come:
 after `Finance:GicCash:FirstDelay` (1 minute) from the start, then every `Finance:GicCash:Interval` (1 hour). A row
-that a person deletes stays deleted. Deleting the GIC removes its rows.
+that a person deletes stays deleted, and a description that a person writes stays. Deleting the GIC removes its rows.
 
 A statement row is the same money when it is in the cash account, has the same amount and direction as a payment (for
 the maturity, principal and interest together), and is at most 5 days from it. The import adds it hidden, with the

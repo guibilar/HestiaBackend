@@ -218,6 +218,27 @@ public class GicCashTests
     }
 
     [Fact]
+    public async Task ADescriptionThatAPersonWrote_Stays_AndAGeneratedOneFollowsTheIssuer()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var holding = await HoldingAccountAsync(client);
+        var input = Gic(holding, 10_000m, 6m, "2026-07-01", "2027-07-01", GicInterest.PaidMonthly, Chequing);
+        var gic = await AddAsync(client, input);
+        var purchase = await factory.QueryAsync(db => db.Transactions.SingleAsync(t => t.GicEvent == "purchase"));
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/Transaction/{purchase.Id}",
+            new { description = "Our first GIC", categoryId = purchase.CategoryId }, FinanceApiFactory.Json)).StatusCode);
+
+        var renamed = Gic(holding, 10_000m, 6m, "2026-07-01", "2027-07-01", GicInterest.PaidMonthly, Chequing, issuer: "Oaken");
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"{Gics}/{gic.Id}", renamed, FinanceApiFactory.Json)).StatusCode);
+
+        var descriptions = await factory.QueryAsync(db => db.Transactions.Where(t => t.GicId == gic.Id)
+            .OrderBy(t => t.Date).Select(t => t.Description).ToListAsync());
+        Assert.Equal("Our first GIC", descriptions[0]);
+        Assert.All(descriptions.Skip(1), d => Assert.Equal("GIC interest · Oaken", d));
+    }
+
+    [Fact]
     public async Task ARenewal_MovesOnlyTheDifference_ThroughTheCashAccount()
     {
         await using var factory = FactoryOnOctober15();

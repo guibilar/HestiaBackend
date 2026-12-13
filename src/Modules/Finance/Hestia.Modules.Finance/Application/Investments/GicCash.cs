@@ -199,7 +199,8 @@ public class GicCash(
             existing.TransactionType = row.Type;
             changed = true;
         }
-        if (existing.Description != row.Description)
+        // A description that a person wrote stays; a generated one follows the issuer.
+        if (existing.Description != row.Description && IsGenerated(existing.Description))
         {
             existing.Description = row.Description;
             changed = true;
@@ -215,6 +216,12 @@ public class GicCash(
             result.Updated.Add(existing);
         }
     }
+
+    private static readonly string[] Labels =
+        ["GIC purchase", "GIC interest", "GIC maturity", "GIC renewal top-up", "GIC renewal cash out"];
+
+    private static bool IsGenerated(string description) =>
+        Labels.Any(label => description.StartsWith(label + " · ", StringComparison.Ordinal));
 
     private static void Unlink(Transaction row, GicCashResult result)
     {
