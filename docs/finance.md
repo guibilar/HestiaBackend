@@ -349,7 +349,7 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
 - `GET /api/Reports/gic-insurance`: the GICs that are not matured, by issuer and registered plan, against the CDIC limit
   of 100,000 dollars for each depositor, institution and category (`limit`). Each group has `issuer`, `plan`, `count`,
   `value` today, `maturityValue` (the most that it holds), `overLimit` (the part above the limit, 0 within it), and
-  `gicIds`. Issuer names that differ only in case or spaces are one issuer. The module does not know other deposits at
+  `gicIds`. Issuer names that differ only in case or spaces are one issuer, named as the largest GIC of the group spells it. The module does not know other deposits at
   an issuer, joint deposits, or whether an issuer is a CDIC member (a credit union has provincial insurance).
 - `POST /api/Gics/ladder-preview` `{amount, startDate?, interest?, rungs: [{years, rate}]}`: a ladder to try before
   you buy. It splits the amount equally over the rungs (1 to 20 rungs of 1 to 10 years), and answers each rung with

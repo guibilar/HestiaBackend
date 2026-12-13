@@ -494,8 +494,9 @@ public class GicTests
         var other = await AddAccountAsync(client, "EQ HISA", AccountType.Savings);
         var tfsa = await AddAccountAsync(client, "EQ TFSA", plan: RegisteredPlan.Tfsa);
         // One issuer outside a plan in two accounts (names in another case and spacing): 60,000 + 45,000 at 0%.
+        // The smaller GIC matures first; the spelling of the larger one names the group.
         var first = await AddAsync(client, Gic(open.Id, "EQ Bank", 60_000m, 0m, "2026-01-01", "2027-01-01"));
-        var second = await AddAsync(client, Gic(other.Id, " eq  bank ", 45_000m, 0m, "2026-06-01", "2027-06-01"));
+        var second = await AddAsync(client, Gic(other.Id, " eq  bank ", 45_000m, 0m, "2025-12-01", "2026-12-01"));
         // The same issuer in a TFSA is another category; a matured GIC is paid out and does not count.
         await AddAsync(client, Gic(tfsa.Id, "EQ Bank", 90_000m, 0m, "2026-01-01", "2027-01-01"));
         await AddAsync(client, Gic(open.Id, "EQ Bank", 50_000m, 0m, "2025-01-01", "2026-01-01"));
@@ -505,6 +506,6 @@ public class GicTests
         Assert.Equal(100_000m, report.Limit);
         Assert.Equal([("EQ Bank", RegisteredPlan.None, 2, 105_000m, 5_000m), ("EQ Bank", RegisteredPlan.Tfsa, 1, 90_000m, 0m)],
             report.Groups.Select(g => (g.Issuer, g.Plan, g.Count, g.MaturityValue, g.OverLimit)));
-        Assert.Equal([first.Id, second.Id], report.Groups[0].GicIds);
+        Assert.Equal([first.Id, second.Id], report.Groups[0].GicIds.Order());
     }
 }

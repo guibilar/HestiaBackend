@@ -179,7 +179,8 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
                 var maturityValue = group.Sum(gic => gic.MaturityValue);
                 return new GicInsuranceGroup
                 {
-                    Issuer = group.First().Issuer,
+                    // The spelling of the largest GIC names the group.
+                    Issuer = Spaced(group.OrderByDescending(gic => gic.MaturityValue).ThenBy(gic => gic.StartDate).First().Issuer),
                     Plan = group.Key.Plan,
                     Count = group.Count(),
                     Value = group.Sum(gic => gic.Value),
@@ -197,8 +198,10 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
     public const decimal DepositInsuranceLimit = 100_000m;
 
     /// <summary>"EQ  Bank" and "eq bank" are one issuer.</summary>
-    private static string IssuerKey(string issuer) =>
-        string.Join(' ', issuer.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+    private static string IssuerKey(string issuer) => Spaced(issuer).ToUpperInvariant();
+
+    private static string Spaced(string issuer) =>
+        string.Join(' ', issuer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     public GicLadderPreview PreviewLadder(GicLadderPreviewInputDto input)
     {
