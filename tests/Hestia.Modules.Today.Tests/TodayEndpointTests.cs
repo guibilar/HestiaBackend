@@ -398,7 +398,9 @@ public sealed class TodayEndpointTests
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("TodayDto", out _));
         Assert.True(schemas.TryGetProperty("TodayCard", out _));
-        // The finance controllers are not in the document.
-        Assert.False(document.RootElement.GetProperty("paths").TryGetProperty("/api/Accounts", out _));
+        // The Finance endpoints are in the document too, as the endpoints of every module.
+        var accounts = document.RootElement.GetProperty("paths").GetProperty("/api/Accounts").GetProperty("get");
+        Assert.Equal("ListAccounts", accounts.GetProperty("operationId").GetString());
+        Assert.True(schemas.TryGetProperty("TransactionOutputDto", out _));
     }
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Hestia.Modules.Finance.Contracts;
 
@@ -19,9 +20,11 @@ public class TransactionCriteriaInputDto
     public Flow? Flow { get; set; }
 
     /// <summary>Inclusive. Without it, the periods start at the first matching transaction.</summary>
+    [JsonConverter(typeof(CalendarDateConverter))]
     public DateTime? StartDate { get; set; }
 
     /// <summary>Inclusive, as in the list. Without it, the periods end at the last matching transaction.</summary>
+    [JsonConverter(typeof(CalendarDateConverter))]
     public DateTime? EndDate { get; set; }
 }
 

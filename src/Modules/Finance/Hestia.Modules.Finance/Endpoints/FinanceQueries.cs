@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hestia.Modules.Finance.Endpoints;
 
 /// <summary>
-/// <see cref="IFinanceQueries"/> for the other modules: the same services and the same mapping as the controllers.
+/// <see cref="IFinanceQueries"/> for the other modules: the same services and the same mapping as the endpoints.
 /// Each call has its own service scope, and so its own DbContext: a caller can run some calls at the same time (one
 /// DbContext cannot), and the finance change tracker never mixes with the caller's.
 /// </summary>

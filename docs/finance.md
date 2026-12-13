@@ -1,7 +1,7 @@
 # The Finance module
 
 The Finance module (`src/Modules/Finance/`, schema `finance`) was the service PersonalFinanceInsightsBackend. It moved
-into the host as one module, with its controllers, services, and repositories unchanged. This document describes its
+into the host as one module, with its services and repositories unchanged. Its endpoints are minimal APIs now. This document describes its
 API. The endpoints keep their paths (`/api/Accounts`, `/api/Transaction`, and the others), so the clients did not change.
 
 - Sign-in: the Identity module of the host. Each example below needs the session cookie or the read-only token

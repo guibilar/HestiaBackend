@@ -22,7 +22,6 @@ builder.Services.AddReverseProxySupport(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
 // T08: the OpenAPI document of the module endpoints (/openapi/v1.json), for the web and Android clients.
-// The finance paths (the controllers of the Finance module) are not in it.
 builder.Services.AddOpenApi();
 // Events (D7): module events in process after commit (Events section).
 builder.AddHestiaEvents(modules);
