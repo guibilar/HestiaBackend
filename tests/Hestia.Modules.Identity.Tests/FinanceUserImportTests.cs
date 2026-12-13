@@ -16,7 +16,7 @@ public class FinanceUserImportTests
 {
     private const string FinanceId = "6f1c0d3e-2b8a-4c55-9e0a-1d2c3b4a5f60";
 
-    /// <summary>One line as psql writes it from the finance table "AspNetUsers" (see the README).</summary>
+    /// <summary>One line as psql writes it from the finance table "AspNetUsers" (see docs/sign-in.md).</summary>
     private static string FinanceRow(string password, string username = Username) =>
         JsonSerializer.Serialize(new Dictionary<string, object?>
         {

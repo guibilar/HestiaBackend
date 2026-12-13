@@ -5,7 +5,7 @@ into the host as one module, with its services and repositories unchanged. Its e
 API. The endpoints keep their paths (`/api/Accounts`, `/api/Transaction`, and the others), so the clients did not change.
 
 - Sign-in: the Identity module of the host. Each example below needs the session cookie or the read-only token
-  (see "Sign-in" in the README).
+  (see [Sign-in](sign-in.md)).
 - The day of the reports follows `Hestia:TimeZone`. `Finance:TimeZone` overrides it.
 - Other modules read finance data through `IFinanceQueries` (`Hestia.Modules.Finance.Contracts`).
 - The events are in `Hestia.Modules.Finance.Contracts` (`Events/FinanceEvents.cs`). The module writes them to its
@@ -314,3 +314,49 @@ The dashboard's current month and year follow `Hestia:TimeZone` in `appsettings.
 `tools/Finance.Cli` makes charts and an Excel report from statement files, without the database. Put
 `cibc_credit.csv`, `cibc_debit.csv` and `cibc_savings.csv` in `tools/Finance.Cli/Files/CIBC/` (git-ignored), then
 `dotnet run --project tools/Finance.Cli`. The results go to `Results/` next to the binary.
+
+## In the host
+
+```
+client ──Tailscale HTTPS──> nginx (frontend) ──/api──> hestia-api:8080 (all modules, one database)
+```
+
+- **Same API.** The endpoints keep their paths and answers: `/api/Accounts`, `/api/Budget`, `/api/Categories`,
+  `/api/CategoryRules`, `/api/FlowRules`, `/api/Reports`, `/api/Tags`, `/api/Transaction`. They are minimal APIs
+  (`Endpoints/`), and they are in the OpenAPI document of the host (tag `Finance`).
+- **Validation.** `InputValidationFilter` checks the data annotations of each request body. A failed check is a 400
+  validation problem; its keys are the property names.
+- **Internals.** One project has the layers as namespaces (`Hestia.Modules.Finance.Domain`, `.Application`,
+  `.Infrastructure`, `.Endpoints`). The `.Contracts` project has the DTOs, the enums, the events, and
+  `IFinanceQueries`. The services and the repositories are the ones of the old service.
+- **Other modules** read finance data only through `IFinanceQueries`: a direct call in the same process. A failed
+  query is an exception. Today, Alerts, Search, and Timeline catch it and mark Money as failed. A link check answers 500.
+- **Sign-in.** The fallback policy of the host protects the endpoints, as every endpoint. The read-only token can
+  call the GET endpoints and the endpoints with `.ReadOnlyQuery()`.
+- **Events.** The module raises its events on its DbContext, with the durable outbox (`finance.EventOutbox`).
+- **Database.** The tables are in the schema `finance` of the Hestia database, with one migration (`InitialCreate`).
+  The nightly Hestia backup holds them.
+
+## Move the data from the old finance database (one time)
+
+`scripts/migrate-finance-data.sql` copies the rows of the old database (`FinanceDb`, schema `public`) into the schema
+`finance`. It runs in one transaction and stops when a check fails: unknown tables, different columns, data that is
+already in `finance`, or a different row count after the copy. Keep a dump of both databases first.
+
+1. Make a dump of both databases (`backup.sh once` in each project).
+2. Stop the old finance API, the frontend, and `hestia-api`.
+3. If the account is not in Hestia yet, import it (see [Sign-in](sign-in.md#move-the-account-from-the-old-finance-database-one-time)).
+4. Start the new `hestia-api` one time. It makes the schema `finance`. Then stop it.
+5. Copy the old tables into the schema `public` of the Hestia database:
+
+   ```bash
+   docker exec postgres-db pg_dump -U postgres --schema=public --no-owner --no-privileges -d FinanceDb \
+     | sed '/^CREATE SCHEMA public;$/d' > finance.sql
+   docker exec -i hestia-db psql -U postgres -v ON_ERROR_STOP=1 --single-transaction -d Hestia < finance.sql
+   ```
+
+6. Run the script: `docker exec -i hestia-db psql -U postgres -v ON_ERROR_STOP=1 -d Hestia < scripts/migrate-finance-data.sql`.
+   It prints the row count of each table, and drops the old tables from `public`.
+7. Start `hestia-api`, then the frontend (`API_UPSTREAM=http://hestia-api:8080`, network `hestia`).
+8. Check the Money pages. Then remove the old finance project: its containers, its backup job, and RabbitMQ.
+   Delete `finance.sql`: it holds all transactions.
