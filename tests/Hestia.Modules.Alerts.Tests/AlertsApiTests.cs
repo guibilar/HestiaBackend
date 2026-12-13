@@ -60,10 +60,8 @@ public sealed class AlertsApiTests
         Assert.Equal(AlertValue.Day(new DateOnly(2026, 6, 30)), list.Alerts[2].Values["reach"]);
         Assert.Equal((AlertValue.Money(16.49m), AlertValue.Money(18.99m)), (list.Alerts[3].Values["from"], list.Alerts[3].Values["to"]));
 
-        // The check read the finance reports as the system identity, read-only.
-        var system = FinanceData.SystemRequests(finance);
-        Assert.Equal(FinanceData.AlertPaths.Order(), system.Select(r => $"{r.Method} {r.Target}").Order());
-        Assert.Equal(system.Count, finance.Requests.Count);
+        // The check read the finance reports of the rules, and no other.
+        Assert.Equal(FinanceData.AlertPaths.Order(), finance.Requests.Select(r => $"{r.Method} {r.Target}").Order());
     }
 
     [Fact]
@@ -100,10 +98,6 @@ public sealed class AlertsApiTests
         // The real day: the alerts that depend on the date can differ from the other tests. The budget does not.
         Assert.Contains(list.Alerts, alert => alert.Id == $"money.budget-over.{FinanceData.GroceriesId}");
         Assert.All(list.Alerts, alert => Assert.StartsWith("money.", alert.Id));
-        // The real clock: finance checks the token. The checks run as the system identity, read-only.
-        Assert.All(finance.Requests, request =>
-            Assert.Equal(("hestia-system", "system:Alerts.FinanceAlertSource", "read-only"),
-                (GatewayToken.Read(request).Subject, GatewayToken.Read(request).Name, GatewayToken.Read(request).Scope)));
     }
 
     [Fact]
@@ -285,7 +279,7 @@ public sealed class AlertsApiTests
         // No refresh: the stored alerts. The check after the event resolves the item.
         await EventuallyAsync(async () => (await GetAlertsAsync(client)).Alerts.All(alert => alert.Id != "money.unsorted"),
             "the check after TransactionsImported resolves money.unsorted");
-        Assert.Equal(2 * FinanceData.AlertPaths.Length, FinanceData.SystemRequests(finance).Count);
+        Assert.Equal(2 * FinanceData.AlertPaths.Length, finance.Requests.Count);
     }
 
     [Fact]

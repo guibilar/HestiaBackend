@@ -5,7 +5,6 @@ using Hestia.Modules.Calendar.Contracts;
 using Hestia.Modules.Journal.Contracts;
 using Hestia.Modules.Today.Contracts;
 using Hestia.Platform.Auth;
-using Hestia.Platform.Finance;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -181,12 +180,6 @@ public sealed class TodayService(
         catch (OperationCanceledException)
         {
             logger.LogWarning("Today: the {Module} provider did not answer in {Timeout}", provider.Module, _options.ProviderTimeout);
-            return new PartResult(provider.Module, provider.Order, TodayModuleStatus.Failed, []);
-        }
-        catch (FinanceRequestException exception)
-        {
-            // Finance is down: expected from time to time, and the finance client logged the details.
-            logger.LogWarning("Today: the {Module} provider could not reach finance: {Message}", provider.Module, exception.Message);
             return new PartResult(provider.Module, provider.Order, TodayModuleStatus.Failed, []);
         }
         catch (Exception exception)

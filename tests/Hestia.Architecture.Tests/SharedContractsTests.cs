@@ -4,8 +4,8 @@ using Hestia.Contracts;
 namespace Hestia.Architecture.Tests;
 
 /// <summary>
-/// Hestia.Contracts is a NuGet package for other services (the finance backend). It must not bring ASP.NET Core,
-/// EF Core, Wolverine, or other Hestia projects with it.
+/// Hestia.Contracts holds the base contract of the events. It must not bring ASP.NET Core, EF Core, Wolverine, or other
+/// Hestia projects with it.
 /// </summary>
 public class SharedContractsTests
 {
@@ -29,9 +29,10 @@ public class SharedContractsTests
     }
 
     [Fact]
-    public void EveryEvent_IsARecord_WithAVersionAndAnEventIdThatTravel()
+    public void EveryFinanceEvent_IsARecord_WithAVersionAndAnEventIdThatTravel()
     {
-        var events = HestiaContracts.Assembly.GetExportedTypes()
+        // The finance events keep the namespace Hestia.Contracts.Finance, in the contracts of the Finance module.
+        var events = typeof(Hestia.Modules.Finance.Contracts.IFinanceQueries).Assembly.GetExportedTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IIntegrationEvent).IsAssignableFrom(type))
             .ToList();
 

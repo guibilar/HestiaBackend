@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Hestia.Modules.Calendar.Contracts;
 using Hestia.Platform.Exceptions;
-using Hestia.Platform.Finance;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -92,11 +91,6 @@ public sealed class CalendarAgenda(
         catch (OperationCanceledException)
         {
             logger.LogWarning("Calendar: the {Module} source did not answer in {Timeout}", source.Module, _options.SourceTimeout);
-            return new SourceResult(source.Module, CalendarModuleStatus.Failed, []);
-        }
-        catch (FinanceRequestException exception)
-        {
-            logger.LogWarning("Calendar: the {Module} source could not reach finance: {Message}", source.Module, exception.Message);
             return new SourceResult(source.Module, CalendarModuleStatus.Failed, []);
         }
         catch (Exception exception)

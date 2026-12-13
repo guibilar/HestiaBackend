@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Hestia.Platform\Hestia.Platform.csproj" />
     <ProjectReference Include="..\Hestia.Modules.Tasks.Contracts\Hestia.Modules.Tasks.Contracts.csproj" />
+    <!-- A link to a finance transaction: the check that it exists (IFinanceQueries). -->
+    <ProjectReference Include="..\..\Finance\Hestia.Modules.Finance.Contracts\Hestia.Modules.Finance.Contracts.csproj" />
     <!-- The overdue alerts (IAlertSource, IAlertChecks; T15). Today shows them through the Alerts module. -->
     <ProjectReference Include="..\..\Alerts\Hestia.Modules.Alerts.Contracts\Hestia.Modules.Alerts.Contracts.csproj" />
     <!-- The Today tile (ITodayCardProvider; T08). -->

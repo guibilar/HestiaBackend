@@ -1,7 +1,7 @@
 namespace Hestia.Modules.Alerts.Application.Finance;
 
-// The parts of the finance answers that the finance alert rules read (Finance.Contracts in PersonalFinanceInsightsBackend).
-// JSON in camel case, enums by name. Fields that the rules do not use are left out; unknown fields are ignored.
+// The parts of the finance answers that the finance alert rules read (the Finance module contracts);
+// enums by name. Fields that the rules do not use are left out.
 // The Today module has its own copy of the reports that its tiles read: each module keeps its own view of finance.
 
 /// <summary><c>POST /api/Budget/Filter</c> (a finance read-only query).</summary>
@@ -15,11 +15,6 @@ public sealed record BudgetPage
 public sealed record Budget(Guid Id, string Name, decimal PercentageUsed, decimal TotalAmount = 0, decimal TotalRemaining = 0);
 
 /// <summary>The body of <c>POST /api/Budget/Filter</c>: all active budgets, as the web dashboard asks.</summary>
-public sealed record BudgetFilter(string Status, int Page, int PageSize)
-{
-    public static readonly BudgetFilter AllActive = new("Active", 1, 1000);
-}
-
 /// <summary><c>GET /api/Reports/uncategorised</c>.</summary>
 public sealed record UncategorisedReport(int TransactionCount);
 

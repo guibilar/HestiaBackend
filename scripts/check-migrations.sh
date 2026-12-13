@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fails when a module's migrations do not match its model (a model change without a migration).
-# Each module with data has one DbContext, named <Module>DbContext, in Infrastructure/<Module>DbContext.cs.
+# Each module with data has one DbContext, named <Module>DbContext, in Infrastructure/<Module>DbContext.cs
+# (the Finance module: Infrastructure/Persistence/FinanceDbContext.cs).
 # Run after `dotnet build` and `dotnet tool restore`.
 set -eu
 
@@ -9,7 +10,8 @@ for module_dir in src/Modules/*/; do
   module=$(basename "$module_dir")
   project="${module_dir}Hestia.Modules.${module}"
   # A module without data of its own (for example Today) has no DbContext and no migrations.
-  if [ ! -f "${project}/Infrastructure/${module}DbContext.cs" ]; then
+  if [ ! -f "${project}/Infrastructure/${module}DbContext.cs" ] &&
+     [ ! -f "${project}/Infrastructure/Persistence/${module}DbContext.cs" ]; then
     echo "Module ${module}: no migrations (no DbContext)"
     continue
   fi

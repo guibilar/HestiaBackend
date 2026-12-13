@@ -109,11 +109,10 @@ public class LinkTests
         var request = Assert.Single(finance.Requests);
         Assert.Equal(("POST", "/api/Transaction/Filter"), (request.Method, request.Target));
         Assert.Equal(transactionId, JsonDocument.Parse(request.Body).RootElement.GetProperty("transactionId").GetGuid());
-        Assert.Equal(TestSignIn.UserId, GatewayToken.SubjectOf(request));
     }
 
     [Fact]
-    public async Task ALink_ThatCannotBeMade_IsABadRequest_OrNotFound_And502WhenFinanceIsDown()
+    public async Task ALink_ThatCannotBeMade_IsABadRequest_OrNotFound_AndAnErrorWhenFinanceFails()
     {
         var (host, finance, transactions) = await StartAsync();
         await using var _host = host;
@@ -131,7 +130,7 @@ public class LinkTests
             new CreateItemLinkRequest(DocumentKind, Guid.NewGuid().ToString()))).StatusCode);
 
         transactions.Status = StatusCodes.Status503ServiceUnavailable;
-        Assert.Equal(HttpStatusCode.BadGateway, (await host.Client.PostAsJsonAsync(links,
+        Assert.Equal(HttpStatusCode.InternalServerError, (await host.Client.PostAsJsonAsync(links,
             new CreateItemLinkRequest(MoneyKind, Guid.NewGuid().ToString()))).StatusCode);
         Assert.Empty((await host.GetAsync(item.Id)).Links);
     }

@@ -1,7 +1,8 @@
+using Finance.Contracts.Inputs;
 using Hestia.Modules.Documents.Contracts;
 using Hestia.Modules.Documents.Infrastructure;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Platform.Exceptions;
-using Hestia.Platform.Finance;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -14,7 +15,7 @@ namespace Hestia.Modules.Documents.Application.Receipts;
 /// </summary>
 public sealed class DocumentSuggestions(
     DocumentsDbContext db,
-    IFinanceClient finance,
+    IFinanceQueries finance,
     IOptions<DocumentsOptions> options,
     TimeProvider time,
     ILogger<DocumentSuggestions> logger)
@@ -23,6 +24,9 @@ public sealed class DocumentSuggestions(
     public const int MatchDays = 3;
 
     public const int MaxMatches = 5;
+
+    /// <summary>The most transactions that the match reads.</summary>
+    public const int MatchPageSize = 100;
 
     public async Task<DocumentSuggestionsDto> GetAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -55,9 +59,13 @@ public sealed class DocumentSuggestions(
     {
         try
         {
-            var page = await finance.PostAsync<TransactionWindow, TransactionWindowPage>("/api/Transaction/Filter",
-                new TransactionWindow(date.AddDays(-MatchDays).ToDateTime(TimeOnly.MinValue), date.AddDays(MatchDays).ToDateTime(TimeOnly.MinValue)),
-                cancellationToken);
+            var page = await finance.FilterTransactionsAsync(new TransactionFilterDto
+            {
+                StartDate = date.AddDays(-MatchDays).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                EndDate = date.AddDays(MatchDays).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                Page = 1,
+                PageSize = MatchPageSize
+            }, cancellationToken);
             var matches = page.Items
                 .Where(t => Math.Abs(Math.Abs(t.Amount) - total) < 0.005m)
                 .Select(t =>
@@ -71,23 +79,10 @@ public sealed class DocumentSuggestions(
                 .ToList();
             return (matches, true);
         }
-        catch (FinanceRequestException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning("Documents: the transactions of a receipt could not be read from finance: {Message}", exception.Message);
+            logger.LogWarning(exception, "Documents: the transactions of a receipt could not be read from finance");
             return ([], false);
         }
     }
 }
-
-/// <summary>The finance transaction filter (finance: TransactionFilterDto) for the days around a receipt.</summary>
-internal sealed record TransactionWindow(DateTime StartDate, DateTime EndDate)
-{
-    public int Page => 1;
-
-    public int PageSize => 100;
-}
-
-/// <summary>The part of a finance page of transactions that the match needs.</summary>
-internal sealed record TransactionWindowPage(IReadOnlyList<TransactionWindowItem> Items);
-
-internal sealed record TransactionWindowItem(Guid Id, DateTime Date, string Description, decimal Amount, string AccountName);

@@ -67,7 +67,7 @@ public class LinkTests
         var read = await host.GetAsync(person.Person.Id);
         Assert.Equal([PersonLinkKinds.DocumentsDocument, PersonLinkKinds.TasksTask, PersonLinkKinds.HomeItem, PersonLinkKinds.MoneyTransaction],
             read.Links.Select(l => l.Kind));
-        Assert.Equal(TestSignIn.UserId, GatewayToken.SubjectOf(Assert.Single(finance.Requests, r => r.Target == "/api/Transaction/Filter")));
+        Assert.Single(finance.Requests, r => r.Target == "/api/Transaction/Filter");
 
         var byLink = await (await host.Client.GetAsync($"{People}/by-link?kind=Home.Item&id={item.Id}")).ReadAsync<List<PersonSummaryDto>>();
         Assert.Equal([person.Person.Id], byLink.Select(p => p.Id));

@@ -8,9 +8,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Hestia.Platform\Hestia.Platform.csproj" />
-    <!-- The finance events (BudgetLimitReached and the others) for FinanceAlertsConsumer. -->
     <ProjectReference Include="..\..\..\Hestia.Contracts\Hestia.Contracts.csproj" />
     <ProjectReference Include="..\Hestia.Modules.Alerts.Contracts\Hestia.Modules.Alerts.Contracts.csproj" />
+    <!-- The finance reports for the Money rules (IFinanceQueries), and the finance events (BudgetLimitReached and the
+         others) for FinanceAlertsConsumer. -->
+    <ProjectReference Include="..\..\Finance\Hestia.Modules.Finance.Contracts\Hestia.Modules.Finance.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

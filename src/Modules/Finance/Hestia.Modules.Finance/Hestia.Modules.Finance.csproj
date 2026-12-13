@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Internal: the finance (Money) module. It was a separate service (PersonalFinanceInsightsBackend), and its code
+       keeps its layers as folders and namespaces: Domain (Finance.Domain), Application (Finance.Application),
+       Infrastructure (Finance.Infrastructure), and Endpoints (FinanceApi: the controllers and their mapping).
+       Only the host references this project. Other modules use Hestia.Modules.Finance.Contracts (IFinanceQueries). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The usings that the Web SDK gave the finance API project. -->
+  <ItemGroup>
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The statement parsers (Infrastructure/Import). -->
+    <PackageReference Include="CsvHelper" />
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The initial import rules, copied next to the host and the CLI (both reference this project). -->
+    <None Update="Infrastructure\Import\import-rules.json" Link="import-rules.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Hestia.Platform\Hestia.Platform.csproj" />
+    <!-- The finance events that the services raise. -->
+    <ProjectReference Include="..\..\..\Hestia.Contracts\Hestia.Contracts.csproj" />
+    <ProjectReference Include="..\Hestia.Modules.Finance.Contracts\Hestia.Modules.Finance.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

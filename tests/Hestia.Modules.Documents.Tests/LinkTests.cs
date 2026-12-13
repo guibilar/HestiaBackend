@@ -72,14 +72,12 @@ public class LinkTests
         Assert.Equal((Kind, transactionId.ToString("D")), (link.Kind, link.TargetId));
         Assert.Equal($"{Documents}/{document.Id}/links/{link.Id}", response.Headers.Location?.OriginalString);
 
-        // Finance got the filter for this one transaction, with the gateway token of the signed-in user.
+        // Finance got the question for this one transaction.
         var request = Assert.Single(finance.Requests);
         Assert.Equal(("POST", "/api/Transaction/Filter"), (request.Method, request.Target));
         var filter = JsonDocument.Parse(request.Body).RootElement;
         Assert.Equal((transactionId, 1, 1), (filter.GetProperty("transactionId").GetGuid(), filter.GetProperty("page").GetInt32(),
             filter.GetProperty("pageSize").GetInt32()));
-        var token = GatewayToken.Read(request);
-        Assert.Equal((TestSignIn.UserId, "full"), (token.Subject, token.Scope));
 
         var linked = await host.Factory.Events.WaitForAsync<DocumentLinked>();
         Assert.Equal((document.Id, link.Id, Kind, link.TargetId), (linked.DocumentId, linked.LinkId, linked.LinkKind, linked.TargetId));
@@ -176,7 +174,7 @@ public class LinkTests
     }
 
     [Fact]
-    public async Task FinanceDown_TheLinkIs502_AndNothingIsStored()
+    public async Task AFinanceFailure_IsAnError_AndNothingIsStored()
     {
         var (host, finance, transactions) = await StartAsync();
         await using var _ = host;
@@ -186,7 +184,7 @@ public class LinkTests
 
         var response = await host.Client.PostAsJsonAsync($"{Documents}/{document.Id}/links", new CreateDocumentLinkRequest(Kind, Guid.NewGuid().ToString()));
 
-        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Empty((await (await host.Client.GetAsync($"{Documents}/{document.Id}")).ReadAsync<DocumentDto>()).Links);
     }
 

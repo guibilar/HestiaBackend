@@ -23,3 +23,7 @@ appsettings.*.local.json
 
 # Documents module: the files of a local `dotnet run` (Documents:StoragePath in appsettings.Development.json)
 .documents/
+
+# Finance tool (tools/Finance.Cli): statement files and results
+**/Files/
+**/Results/

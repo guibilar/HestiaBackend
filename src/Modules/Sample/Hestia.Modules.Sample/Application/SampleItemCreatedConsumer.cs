@@ -9,10 +9,10 @@ namespace Hestia.Modules.Sample.Application;
 /// <summary>
 /// The template for an event consumer. Wolverine finds it in the module assembly: a public class whose name ends in
 /// "Consumer", with a public <c>Consume</c> method that takes the event first. Constructor and method parameters come
-/// from the service container. The same consumer gets an event from a module (in process) or from finance (RabbitMQ).
+/// from the service container. Each event comes from a module, in process.
 /// </summary>
 /// <remarks>
-/// An event can come more than once (RabbitMQ delivers again after a failure or a lost acknowledgement), so the consumer
+/// An event can come more than once (the outbox delivers again after a failure), so the consumer
 /// is idempotent (T36): it asks the module's event inbox first (<c>TryReceiveAsync</c>), and saves its change and the
 /// inbox row in one save. When a consumer throws, its change does not commit; the change that raised the event stays
 /// committed.

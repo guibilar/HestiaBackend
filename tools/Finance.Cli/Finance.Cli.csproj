@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A developer tool, not part of the host: it reads bank export files and writes charts and a workbook. It uses the
+       statement parsers and the rules of the Finance module, without a database. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <PackageReference Include="ScottPlot" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Bank exports to chart (not committed): cibc_credit.csv, cibc_debit.csv, cibc_savings.csv. -->
+    <None Update="Files\CIBC\*.csv">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Finance\Hestia.Modules.Finance\Hestia.Modules.Finance.csproj" />
+  </ItemGroup>
+</Project>

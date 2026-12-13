@@ -8,11 +8,8 @@
     </PackageReference>
     <!-- The OpenAPI document of the module endpoints, at /openapi/v1.json (T08). -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
-    <!-- The finance proxy (Gateway/FinanceProxy.cs). -->
-    <PackageReference Include="Yarp.ReverseProxy" />
-    <!-- Events: in-process module events and the finance events from RabbitMQ (Events/HestiaEvents.cs). -->
+    <!-- Events: in-process module events (Events/HestiaEvents.cs). -->
     <PackageReference Include="WolverineFx" />
-    <PackageReference Include="WolverineFx.RabbitMQ" />
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
   </ItemGroup>
 
@@ -27,6 +24,7 @@
   <ItemGroup Label="Modules">
     <ProjectReference Include="..\Modules\Alerts\Hestia.Modules.Alerts\Hestia.Modules.Alerts.csproj" />
     <ProjectReference Include="..\Modules\Documents\Hestia.Modules.Documents\Hestia.Modules.Documents.csproj" />
+    <ProjectReference Include="..\Modules\Finance\Hestia.Modules.Finance\Hestia.Modules.Finance.csproj" />
     <ProjectReference Include="..\Modules\Home\Hestia.Modules.Home\Hestia.Modules.Home.csproj" />
     <ProjectReference Include="..\Modules\Identity\Hestia.Modules.Identity\Hestia.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\People\Hestia.Modules.People\Hestia.Modules.People.csproj" />

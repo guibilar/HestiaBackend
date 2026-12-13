@@ -1,4 +1,3 @@
-using Hestia.Contracts.Finance;
 using Hestia.Modules.Sample.Contracts;
 using Hestia.Platform.Events;
 using Hestia.Testing;
@@ -32,9 +31,7 @@ public class ModuleOutboxTests
         using var factory = new HestiaApiFactory();
         var serializer = factory.Services.GetRequiredService<IModuleEventSerializer>();
 
-        // A finance event comes from finance, not from a module. A plain object is no event.
-        Assert.Throws<InvalidOperationException>(() =>
-            serializer.TypeName(new BudgetLimitReached(Guid.NewGuid(), "Food", 120, 100m, 120m, null, null, DateTimeOffset.UtcNow)));
+        // A plain object is no event.
         Assert.Throws<InvalidOperationException>(() => serializer.TypeName(new object()));
     }
 

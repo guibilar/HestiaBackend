@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.Alerts.Domain;
 using Hestia.Modules.Alerts.Infrastructure;
-using Hestia.Platform.Finance;
 using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +28,7 @@ public sealed record AlertSourceState(AlertModuleStatus Last, DateTimeOffset Che
 /// <item>A check of a source runs alone (one lock per source), so two checks of the same source never write at the same
 /// time. Checks of different sources run in parallel: their keys never overlap (each key starts with its module).</item>
 /// <item>The checks of all sources (timer, refresh, finance events) run in the <see cref="AlertsWorker"/>, outside any
-/// HTTP request, so a source can call finance as the system identity (<c>IFinanceClient.AsSystem</c>, T42).</item>
+/// HTTP request. A source reads finance data through <c>IFinanceQueries</c>.</item>
 /// <item>A module's event consumer runs one source at once, with <see cref="IAlertChecks.CheckAsync"/>.</item>
 /// </list>
 /// </remarks>
@@ -196,11 +195,6 @@ public sealed class AlertsRunner(
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // The host stops.
-        }
-        catch (FinanceRequestException exception)
-        {
-            // Finance is down: expected from time to time, and the finance client logged the details.
-            logger.LogWarning("Alerts: the source {Source} could not reach finance: {Message}", name, exception.Message);
         }
         catch (Exception exception)
         {

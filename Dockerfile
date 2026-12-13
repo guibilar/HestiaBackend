@@ -11,6 +11,8 @@ COPY ["src/Modules/Alerts/Hestia.Modules.Alerts/Hestia.Modules.Alerts.csproj", "
 COPY ["src/Modules/Alerts/Hestia.Modules.Alerts.Contracts/Hestia.Modules.Alerts.Contracts.csproj", "src/Modules/Alerts/Hestia.Modules.Alerts.Contracts/"]
 COPY ["src/Modules/Documents/Hestia.Modules.Documents/Hestia.Modules.Documents.csproj", "src/Modules/Documents/Hestia.Modules.Documents/"]
 COPY ["src/Modules/Documents/Hestia.Modules.Documents.Contracts/Hestia.Modules.Documents.Contracts.csproj", "src/Modules/Documents/Hestia.Modules.Documents.Contracts/"]
+COPY ["src/Modules/Finance/Hestia.Modules.Finance/Hestia.Modules.Finance.csproj", "src/Modules/Finance/Hestia.Modules.Finance/"]
+COPY ["src/Modules/Finance/Hestia.Modules.Finance.Contracts/Hestia.Modules.Finance.Contracts.csproj", "src/Modules/Finance/Hestia.Modules.Finance.Contracts/"]
 COPY ["src/Modules/Home/Hestia.Modules.Home/Hestia.Modules.Home.csproj", "src/Modules/Home/Hestia.Modules.Home/"]
 COPY ["src/Modules/Home/Hestia.Modules.Home.Contracts/Hestia.Modules.Home.Contracts.csproj", "src/Modules/Home/Hestia.Modules.Home.Contracts/"]
 COPY ["src/Modules/Inbox/Hestia.Modules.Inbox/Hestia.Modules.Inbox.csproj", "src/Modules/Inbox/Hestia.Modules.Inbox/"]

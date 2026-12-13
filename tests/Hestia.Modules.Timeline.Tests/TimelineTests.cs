@@ -162,7 +162,6 @@ public class TimelineTests
         var request = host.Finance.Requests.Single(r => r.Target == "/api/Transaction/Filter" && r.Body.Contains("startDate"));
         Assert.Contains("\"startDate\":\"2026-10-04T00:00:00Z\"", request.Body);
         Assert.Contains("\"endDate\":\"2026-10-10T00:00:00Z\"", request.Body);
-        Assert.Equal(TestSignIn.UserId, GatewayToken.SubjectOf(request));
     }
 
     [Fact]

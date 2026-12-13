@@ -1,20 +1,18 @@
+using global::Finance.Contracts.Inputs;
+using global::Finance.Domain.Enums;
 using Hestia.Modules.Alerts.Contracts;
-using Hestia.Platform.Finance;
+using Hestia.Modules.Finance.Contracts;
 using Microsoft.Extensions.Logging;
 
 namespace Hestia.Modules.Alerts.Application.Finance;
 
 /// <summary>
-/// The finance (Money) alert rules. Finance is a separate service (D6), so its source lives in the Alerts module. It
-/// reads four finance reports at the same time, as the system identity with read-only access (D13, T42), and never
-/// reads the finance database. It always checks everything: it ignores <see cref="AlertCheckContext.Target"/>.
+/// The finance (Money) alert rules. The source lives in the Alerts module. It reads four finance reports at the same
+/// time through <see cref="IFinanceQueries"/> (D13, T42), and never reads the finance tables. It always checks everything: it ignores <see cref="AlertCheckContext.Target"/>.
 /// </summary>
-public sealed class FinanceAlertSource(IFinanceClient finance, ILogger<FinanceAlertSource> logger) : IAlertSource
+public sealed class FinanceAlertSource(IFinanceQueries finance, ILogger<FinanceAlertSource> logger) : IAlertSource
 {
     public const string SourceName = "Money.Finance";
-
-    /// <summary>The caller name in the system token: <c>system:Alerts.FinanceAlertSource</c>.</summary>
-    public const string Caller = "Alerts.FinanceAlertSource";
 
     public static readonly AlertSourceInfo Info = new(SourceName, FinanceAlertRules.Module, 0);
 
@@ -27,20 +25,18 @@ public sealed class FinanceAlertSource(IFinanceClient finance, ILogger<FinanceAl
 
     public async Task<AlertCheckResult> CheckAsync(AlertCheckContext context, CancellationToken cancellationToken)
     {
-        var client = finance.AsSystem(Caller);
-        // The same requests as the web dashboard. The budget filter is a finance read-only query.
-        var budgets = Load(() => client.PostAsync<BudgetFilter, BudgetPage>("/api/Budget/Filter", BudgetFilter.AllActive, cancellationToken));
-        var uncategorised = Load(() => client.GetAsync<UncategorisedReport>("/api/Reports/uncategorised", cancellationToken));
-        var recurring = Load(() => client.GetAsync<RecurringReport>("/api/Reports/recurring", cancellationToken));
-        var accounts = Load(() => client.GetAsync<List<Account>>("/api/Accounts", cancellationToken));
+        var budgets = Load(async () => FinanceMapping.Budgets(await finance.FilterBudgetsAsync(FinanceMapping.AllActiveBudgets(), cancellationToken)));
+        var uncategorised = Load(async () => new UncategorisedReport((await finance.GetUncategorisedAsync(cancellationToken)).TransactionCount));
+        var recurring = Load(async () => FinanceMapping.Recurring(await finance.GetRecurringAsync(cancellationToken)));
+        var accounts = Load(async () => (await finance.GetAccountsAsync(cancellationToken)).Select(FinanceMapping.Account).ToList());
 
         await Task.WhenAll(budgets, uncategorised, recurring, accounts);
 
         var inputs = new FinanceAlertRules.Inputs(budgets.Result, uncategorised.Result, recurring.Result, accounts.Result);
         if (inputs is { Budgets: null, Uncategorised: null, Recurring: null, Accounts: null })
         {
-            // Finance is down: the check failed, and all finance alerts stay as they are.
-            throw new FinanceRequestException("Finance gave none of the reports for the alerts.");
+            // No finance report loaded: the check failed, and all finance alerts stay as they are.
+            throw new InvalidOperationException("Finance gave none of the reports for the alerts.");
         }
         return FinanceAlertRules.Check(inputs, context.Date, context.TimeZone);
     }
@@ -52,10 +48,34 @@ public sealed class FinanceAlertSource(IFinanceClient finance, ILogger<FinanceAl
         {
             return await request();
         }
-        catch (FinanceRequestException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Alerts: a finance report did not load ({Type})", typeof(T).Name);
             return null;
         }
     }
+}
+
+/// <summary>The finance answers as the records that the alert rules read (<c>FinanceModels.cs</c>).</summary>
+internal static class FinanceMapping
+{
+    /// <summary>All the active budgets (finance's own page limit).</summary>
+    public static BudgetFilterDto AllActiveBudgets() => new() { Status = Status.Active, Page = 1, PageSize = 1000 };
+
+    public static BudgetPage Budgets(global::Finance.Domain.Common.PaginatedList<global::Finance.Contracts.Outputs.BudgetOutputDto> page) => new()
+    {
+        Items = page.Items.Select(b => new Budget(b.Id, b.Name, b.PercentageUsed, b.TotalAmount, b.TotalRemaining)).ToList()
+    };
+
+    public static RecurringReport Recurring(global::Finance.Contracts.Reports.RecurringReport report) => new()
+    {
+        Payments = report.Payments.Select(p => new RecurringPayment(
+            p.Name,
+            p.Status.ToString(),
+            p.PriceChange is null ? null : new PriceChange(p.PriceChange.From, p.PriceChange.To, p.PriceChange.Since))).ToList()
+    };
+
+    public static Account Account(global::Finance.Contracts.Outputs.AccountOutputDto a) => new(
+        a.Id, a.Name, a.Format.ToString(), a.LastTransactionDate, a.LastImportedAt,
+        a.Balance is null ? null : new AccountBalance(a.Balance.Date, a.Balance.Amount));
 }

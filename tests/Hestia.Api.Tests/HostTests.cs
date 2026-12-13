@@ -13,7 +13,6 @@ public class HostTests
     [InlineData("/health/ready")]
     public async Task HealthChecks_Answer200(string path)
     {
-        // /health/ready also asks finance (see FinanceProxyTests).
         await using var finance = await FakeFinance.StartAsync();
         await using var factory = new HestiaApiFactory(finance.HostSettings());
 

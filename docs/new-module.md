@@ -28,11 +28,8 @@ Replace `Documents` and `documents` with the name of your module.
   The user is `HttpContext.User` (a `ClaimsPrincipal` parameter in a minimal API).
 - A read-only user (the read-only token) can call GET endpoints only. If a POST endpoint only reads (for example a
   search with its criteria in the body), add `.ReadOnlyQuery()` (`Hestia.Platform.Auth`).
-- To read finance data, use `IFinanceClient` (`Hestia.Platform.Finance`). Do not call the host's own proxy, and do not
-  read the finance database.
-- In background code (a consumer, a timer, a host command), there is no user. Use
-  `finance.AsSystem("<Module>.<Class>")`: read-only by default. For a write, pass `FinanceAccess.Full` on purpose.
-  Never call `AsSystem` from an endpoint: the client refuses it inside an HTTP request.
+- To read finance data, use `IFinanceQueries` (`Hestia.Modules.Finance.Contracts`). Do not read the `finance` schema,
+  and do not reference the internal Finance project. The interface works in a request and in background code.
 
 The architecture tests check these rules. If a test fails, change the code, not the test.
 
@@ -108,9 +105,8 @@ A module event tells other modules that something changed (D7). See the README, 
      compiles a consumer at its first message, so a dependency that it cannot build fails only on the server. The test
      compiles every consumer now, and names the consumer and the dependency. A dependency registered with a lambda
      (`AddDbContext`, a typed `HttpClient`, a factory) needs `AlwaysUseServiceLocationFor<T>()` in `HestiaEventsSetup`
-     (`src/Hestia.Api/Events/HestiaEvents.cs`), or a registration by type. Each module `DbContext` and `IFinanceClient`
-     have it already.
-5. **Make each consumer idempotent.** An event can come more than once (RabbitMQ delivers again after a failure), and
+     (`src/Hestia.Api/Events/HestiaEvents.cs`), or a registration by type. Each module `DbContext` has it already.
+5. **Make each consumer idempotent.** An event can come more than once (the outbox delivers again after a failure), and
    the consumer must change the data only once (T36). Use the module's event inbox:
    1. In `OnModelCreating` of your DbContext, call `modelBuilder.AddEventInbox();` (namespace `Hestia.Platform.Events`).
       Then add a migration (step 4): it adds the table `EventInbox` to your schema.
@@ -208,7 +204,7 @@ modules. Today shows it, and the clients can poll it. The Documents module is th
    `documents.expiring.<id>`. It is the card id on Today. Use placeholders and `Values` for amounts and dates, as for
    Today cards (`AlertValue.Money(...)`, `AlertValue.Day(...)`). The `SortKey` gives the order inside your module.
 4. The Alerts module runs your source in the background: on its timer, and when Today or `GET /api/alerts` asks for
-   fresh alerts. A source never runs in the request of a user. To call finance, use `IFinanceClient.AsSystem(...)`.
+   fresh alerts. A source never runs in the request of a user. To read finance data, use `IFinanceQueries`.
 5. To react to your own events at once, add a consumer that calls `IAlertChecks.CheckAsync(source, target, trigger)`:
    `target` is the id of the one thing that changed (your source then checks and covers only its keys), and `trigger`
    is `new AlertTrigger(message.EventId, "<Module>.<Class>")`. The Alerts module stores the event in its inbox with the
