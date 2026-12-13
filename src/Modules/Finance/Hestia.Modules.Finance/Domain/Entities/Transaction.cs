@@ -1,6 +1,6 @@
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
 
-namespace Finance.Domain.Entities;
+namespace Hestia.Modules.Finance.Domain.Entities;
 
 public class Transaction : BaseEntity
 {

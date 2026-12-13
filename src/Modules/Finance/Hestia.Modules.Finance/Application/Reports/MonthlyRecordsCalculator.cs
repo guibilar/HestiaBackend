@@ -1,8 +1,8 @@
 
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Reports;
+namespace Hestia.Modules.Finance.Application.Reports;
 
 public static class MonthlyRecordsCalculator
 {

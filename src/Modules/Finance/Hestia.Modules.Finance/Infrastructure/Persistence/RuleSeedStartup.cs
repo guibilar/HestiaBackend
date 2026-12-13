@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Finance.Infrastructure.Persistence;
+namespace Hestia.Modules.Finance.Infrastructure.Persistence;
 
 /// <summary>
 /// Stores the initial rules (<see cref="RuleSeeder"/>) when the host starts, after the migrations. A module command

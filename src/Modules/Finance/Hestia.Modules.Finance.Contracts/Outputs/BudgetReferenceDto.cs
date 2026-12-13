@@ -1,6 +1,5 @@
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Outputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>The budget a transaction is linked to, without totals.</summary>
 public class BudgetReferenceDto

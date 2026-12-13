@@ -1,10 +1,10 @@
 using System.Net;
 using System.Text.Json;
-using Hestia.Contracts.Finance;
 using Hestia.Modules.Alerts.Application.Finance;
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.Alerts.Domain;
 using Hestia.Modules.Alerts.Infrastructure;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using static Hestia.Modules.Alerts.Tests.AlertsHost;

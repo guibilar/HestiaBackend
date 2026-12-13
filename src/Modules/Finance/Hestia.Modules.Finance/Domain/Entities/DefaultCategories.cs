@@ -1,4 +1,4 @@
-namespace Finance.Domain.Entities;
+namespace Hestia.Modules.Finance.Domain.Entities;
 
 /// <summary>
 /// The categories every database starts with: before categories were data, these were the only ones, and a migration

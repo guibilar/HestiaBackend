@@ -1,6 +1,3 @@
-using global::Finance.Contracts.Inputs;
-using global::Finance.Contracts.Reports;
-using global::Finance.Domain.Enums;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Today.Contracts;
 using Microsoft.Extensions.Logging;
@@ -68,12 +65,12 @@ public sealed class FinanceTodayCards(IFinanceQueries finance, ILogger<FinanceTo
         PreviousMonthToDateTotal = data.PreviousMonthToDateTotal
     };
 
-    private static CashFlowReport CashFlow(global::Finance.Contracts.Reports.CashFlowReport report) => new()
+    private static CashFlowReport CashFlow(global::Hestia.Modules.Finance.Contracts.CashFlowReport report) => new()
     {
         Months = report.Months.Select(m => new CashFlowMonth(m.Month, m.Income, m.Spending, m.Net)).ToList()
     };
 
-    private static NetWorthReport NetWorth(global::Finance.Contracts.Reports.NetWorthReport report) => new()
+    private static NetWorthReport NetWorth(global::Hestia.Modules.Finance.Contracts.NetWorthReport report) => new()
     {
         NetWorth = report.NetWorth,
         Months = report.Months.Select(m => new NetWorthMonth(m.Month, m.NetWorth, m.AccountsCounted)).ToList()

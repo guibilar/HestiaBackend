@@ -1,15 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Application.Reports;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Recurring payments, the month's forecast, what no rule sorts yet, bulk changes, and reviews.</summary>
 public class InsightTests
@@ -127,7 +124,7 @@ public class InsightTests
     /// day), Netflix on the 5th and rent on the 20th; October so far has Netflix and $40 of groceries, and the rent is
     /// still to come.
     /// </summary>
-    private static void SeedHistory(Finance.Infrastructure.Persistence.FinanceDbContext db)
+    private static void SeedHistory(Hestia.Modules.Finance.Infrastructure.Persistence.FinanceDbContext db)
     {
         var groceries = new Dictionary<int, (decimal NoFrills, decimal Safeway)> { [7] = (50, 260), [8] = (250, 60), [9] = (100, 200) };
         foreach (var (month, (noFrills, safeway)) in groceries)

@@ -1,4 +1,4 @@
-namespace Finance.Domain.Enums;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>The Canadian registered plan a savings or investment account is held in, which limits what goes in.</summary>
 public enum RegisteredPlan

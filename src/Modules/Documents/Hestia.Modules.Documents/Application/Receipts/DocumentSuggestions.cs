@@ -1,4 +1,3 @@
-using Finance.Contracts.Inputs;
 using Hestia.Modules.Documents.Contracts;
 using Hestia.Modules.Documents.Infrastructure;
 using Hestia.Modules.Finance.Contracts;

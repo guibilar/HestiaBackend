@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Finance.Application.Abstractions;
-using Finance.Application.Import;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
 using Hestia.Platform.Exceptions;
 
-namespace Finance.Infrastructure.Import;
+namespace Hestia.Modules.Finance.Infrastructure.Import;
 
 /// <summary>
 /// Wealthsimple's monthly PDF statements: the period at the top ("2026-05-01 - 2026-05-31"), the portfolio's value

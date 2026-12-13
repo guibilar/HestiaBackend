@@ -1,10 +1,10 @@
-using Finance.Application.Abstractions;
-using Finance.Application.Models;
-using Finance.Domain.Entities;
-using Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Finance.Infrastructure.Repositories;
+namespace Hestia.Modules.Finance.Infrastructure.Repositories;
 
 public class TagRepository(FinanceDbContext dbContext) : BaseRepository<Tag>(dbContext), ITagRepository
 {

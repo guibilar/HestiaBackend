@@ -1,5 +1,3 @@
-using global::Finance.Contracts.Inputs;
-using global::Finance.Domain.Enums;
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.Finance.Contracts;
 using Microsoft.Extensions.Logging;
@@ -62,12 +60,12 @@ internal static class FinanceMapping
     /// <summary>All the active budgets (finance's own page limit).</summary>
     public static BudgetFilterDto AllActiveBudgets() => new() { Status = Status.Active, Page = 1, PageSize = 1000 };
 
-    public static BudgetPage Budgets(global::Finance.Domain.Common.PaginatedList<global::Finance.Contracts.Outputs.BudgetOutputDto> page) => new()
+    public static BudgetPage Budgets(global::Hestia.Modules.Finance.Contracts.PaginatedList<global::Hestia.Modules.Finance.Contracts.BudgetOutputDto> page) => new()
     {
         Items = page.Items.Select(b => new Budget(b.Id, b.Name, b.PercentageUsed, b.TotalAmount, b.TotalRemaining)).ToList()
     };
 
-    public static RecurringReport Recurring(global::Finance.Contracts.Reports.RecurringReport report) => new()
+    public static RecurringReport Recurring(global::Hestia.Modules.Finance.Contracts.RecurringReport report) => new()
     {
         Payments = report.Payments.Select(p => new RecurringPayment(
             p.Name,
@@ -75,7 +73,7 @@ internal static class FinanceMapping
             p.PriceChange is null ? null : new PriceChange(p.PriceChange.From, p.PriceChange.To, p.PriceChange.Since))).ToList()
     };
 
-    public static Account Account(global::Finance.Contracts.Outputs.AccountOutputDto a) => new(
+    public static Account Account(global::Hestia.Modules.Finance.Contracts.AccountOutputDto a) => new(
         a.Id, a.Name, a.Format.ToString(), a.LastTransactionDate, a.LastImportedAt,
         a.Balance is null ? null : new AccountBalance(a.Balance.Date, a.Balance.Amount));
 }

@@ -1,7 +1,7 @@
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Import;
+namespace Hestia.Modules.Finance.Application.Import;
 
 /// <summary>Gives transactions their category and flow from the rules (the API's are in the database, the CLI's in import-rules.json).</summary>
 public class TransactionClassifier(CategoryMatcher categories, FlowMatcher flows)

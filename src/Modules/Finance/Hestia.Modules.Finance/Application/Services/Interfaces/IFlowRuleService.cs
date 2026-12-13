@@ -1,7 +1,7 @@
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Services.Interfaces;
+namespace Hestia.Modules.Finance.Application.Services.Interfaces;
 
 /// <summary>The flow rules used at import and by re-applying the rules (see <see cref="Import.FlowMatcher"/>).</summary>
 public interface IFlowRuleService

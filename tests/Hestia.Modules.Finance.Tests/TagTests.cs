@@ -1,12 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Contracts.Outputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Notes and tags on transactions: setting them, finding by them, totalling them, and the tags themselves.</summary>
 public class TagTests

@@ -1,16 +1,11 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Application.Reports;
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
-using FinanceApi.Mapping;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Platform.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FinanceApi;
+namespace Hestia.Modules.Finance.Endpoints;
 
 /// <summary>
 /// <see cref="IFinanceQueries"/> for the other modules: the same services and the same mapping as the controllers.

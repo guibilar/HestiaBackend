@@ -1,10 +1,8 @@
-using Finance.Application.Models;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace FinanceApi.Mapping;
+namespace Hestia.Modules.Finance.Endpoints;
 
 public static class BudgetMapping
 {

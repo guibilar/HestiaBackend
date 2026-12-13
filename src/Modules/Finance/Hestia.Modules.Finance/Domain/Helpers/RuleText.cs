@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Finance.Domain.Helpers;
+namespace Hestia.Modules.Finance.Domain.Helpers;
 
 /// <summary>
 /// Text as rules compare it: upper case, with runs of spaces as one. Banks pad descriptions unevenly

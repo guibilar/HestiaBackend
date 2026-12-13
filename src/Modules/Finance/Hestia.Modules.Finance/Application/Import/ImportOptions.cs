@@ -1,7 +1,7 @@
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Import;
+namespace Hestia.Modules.Finance.Application.Import;
 
 /// <summary>Rules for turning bank statements into transactions (section "Import" in import-rules.json).</summary>
 public class ImportOptions

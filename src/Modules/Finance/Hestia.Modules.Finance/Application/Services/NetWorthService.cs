@@ -1,13 +1,11 @@
 using System.Globalization;
-using Finance.Application.Abstractions;
-using Finance.Application.Reports;
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Services;
+namespace Hestia.Modules.Finance.Application.Services;
 
 /// <summary>
 /// Balances between the ones entered. After a balance, the account's transactions carry it on; before the first one, a

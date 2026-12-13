@@ -1,12 +1,11 @@
-using Finance.Application.Abstractions;
-using Finance.Application.Models;
-using Finance.Application.Reports;
-using Finance.Application.Services;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Hestia.Contracts.Finance;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Application.Services;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Events;
+namespace Hestia.Modules.Finance.Application.Events;
 
 /// <summary>What a change can do to the reports.</summary>
 public enum ChangeEffect

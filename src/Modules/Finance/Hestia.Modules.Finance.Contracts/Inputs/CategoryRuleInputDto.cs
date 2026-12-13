@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 public class CategoryRuleInputDto : CategoryRuleUpdateDto
 {

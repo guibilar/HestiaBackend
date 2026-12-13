@@ -1,16 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Application.Import;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Category rules stored in the database: seeding, editing, and their use at import and when re-applied.</summary>
 public class CategoryRuleTests

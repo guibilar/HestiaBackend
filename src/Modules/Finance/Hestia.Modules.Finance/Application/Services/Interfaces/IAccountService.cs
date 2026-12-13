@@ -1,8 +1,8 @@
-using Finance.Application.Models;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Services.Interfaces;
+namespace Hestia.Modules.Finance.Application.Services.Interfaces;
 
 /// <summary>
 /// The accounts statements are imported into. Names are unique ignoring case; the kind never changes. Savings and

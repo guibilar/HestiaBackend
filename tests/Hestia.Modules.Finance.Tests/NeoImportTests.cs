@@ -1,20 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
-using Finance.Application.Import;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Exceptions;
-using Finance.Infrastructure.Import;
-using Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Infrastructure.Import;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Hestia.Platform.Exceptions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Neo Financial statements: the format per account, its parser, and its starter rules.</summary>
 public class NeoImportTests

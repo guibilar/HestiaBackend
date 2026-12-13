@@ -1,6 +1,6 @@
 using Hestia.Contracts;
 
-namespace Finance.Application.Events;
+namespace Hestia.Modules.Finance.Application.Events;
 
 /// <summary>
 /// The events of the current request (T04, D7). A service raises an event before the save that stores its change, or

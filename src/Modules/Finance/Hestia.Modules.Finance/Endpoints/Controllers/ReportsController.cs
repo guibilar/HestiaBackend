@@ -1,13 +1,11 @@
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
-using Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Exceptions;
 using Hestia.Platform.Auth;
 using Hestia.Platform.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
-namespace FinanceApi.Controllers;
+namespace Hestia.Modules.Finance.Endpoints;
 
 [Route("api/[controller]")]
 [ApiController]

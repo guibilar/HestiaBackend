@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Domain.Exceptions;
 using Hestia.Platform.Exceptions;
 
-namespace Finance.Infrastructure.Import;
+namespace Hestia.Modules.Finance.Infrastructure.Import;
 
 /// <summary>
 /// Reads a statement file as text: UTF-8 (with or without a byte order mark), or as Windows-1252 when the file is not

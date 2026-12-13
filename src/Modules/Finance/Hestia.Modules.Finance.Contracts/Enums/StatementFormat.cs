@@ -1,4 +1,4 @@
-namespace Finance.Domain.Enums;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>The layout of the statement files an account's bank exports; decides how they are read.</summary>
 public enum StatementFormat

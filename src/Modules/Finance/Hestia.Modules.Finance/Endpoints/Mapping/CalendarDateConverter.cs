@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace FinanceApi.Mapping;
+namespace Hestia.Modules.Finance.Endpoints;
 
 /// <summary>
 /// Reads a date with an offset as the client wrote it: "2026-03-01T23:00-05:00" is March 1st. The default turns it into

@@ -1,6 +1,6 @@
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
 
-namespace Finance.Application.Models;
+namespace Hestia.Modules.Finance.Application.Models;
 
 /// <summary>What can be set on an account besides its kind. Null leaves a field as it is (on a new account: its default).</summary>
 /// <param name="ContributionRoom">The plan's room for <paramref name="ContributionRoomYear"/> (this year when not given).</param>

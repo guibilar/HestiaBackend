@@ -1,5 +1,5 @@
-using Hestia.Contracts.Finance;
 using Hestia.Modules.Alerts.Contracts;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Platform.Events;
 
 namespace Hestia.Modules.Alerts.Application.Finance;

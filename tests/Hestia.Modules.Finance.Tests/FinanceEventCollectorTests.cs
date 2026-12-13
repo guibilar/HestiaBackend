@@ -1,7 +1,7 @@
-using Finance.Application.Events;
-using Hestia.Contracts.Finance;
+using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Contracts;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>The events of a request (T04), with their ids (Hestia T36). No database is needed.</summary>
 public class FinanceEventCollectorTests

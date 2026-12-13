@@ -1,10 +1,8 @@
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using FinanceApi.Mapping;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
-namespace FinanceApi.Controllers;
+namespace Hestia.Modules.Finance.Endpoints;
 
 /// <summary>
 /// The rules that decide whether a transaction is spending, a refund, income, a transfer or ignored: the rule with the

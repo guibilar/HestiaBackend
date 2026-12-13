@@ -1,4 +1,4 @@
-namespace Finance.Application.Reports;
+namespace Hestia.Modules.Finance.Application.Reports;
 
 /// <summary>Settings for the reports (section "Reports").</summary>
 public class ReportOptions

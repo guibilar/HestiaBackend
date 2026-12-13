@@ -1,4 +1,4 @@
-namespace Finance.Contracts.Outputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>A tag as transactions show it.</summary>
 public class TagReferenceDto

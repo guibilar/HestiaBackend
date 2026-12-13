@@ -1,13 +1,11 @@
-using Finance.Application.Abstractions;
-using Finance.Application.Import;
-using Finance.Contracts.Inputs;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Finance.Infrastructure.Repositories;
+namespace Hestia.Modules.Finance.Infrastructure.Repositories;
 
 public class TransactionRepository(FinanceDbContext dbContext)
     : BaseRepository<Transaction>(dbContext), ITransactionRepository

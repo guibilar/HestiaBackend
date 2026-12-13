@@ -1,10 +1,9 @@
-using Finance.Application.Models;
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
-namespace FinanceApi.Controllers;
+namespace Hestia.Modules.Finance.Endpoints;
 
 /// <summary>Tags: labels for transactions across categories, any number per transaction.</summary>
 [Route("api/[controller]")]

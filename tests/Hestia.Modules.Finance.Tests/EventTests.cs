@@ -1,24 +1,20 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Application.Abstractions;
-using Finance.Application.Events;
-using Finance.Application.Models;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Infrastructure.Persistence;
-using Finance.Infrastructure.Repositories;
-using Hestia.Contracts.Finance;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Application.Models;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Infrastructure.Repositories;
 using Hestia.Platform.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>
 /// The finance events (T04, D7): each change writes its event to the outbox of the Finance module in the same save, and

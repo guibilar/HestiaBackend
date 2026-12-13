@@ -1,11 +1,11 @@
-using Finance.Application.Import;
-using Finance.Domain.Entities;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Finance.Infrastructure.Persistence;
+namespace Hestia.Modules.Finance.Infrastructure.Persistence;
 
 /// <summary>
 /// Copies the category and flow rules from import-rules.json into the database the first time the host starts on it

@@ -1,11 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Correcting transactions by hand and re-applying the category rules.</summary>
 public class TransactionEditingTests

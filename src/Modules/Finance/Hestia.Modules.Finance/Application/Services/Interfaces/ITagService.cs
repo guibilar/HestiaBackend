@@ -1,6 +1,6 @@
-using Finance.Application.Models;
+using Hestia.Modules.Finance.Application.Models;
 
-namespace Finance.Application.Services.Interfaces;
+namespace Hestia.Modules.Finance.Application.Services.Interfaces;
 
 public interface ITagService
 {

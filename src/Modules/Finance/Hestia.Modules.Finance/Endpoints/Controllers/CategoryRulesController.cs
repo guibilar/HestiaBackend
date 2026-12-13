@@ -1,11 +1,9 @@
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using FinanceApi.Mapping;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Platform.Auth;
 using Microsoft.AspNetCore.Mvc;
 
-namespace FinanceApi.Controllers;
+namespace Hestia.Modules.Finance.Endpoints;
 
 /// <summary>
 /// The rules that categorise imported transactions: the first rule (by position) whose keyword the description

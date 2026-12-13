@@ -2,22 +2,18 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Application.Abstractions;
-using Finance.Application.Import;
-using Finance.Application.Services.Interfaces;
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Outputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Error format, status codes and response shapes introduced with the API modernisation.</summary>
 public class ApiBehaviourTests
@@ -294,7 +290,7 @@ public class ApiBehaviourTests
         Assert.True(Aborted());
         // Where an unhandled exception would be logged (the Postgres test setup logs unrelated EF errors).
         Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Error &&
-            (e.Category.StartsWith("Microsoft.AspNetCore") || e.Category.StartsWith("FinanceApi")));
+            (e.Category.StartsWith("Microsoft.AspNetCore") || e.Category.StartsWith("Hestia.Modules.Finance.Endpoints")));
     }
 
     private class BlockingReportService : IReportService

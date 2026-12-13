@@ -1,4 +1,4 @@
-namespace Finance.Domain.Entities;
+namespace Hestia.Modules.Finance.Domain.Entities;
 
 /// <summary>
 /// An account's balance at the end of a day, as its bank or broker shows it: what an investment is worth, what a card

@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 public class TransactionFilterDto
 {

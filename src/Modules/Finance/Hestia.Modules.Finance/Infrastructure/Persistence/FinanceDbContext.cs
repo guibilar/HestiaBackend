@@ -1,13 +1,12 @@
-using Finance.Application.Events;
-using Finance.Contracts.Inputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 using Hestia.Platform.Events;
 using Hestia.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
-namespace Finance.Infrastructure.Persistence;
+namespace Hestia.Modules.Finance.Infrastructure.Persistence;
 
 /// <summary>
 /// The finance data, in the schema <c>finance</c> of the Hestia database. The Identity module has the users and the

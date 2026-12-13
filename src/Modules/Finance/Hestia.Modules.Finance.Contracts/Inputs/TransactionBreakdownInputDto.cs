@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Contracts.Reports;
-using Finance.Domain.Enums;
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>The transaction list's criteria (all optional), without its paging and sorting.</summary>
 public class TransactionCriteriaInputDto

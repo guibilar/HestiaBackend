@@ -1,9 +1,9 @@
-using Finance.Infrastructure.Persistence;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Hestia.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>
 /// The real host (<see cref="HestiaApiFactory"/>) for the finance tests: all modules, a private database, and every

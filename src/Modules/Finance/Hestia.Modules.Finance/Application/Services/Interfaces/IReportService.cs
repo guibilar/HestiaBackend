@@ -1,10 +1,8 @@
 
 
-using Finance.Contracts.Inputs;
-using Finance.Contracts.Reports;
-using Finance.Domain.Common;
+using Hestia.Modules.Finance.Contracts;
 
-namespace Finance.Application.Services.Interfaces;
+namespace Hestia.Modules.Finance.Application.Services.Interfaces;
 
 public interface IReportService
 {

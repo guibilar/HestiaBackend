@@ -1,7 +1,7 @@
-using Finance.Contracts.Reports;
-using Finance.Domain.Entities;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Reports;
+namespace Hestia.Modules.Finance.Application.Reports;
 
 /// <summary>A purchase, as the recurring-payment search sees it.</summary>
 public record Charge(Guid Id, DateTime Date, decimal Amount, string Merchant, Category? Category);

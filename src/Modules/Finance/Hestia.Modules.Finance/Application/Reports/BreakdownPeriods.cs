@@ -1,7 +1,7 @@
 using System.Globalization;
-using Finance.Contracts.Reports;
+using Hestia.Modules.Finance.Contracts;
 
-namespace Finance.Application.Reports;
+namespace Hestia.Modules.Finance.Application.Reports;
 
 /// <summary>Calendar periods of a <see cref="BreakdownInterval"/>. Dates are calendar dates (midnight UTC); weeks start on Monday.</summary>
 public static class BreakdownPeriods

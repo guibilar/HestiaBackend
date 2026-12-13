@@ -1,4 +1,4 @@
-namespace Finance.Contracts.Reports;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>Income, spending, what was left over and what happened to savings, per month of the current year.</summary>
 public class CashFlowReport

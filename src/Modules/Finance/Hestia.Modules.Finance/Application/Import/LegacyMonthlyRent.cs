@@ -1,4 +1,4 @@
-namespace Finance.Application.Import;
+namespace Hestia.Modules.Finance.Application.Import;
 
 /// <summary>
 /// Rent used to be generated: the real payment was dropped and a fixed "Monthly Rent" row was added on the 1st of

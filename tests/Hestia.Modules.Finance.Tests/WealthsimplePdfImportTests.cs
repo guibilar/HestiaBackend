@@ -1,16 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
-using Finance.Contracts.Outputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
-using Finance.Domain.Exceptions;
-using Finance.Infrastructure.Import;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Infrastructure.Import;
 using Hestia.Platform.Exceptions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using static FinanceTests.WealthsimpleStatementPdf;
+using static Hestia.Modules.Finance.Tests.WealthsimpleStatementPdf;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Wealthsimple's monthly PDF statements: the cash activity, and the portfolio's value as the month's balance.</summary>
 public class WealthsimplePdfImportTests

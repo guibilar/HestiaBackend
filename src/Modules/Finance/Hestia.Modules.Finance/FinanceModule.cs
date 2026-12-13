@@ -1,11 +1,10 @@
 using System.Text.Json.Serialization;
-using Finance.Application;
-using Finance.Application.Reports;
-using Finance.Infrastructure;
-using Finance.Infrastructure.Persistence;
-using FinanceApi;
-using FinanceApi.Mapping;
+using Hestia.Modules.Finance.Application;
+using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Endpoints;
+using Hestia.Modules.Finance.Infrastructure;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Hestia.Platform.Hosting;
 using Hestia.Platform.Modules;
 using Microsoft.AspNetCore.Builder;
@@ -83,7 +82,7 @@ public static class FinanceModuleExtensions
     /// </summary>
     private static IConfiguration ImportRules(IConfiguration configuration) =>
         new ConfigurationBuilder()
-            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, global::Finance.Infrastructure.DependencyInjection.ImportRulesFile), optional: false)
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, global::Hestia.Modules.Finance.Infrastructure.DependencyInjection.ImportRulesFile), optional: false)
             .AddConfiguration(configuration)
             .Build();
 

@@ -1,5 +1,5 @@
 
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 public static class PagingLimits
 {

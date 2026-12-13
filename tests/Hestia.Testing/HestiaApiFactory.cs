@@ -1,9 +1,9 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Finance.Infrastructure.Persistence;
 using Hestia.Api.Events;
 using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Infrastructure.Persistence;
 using Hestia.Platform.Modules;
 using Hestia.Platform.Persistence;
 using Microsoft.AspNetCore.Hosting;

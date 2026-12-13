@@ -31,7 +31,7 @@ public class SharedContractsTests
     [Fact]
     public void EveryFinanceEvent_IsARecord_WithAVersionAndAnEventIdThatTravel()
     {
-        // The finance events keep the namespace Hestia.Contracts.Finance, in the contracts of the Finance module.
+        // The finance events keep the namespace Hestia.Modules.Finance.Contracts, in the contracts of the Finance module.
         var events = typeof(Hestia.Modules.Finance.Contracts.IFinanceQueries).Assembly.GetExportedTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IIntegrationEvent).IsAssignableFrom(type))
             .ToList();

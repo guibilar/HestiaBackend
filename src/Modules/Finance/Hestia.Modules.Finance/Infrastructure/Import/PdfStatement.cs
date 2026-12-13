@@ -1,9 +1,9 @@
-using Finance.Domain.Exceptions;
+using Hestia.Modules.Finance.Domain.Exceptions;
 using Hestia.Platform.Exceptions;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
 
-namespace Finance.Infrastructure.Import;
+namespace Hestia.Modules.Finance.Infrastructure.Import;
 
 /// <summary>
 /// What every bank's PDF statement reader needs: the words of each page as lines, and the check that the rows read take

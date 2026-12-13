@@ -1,4 +1,4 @@
-namespace Finance.Domain.Common;
+namespace Hestia.Modules.Finance.Contracts;
 
 public class PaginatedList<T>
 {

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-namespace Finance.Application.Reports;
+namespace Hestia.Modules.Finance.Application.Reports;
 
 /// <summary>
 /// "Today" and "this month" in the configured time zone (<see cref="ReportOptions.TimeZone"/>). Transactions are

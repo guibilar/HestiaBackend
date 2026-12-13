@@ -1,11 +1,10 @@
-using Finance.Application.Abstractions;
-using Finance.Application.Import;
-using Finance.Application.Reports;
-using Finance.Contracts.Inputs;
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Application.Abstractions;
+using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Reports;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 
-namespace Finance.Application.Services;
+namespace Hestia.Modules.Finance.Application.Services;
 
 /// <summary>
 /// The payments that come again and again, found in the spending by merchant (as the category rules name it), for the

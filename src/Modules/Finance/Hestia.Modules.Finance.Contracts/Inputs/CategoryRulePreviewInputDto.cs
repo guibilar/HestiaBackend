@@ -1,4 +1,4 @@
-namespace Finance.Contracts.Inputs;
+namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>A rule to try out before adding it.</summary>
 public class CategoryRulePreviewInputDto : CategoryRuleUpdateDto

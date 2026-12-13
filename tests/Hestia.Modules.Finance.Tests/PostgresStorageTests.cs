@@ -1,8 +1,8 @@
-using Finance.Domain.Entities;
-using Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Modules.Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>Checks that only mean something on PostgreSQL; skipped on the in-memory provider.</summary>
 public class PostgresStorageTests

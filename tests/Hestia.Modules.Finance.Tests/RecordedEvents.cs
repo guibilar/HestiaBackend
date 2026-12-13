@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
-using Finance.Application.Events;
 using Hestia.Contracts;
+using Hestia.Modules.Finance.Application.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace FinanceTests;
+namespace Hestia.Modules.Finance.Tests;
 
 /// <summary>
 /// Takes the place of the finance event collector: it keeps each raised event, so a test can read the events right after
