@@ -46,7 +46,8 @@ public static class GicCalculator
         return new GicAmounts(
             status,
             termDays,
-            status == GicStatus.Matured ? 0 : terms.MaturityDate.DayNumber - (day < terms.StartDate ? terms.StartDate : day).DayNumber,
+            // From the day itself, also before the start: "in 6 months" is from today, not the length of the term.
+            status == GicStatus.Matured ? 0 : terms.MaturityDate.DayNumber - day.DayNumber,
             terms.Principal + Cents(earned) - Cents(paidOut),
             Cents(earned),
             Cents(paidOut),

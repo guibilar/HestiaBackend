@@ -146,8 +146,9 @@ public class GicTests
         Assert.Equal(short1.Id, ladder.NextMaturity!.Id);
         // (3,000 x 5 + 1,000 x 3 + 2,000 x 4) / 6,000 = 4.333.
         Assert.Equal(4.333m, ladder.AverageRate);
-        // (3,000 x 1,174 + 1,000 x 78 + 2,000 x 365) / 6,000 = 721.67.
-        Assert.Equal(722, ladder.AverageDaysToMaturity);
+        // From today, also for the one that has not started (17 days to its start and 365 of term):
+        // (3,000 x 1,174 + 1,000 x 78 + 2,000 x 382) / 6,000 = 727.33.
+        Assert.Equal(727, ladder.AverageDaysToMaturity);
         // 1,030 + 2,080 + 3,000 x 1.05^4 (3,646.52).
         Assert.Equal((6_756.52m, 756.52m), (ladder.TotalMaturityValue, ladder.TotalInterest));
         Assert.Equal(ladder.Rungs.Sum(r => r.Value), ladder.TotalValue);
