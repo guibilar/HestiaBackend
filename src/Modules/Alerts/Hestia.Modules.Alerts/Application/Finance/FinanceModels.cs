@@ -39,3 +39,14 @@ public sealed record Account(Guid Id, string Name, string Format, DateTime? Last
 
 /// <param name="Date">The day of the balance (midnight UTC).</param>
 public sealed record AccountBalance(DateTime Date, decimal Amount);
+
+/// <summary><c>GET /api/Reports/gic-ladder</c>: the GICs that are not paid out, by maturity date.</summary>
+public sealed record GicLadder
+{
+    public List<Gic> Rungs { get; init; } = [];
+}
+
+/// <param name="Status">"Upcoming" or "Active".</param>
+/// <param name="DaysToMaturity">From today.</param>
+/// <param name="MaturityValue">What the issuer pays at maturity.</param>
+public sealed record Gic(Guid Id, string Issuer, string Status, DateOnly MaturityDate, int DaysToMaturity, decimal MaturityValue);

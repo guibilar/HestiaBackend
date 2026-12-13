@@ -11,7 +11,10 @@ from November 2026 (tzdata 2026c), would be an hour off. Keep the `tzdata` of th
 
 **Sources.** Each module gives its dated things through `ICalendarSource` (`Hestia.Modules.Calendar.Contracts`), in
 its `AddServices`: Tasks (`task-due`: open tasks on their due day), People (`birthday` every year, `reach-out`,
-`loan-due`), Documents (`document-expires`), Home (`warranty-ends`). The Calendar calls them at the same time; a source
+`loan-due`), Documents (`document-expires`), Home (`warranty-ends`). The Money items are in this module
+(`FinanceCalendarSource`): it reads the payments of the GIC issuers with `IFinanceQueries`, as the other modules read
+finance (`gic-maturity`, and `gic-interest` for each interest payment; no amount, because the clients show the text as
+it is and an amount would not follow their privacy mode). The Calendar calls them at the same time; a source
 that fails or is slow (`Calendar:SourceTimeout`, 10 s) gives nothing, and the answer marks its module `Failed`.
 Other modules read the view with `ICalendarQueries` (Today, T106).
 

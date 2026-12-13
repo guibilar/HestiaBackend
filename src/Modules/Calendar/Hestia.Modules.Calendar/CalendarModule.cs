@@ -1,4 +1,5 @@
 using Hestia.Modules.Calendar.Application;
+using Hestia.Modules.Calendar.Application.Finance;
 using Hestia.Modules.Calendar.Contracts;
 using Hestia.Modules.Calendar.Endpoints;
 using Hestia.Modules.Calendar.Infrastructure;
@@ -45,6 +46,8 @@ public static class CalendarModuleExtensions
         services.AddScoped<ICalendarQueries>(provider => provider.GetRequiredService<CalendarAgenda>());
         // The events of this module are one source among the others.
         services.AddScoped<ICalendarSource, CalendarEventsSource>();
+        // The Money items: this module reads them from finance, as Today, Alerts, and the Timeline do.
+        services.AddScoped<ICalendarSource, FinanceCalendarSource>();
         return services;
     }
 

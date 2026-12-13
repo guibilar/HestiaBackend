@@ -75,6 +75,9 @@ public sealed class FinanceQueries(IServiceScopeFactory scopes) : IFinanceQuerie
     public Task<GicLadderReport> GetGicLadderAsync(CancellationToken cancellationToken = default) =>
         InScope(services => services.GetRequiredService<IGicService>().GetLadderAsync(cancellationToken));
 
+    public Task<List<GicEvent>> GetGicEventsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
+        InScope(services => services.GetRequiredService<IGicService>().GetEventsAsync(from, to, cancellationToken));
+
     /// <summary>
     /// The filter as the transaction list reads it: the start day from its midnight (UTC), and the whole end day. The
     /// transaction endpoint and <see cref="FilterTransactionsAsync"/> both use it. It returns a copy.

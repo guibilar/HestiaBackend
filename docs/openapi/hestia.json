@@ -2076,6 +2076,49 @@
         }
       }
     },
+    "/api/Reports/gic-events": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "What the issuers of the GICs pay from a day to a day (both included): interest payments and maturities.",
+        "description": "Without `from`: from today. Without `to`: to one year after the first day.",
+        "operationId": "GetGicEvents",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GicEvent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Reports/net-worth": {
       "get": {
         "tags": [
@@ -7538,6 +7581,50 @@
             "$ref": "#/components/schemas/Flow"
           }
         }
+      },
+      "GicEvent": {
+        "required": [
+          "issuer",
+          "accountName"
+        ],
+        "type": "object",
+        "properties": {
+          "gicId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GicEventKind"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "GicEventKind": {
+        "enum": [
+          "InterestPayment",
+          "Maturity"
+        ]
       },
       "GicInputDto": {
         "required": [

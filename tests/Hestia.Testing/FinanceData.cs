@@ -29,11 +29,15 @@ public static class FinanceData
         FinanceQuery.GetGicLadder
     ];
 
+    /// <summary>The queries that the agenda of Today reads, through the Calendar: the GIC maturities and interest payments.</summary>
+    public static readonly string[] AgendaQueries = [FinanceQuery.GetGicEvents];
+
     /// <summary>The queries that the finance alert rules read (T15).</summary>
     public static readonly string[] AlertQueries =
     [
         FinanceQuery.FilterBudgets,
         FinanceQuery.GetUncategorised,
+        FinanceQuery.GetGicLadder,
         FinanceQuery.GetRecurring,
         FinanceQuery.GetAccounts
     ];

@@ -139,6 +139,22 @@ public class GicCalculatorTests
                 }
                 previous = now;
             }
+            // The payments: in order, none of nothing, the last at maturity, and their sum is all that the GIC gives.
+            var payments = GicCalculator.Payments(terms);
+            if (payments.Sum(p => p.Amount) != terms.Principal + atMaturity.TotalInterest
+                || payments[^1] != new GicPayment(maturity, atMaturity.MaturityValue, true)
+                || payments.Take(payments.Count - 1).Any(p => p.AtMaturity || p.Amount <= 0m || p.Date <= start || p.Date >= maturity)
+                || !payments.Select(p => p.Date).SequenceEqual(payments.Select(p => p.Date).Distinct().Order()))
+            {
+                problems.Add($"{terms}: payments {string.Join(", ", payments.Take(5))}");
+            }
+            // On a day, the interest that was paid out is the sum of the payments up to that day.
+            var check = start.AddDays(random.Next(0, maturity.DayNumber - start.DayNumber));
+            var paidByThen = payments.Where(p => !p.AtMaturity && p.Date <= check).Sum(p => p.Amount);
+            if (GicCalculator.Calculate(terms, check).InterestPaidOut != paidByThen)
+            {
+                problems.Add($"{terms}: paid out by {check}: {GicCalculator.Calculate(terms, check).InterestPaidOut}, payments {paidByThen}");
+            }
             if (atMaturity.Value != atMaturity.MaturityValue || atMaturity.InterestEarned != atMaturity.TotalInterest
                 || GicCalculator.Calculate(terms, maturity.AddDays(400)) with { Status = atMaturity.Status } != atMaturity)
             {
@@ -146,5 +162,36 @@ public class GicCalculatorTests
             }
         }
         Assert.True(problems.Count == 0, $"{problems.Count} problems, for example:\n{string.Join("\n", problems.Take(8))}");
+    }
+
+    [Fact]
+    public void Payments_AreTheInterestOfEachPeriod_ThenThePrincipalWithTheLastInterest()
+    {
+        // 12,000 at 5%, paid monthly for six months: 50 a month, and the sixth comes with the principal.
+        var monthly = GicCalculator.Payments(new GicTerms(12_000m, 5m, new DateOnly(2026, 1, 15), new DateOnly(2026, 7, 15), GicInterest.PaidMonthly));
+        Assert.Equal(
+        [
+            new GicPayment(new DateOnly(2026, 2, 15), 50m, false),
+            new GicPayment(new DateOnly(2026, 3, 15), 50m, false),
+            new GicPayment(new DateOnly(2026, 4, 15), 50m, false),
+            new GicPayment(new DateOnly(2026, 5, 15), 50m, false),
+            new GicPayment(new DateOnly(2026, 6, 15), 50m, false),
+            new GicPayment(new DateOnly(2026, 7, 15), 12_050m, true),
+        ], monthly);
+
+        // A GIC that keeps its interest pays once.
+        var compound = GicCalculator.Payments(new GicTerms(10_000m, 5m, new DateOnly(2026, 1, 1), new DateOnly(2029, 1, 1), GicInterest.CompoundAnnually));
+        Assert.Equal([new GicPayment(new DateOnly(2029, 1, 1), 11_576.25m, true)], compound);
+
+        // 1,000 at 1% a month is 0.8333...: the cents add up to the total, 0.83 or 0.84 each.
+        var cents = GicCalculator.Payments(new GicTerms(1_000m, 1m, new DateOnly(2026, 1, 31), new DateOnly(2027, 1, 31), GicInterest.PaidMonthly));
+        Assert.Equal(12, cents.Count);
+        Assert.Equal(1_010m, cents.Sum(p => p.Amount));
+        Assert.All(cents.Take(11), p => Assert.InRange(p.Amount, 0.83m, 0.84m));
+        // A start on the 31st: the payments are on the last day of a shorter month.
+        Assert.Equal(new DateOnly(2026, 2, 28), cents[0].Date);
+
+        // At a rate of zero there is no interest payment: only the principal comes back.
+        Assert.Single(GicCalculator.Payments(new GicTerms(500m, 0m, new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 1), GicInterest.PaidMonthly)));
     }
 }
