@@ -104,11 +104,12 @@ jobs:
             | grep -i '^set-cookie: finance_session=' | sed -E 's/^[^:]*: ([^;]*);.*/\1/I')
           test -n "$session"
           echo "SESSION_COOKIE=$session" >> "$GITHUB_ENV"
-      # The Finance module runs in the host: its schema is migrated with the other modules.
+      # The Finance module runs in the host: its schema is migrated with the other modules. A new database has the
+      # three default accounts and the eleven default categories.
       - name: The Finance module answers in the host
         run: |
-          curl -sf -H "Cookie: $SESSION_COOKIE" http://localhost:5097/api/Accounts | jq -e '. == []'
-          curl -sf -H "Cookie: $SESSION_COOKIE" http://localhost:5097/api/Categories | jq -e 'type == "array"'
+          curl -sf -H "Cookie: $SESSION_COOKIE" http://localhost:5097/api/Accounts | jq -e 'length == 3'
+          curl -sf -H "Cookie: $SESSION_COOKIE" http://localhost:5097/api/Categories | jq -e 'length == 11'
           curl -sf -H "Cookie: $SESSION_COOKIE" 'http://localhost:5097/api/Transaction?page=1&pageSize=5' | jq -e '.totalCount == 0'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5097/api/Accounts)" = 401
       # T08: the Today cards. The Money tiles come first. The host found its time zone (Hestia__TimeZone, T85).
