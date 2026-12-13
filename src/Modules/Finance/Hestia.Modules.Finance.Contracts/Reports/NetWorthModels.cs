@@ -15,7 +15,7 @@ public class NetWorthReport
 
     public decimal NetWorth { get; set; }
 
-    /// <summary>The value of the GICs held today. It is a part of <see cref="Assets"/>, not an addition to it.</summary>
+    /// <summary>The value of the GICs that are in <see cref="Assets"/> today. It is a part of them, not an addition.</summary>
     public decimal Gics { get; set; }
 
     /// <summary>Every account, by kind then name; one without a balance entered has no <see cref="NetWorthAccount.Balance"/>.</summary>

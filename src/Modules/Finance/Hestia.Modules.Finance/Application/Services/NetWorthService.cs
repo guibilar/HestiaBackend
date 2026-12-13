@@ -15,7 +15,9 @@ namespace Hestia.Modules.Finance.Application.Services;
 /// <para>
 /// A GIC counts from its start date to the day before its maturity date, at its value of the day. The balance of a
 /// savings account is its cash, so its GICs are added to it. The balance of an investment account is the value of all
-/// that it holds, so its GICs are in it already: they count on their own only while no balance says what it was.
+/// that it holds, so its GICs are in it already. An account without a balance entered is worth its GICs. An account
+/// with balances is not known on a day that no balance reaches, also when it holds a GIC then: a part of its value
+/// would read as a jump when the first balance comes.
 /// </para>
 /// </summary>
 public class NetWorthService(
@@ -61,7 +63,7 @@ public class NetWorthService(
                     Balance = h.At(today),
                     BalanceDate = latest?.Date,
                     Gics = h.GicsAt(today),
-                    GicsInBalance = h.GicsAt(today) is not null && h.GicsAreInBalance(today),
+                    GicsInBalance = h.GicsAt(today) is not null && h.GicsAreInBalance,
                     MovedSince = latest is not null && h.Transactions.Any(t => t.Date > latest.Date && t.Date <= today),
                     IsLiability = h.IsLiability,
                 };
@@ -70,7 +72,8 @@ public class NetWorthService(
         report.Assets = histories.Where(h => !h.IsLiability).Sum(h => h.At(today) ?? 0);
         report.Liabilities = histories.Where(h => h.IsLiability).Sum(h => h.At(today) ?? 0);
         report.NetWorth = report.Assets - report.Liabilities;
-        report.Gics = report.Accounts.Sum(a => a.Gics ?? 0);
+        // Only the GICs that are in the assets: not those of an account whose value today is not known.
+        report.Gics = report.Accounts.Where(a => a.Balance is not null).Sum(a => a.Gics ?? 0);
 
         var currentMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         for (var i = MonthsShown - 1; i >= 0; i--)
@@ -113,9 +116,10 @@ public class NetWorthService(
         /// <summary>The value at the end of <paramref name="day"/>, with the GICs; null when nothing says what it was.</summary>
         public decimal? At(DateTime day)
         {
-            var balance = BalanceAt(day);
-            if (GicsAt(day) is not { } gics) return balance;
-            return GicsAreInBalance(day) ? balance : (balance ?? 0) + gics;
+            var gics = GicsAt(day);
+            if (Balances.Count == 0) return gics;
+            if (BalanceAt(day) is not { } balance) return null;
+            return GicsAreInBalance ? balance : balance + (gics ?? 0);
         }
 
         /// <summary>The value of the GICs held on <paramref name="day"/>; null when none is held then.</summary>
@@ -127,8 +131,8 @@ public class NetWorthService(
             return held.Count == 0 ? null : held.Sum(g => GicCalculator.Calculate(g, date).Value);
         }
 
-        /// <summary>True when the balance of <paramref name="day"/> has the GICs in it: a known balance of an investment account.</summary>
-        public bool GicsAreInBalance(DateTime day) => Account.Type == AccountType.Investment && BalanceAt(day) is not null;
+        /// <summary>True when the balances have the GICs in them: an investment account with a balance entered.</summary>
+        public bool GicsAreInBalance => Account.Type == AccountType.Investment && Balances.Count > 0;
 
         /// <summary>The balance at the end of <paramref name="day"/>, without the GICs; null when nothing says what it was.</summary>
         private decimal? BalanceAt(DateTime day)

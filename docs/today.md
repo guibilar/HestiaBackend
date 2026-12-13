@@ -18,7 +18,7 @@ logic is in one place, here, and not in the web and Android clients.
   database. The four tiles: spent this month (against a usual month by now, or against last month so far in January),
   left over this month, net worth and its change since last month, and budgets over their limit. The rules are the same
   as the web dashboard (`dashboard-stats.ts`). A fifth tile, the GICs (their value today, and the next one that
-  matures), shows only when there is a GIC that is not paid out.
+  matures), shows only when a GIC is held today (bought, and not paid out).
 - **Links.** Each card can have a `link`, a client route (D11). The clients keep the query string and the fragment.
 
   | Card | Link |

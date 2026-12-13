@@ -204,7 +204,7 @@ public static class FinanceCards
     private static bool IsOver(Budget budget) => budget.PercentageUsed >= 100;
 
     /// <summary>
-    /// What the GICs are worth today, and the next one that matures. Null without a GIC, and when the ladder did not
+    /// What the GICs held today are worth, and the next one that matures. Null without one, and when the ladder did not
     /// load: most people have no GIC, so a tile that says "could not load" would be noise.
     /// </summary>
     public static TodayCard? GicsTile(GicLadder? ladder)

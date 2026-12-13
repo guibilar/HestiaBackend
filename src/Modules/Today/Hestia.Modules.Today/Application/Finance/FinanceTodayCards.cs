@@ -78,8 +78,13 @@ public sealed class FinanceTodayCards(IFinanceQueries finance, ILogger<FinanceTo
         Months = report.Months.Select(m => new NetWorthMonth(m.Month, m.NetWorth, m.AccountsCounted)).ToList()
     };
 
-    private static GicLadder Gics(GicLadderReport report) => new(
-        report.Count,
-        report.TotalValue,
-        report.NextMaturity is { } next ? new GicMaturity(next.Issuer, next.MaturityDate, next.MaturityValue) : null);
+    private static GicLadder Gics(GicLadderReport report)
+    {
+        // The GICs that are held today, as the net worth counts them: not one that is not bought yet.
+        var held = report.Rungs.Where(rung => rung.Status == GicStatus.Active).ToList();
+        return new GicLadder(
+            held.Count,
+            held.Sum(rung => rung.Value),
+            held.FirstOrDefault() is { } next ? new GicMaturity(next.Issuer, next.MaturityDate, next.MaturityValue) : null);
+    }
 }

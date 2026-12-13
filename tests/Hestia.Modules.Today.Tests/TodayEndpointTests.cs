@@ -185,6 +185,54 @@ public sealed class TodayEndpointTests
     }
 
     [Fact]
+    public async Task TheGicsTile_ShowsTheValueOfTheGicsHeldToday_AfterTheFourTiles()
+    {
+        await using var finance = FinanceData.Fake();
+        var held = new GicOutputDto { Issuer = "EQ Bank", AccountName = "TFSA", Status = GicStatus.Active, Value = 10_393.15m, MaturityDate = new DateOnly(2027, 7, 1) };
+        var later = new GicOutputDto { Issuer = "Oaken", AccountName = "TFSA", Status = GicStatus.Upcoming, Value = 4_000m, MaturityDate = new DateOnly(2028, 1, 1) };
+        // The rungs are by maturity date. One that is not bought yet matures first here.
+        var soon = new GicOutputDto { Issuer = "Short", AccountName = "TFSA", Status = GicStatus.Upcoming, Value = 500m, MaturityDate = new DateOnly(2027, 1, 1) };
+        finance.GicLadder = new GicLadderReport { Count = 3, TotalValue = 14_893.15m, NextMaturity = soon, Rungs = [soon, held, later] };
+        await using var factory = Host(finance, FinanceData.Now);
+
+        var today = await GetTodayAsync(factory.CreateClient());
+
+        Assert.Equal("money.gics", today.Cards[4].Id);
+        var gics = Single(today, "money.gics");
+        // Not the 4,000 of the one that is not bought yet: the net worth does not count it either.
+        Assert.Equal((TodayValue.Money(10_393.15m), "Next: {issuer} on {date}", "/money/investments"), (gics.Value, gics.Text, gics.Link));
+        Assert.Equal((TodayValue.Plain("EQ Bank"), TodayValue.Day(new DateOnly(2027, 7, 1))), (gics.Values["issuer"], gics.Values["date"]));
+    }
+
+    [Fact]
+    public async Task WithOnlyGicsThatAreNotBoughtYet_ThereIsNoGicsTile()
+    {
+        await using var finance = FinanceData.Fake();
+        var later = new GicOutputDto { Issuer = "Oaken", AccountName = "TFSA", Status = GicStatus.Upcoming, Value = 4_000m, MaturityDate = new DateOnly(2028, 1, 1) };
+        finance.GicLadder = new GicLadderReport { Count = 1, TotalValue = 4_000m, NextMaturity = later, Rungs = [later] };
+        await using var factory = Host(finance, FinanceData.Now);
+
+        var today = await GetTodayAsync(factory.CreateClient());
+
+        Assert.Equal(TodayModuleStatus.Complete, Assert.Single(today.Modules).Status);
+        Assert.DoesNotContain(today.Cards, card => card.Kind == "gics");
+    }
+
+    [Fact]
+    public async Task WhenTheGicLadderFails_ThereIsNoGicsTile_AndTheModuleIsPartial()
+    {
+        await using var finance = FinanceData.Fake();
+        finance.Failing[FinanceQuery.GetGicLadder] = true;
+        await using var factory = Host(finance, FinanceData.Now);
+
+        var today = await GetTodayAsync(factory.CreateClient());
+
+        Assert.Equal(TodayModuleStatus.Partial, Assert.Single(today.Modules).Status);
+        Assert.DoesNotContain(today.Cards, card => card.Kind == "gics");
+        Assert.Equal(TodayValue.Money(400m), Single(today, "money.spent-this-month").Value);
+    }
+
+    [Fact]
     public async Task OneReportFails_ItsTileHasNoValue_AndTheOtherCardsStay()
     {
         await using var finance = FinanceData.Fake();
