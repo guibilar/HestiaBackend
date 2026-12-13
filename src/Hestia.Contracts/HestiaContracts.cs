@@ -1,8 +1,8 @@
 namespace Hestia.Contracts;
 
 /// <summary>
-/// Contracts that Hestia shares with other processes: the finance events (namespace <c>Hestia.Contracts.Finance</c>),
-/// and later the Today card contract (T08).
+/// The contracts that all modules share: the base contract of the events (<see cref="IIntegrationEvent"/>). The events
+/// of a module are in its <c>.Contracts</c> project.
 /// </summary>
 public static class HestiaContracts
 {

@@ -155,24 +155,17 @@ public sealed class TodayEndpointTests
     }
 
     [Fact]
-    public async Task TheTiles_UseTheSignedInUser_TheAlerts_TheSystemIdentity_AndTheBudgetQueryAsksForAllActiveBudgets()
+    public async Task TheTiles_AndTheAlerts_ReadTheirReports_AndTheBudgetQueryAsksForAllActiveBudgets()
     {
         var data = new FinanceData();
         await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
-        // The real clock: finance checks the lifetime of the token.
         await using var factory = Host(finance);
 
         await GetTodayAsync(factory.CreateClient());
 
-        var user = FinanceData.UserRequests(finance);
-        Assert.Equal(FinanceData.TilePaths.Order(), user.Select(r => $"{r.Method} {r.Target}").Order());
-        Assert.All(user, request =>
-            Assert.Equal((TestSignIn.UserId, "full"), (GatewayToken.Read(request).Subject, GatewayToken.Read(request).Scope)));
-        // T15: the attention items come from the Alerts module, which reads finance in the background, read-only.
-        var system = FinanceData.SystemRequests(finance);
-        Assert.Equal(FinanceData.AlertPaths.Order(), system.Select(r => $"{r.Method} {r.Target}").Order());
-        Assert.All(system, request =>
-            Assert.Equal(("system:Alerts.FinanceAlertSource", "read-only"), (GatewayToken.Read(request).Name, GatewayToken.Read(request).Scope)));
+        // The tiles read their reports. T15: the attention items come from the Alerts module, which reads its own.
+        Assert.Equal(FinanceData.TilePaths.Concat(FinanceData.AlertPaths).Order(),
+            finance.Requests.Select(r => $"{r.Method} {r.Target}").Order());
         Assert.All(finance.Requests.Where(r => r.Method == "POST"), request =>
         {
             var filter = JsonDocument.Parse(request.Body).RootElement;
@@ -182,7 +175,7 @@ public sealed class TodayEndpointTests
     }
 
     [Fact]
-    public async Task AReadOnlyUser_CanCallIt_AndFinanceGetsTheReadOnlyScope()
+    public async Task AReadOnlyUser_CanCallIt()
     {
         var data = new FinanceData();
         await using var finance = await FakeFinance.StartAsync(data.RespondAsync);
@@ -194,7 +187,6 @@ public sealed class TodayEndpointTests
 
         Assert.Equal(TodayModuleStatus.Complete, Assert.Single(today.Modules).Status);
         Assert.NotEmpty(finance.Requests);
-        Assert.All(finance.Requests, request => Assert.Equal("read-only", GatewayToken.Read(request).Scope));
         Assert.Contains(today.Cards, card => card.Type == TodayCardType.Attention);
     }
 
@@ -302,16 +294,16 @@ public sealed class TodayEndpointTests
         // The first answer: the tiles, and the first alert check since the start.
         var first = await GetTodayAsync(client);
         var second = await GetTodayAsync(client);
-        Assert.Equal((tiles, alerts), (FinanceData.UserRequests(finance).Count, FinanceData.SystemRequests(finance).Count));
+        Assert.Equal(tiles + alerts, finance.Requests.Count);
         Assert.Equal(first.GeneratedAt, second.GeneratedAt);
 
         // The read-only scope has its own answer. The alerts are stored: no new check.
         await GetTodayAsync(readOnly);
-        Assert.Equal((2 * tiles, alerts), (FinanceData.UserRequests(finance).Count, FinanceData.SystemRequests(finance).Count));
+        Assert.Equal((2 * tiles) + alerts, finance.Requests.Count);
 
         // Pull to refresh: new tiles, and a new alert check.
         var refreshed = await GetTodayAsync(client, $"{Today}?refresh=true");
-        Assert.Equal((3 * tiles, 2 * alerts), (FinanceData.UserRequests(finance).Count, FinanceData.SystemRequests(finance).Count));
+        Assert.Equal((3 * tiles) + (2 * alerts), finance.Requests.Count);
         Assert.Equal(first.Cards.Select(card => card.Id), refreshed.Cards.Select(card => card.Id));
     }
 
@@ -334,8 +326,7 @@ public sealed class TodayEndpointTests
 
         Assert.Equal(TodayModuleStatus.Complete, Assert.Single(second.Modules).Status);
         Assert.Contains(second.Cards, card => card.Kind == "statements-behind");
-        Assert.Equal((2 * FinanceData.TilePaths.Length, 2 * FinanceData.AlertPaths.Length),
-            (FinanceData.UserRequests(finance).Count, FinanceData.SystemRequests(finance).Count));
+        Assert.Equal(2 * (FinanceData.TilePaths.Length + FinanceData.AlertPaths.Length), finance.Requests.Count);
     }
 
     /// <summary>Alerts that fail at first, then answer with none.</summary>
@@ -407,7 +398,7 @@ public sealed class TodayEndpointTests
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("TodayDto", out _));
         Assert.True(schemas.TryGetProperty("TodayCard", out _));
-        // The finance paths are not module endpoints.
+        // The finance controllers are not in the document.
         Assert.False(document.RootElement.GetProperty("paths").TryGetProperty("/api/Accounts", out _));
     }
 }

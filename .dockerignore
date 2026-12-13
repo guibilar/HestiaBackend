@@ -8,3 +8,5 @@
 *.md
 docs
 tests
+**/Files
+**/Results

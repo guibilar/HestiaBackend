@@ -30,7 +30,6 @@ public class HealthResponseTests
         var names = body.RootElement.GetProperty("checks").EnumerateArray().Select(check => check.GetProperty("name").GetString()!).ToList();
         Assert.Equal(names.Order(StringComparer.Ordinal), names);
         Assert.Contains("database", checks.Keys);
-        Assert.Contains("finance", checks.Keys);
         Assert.Contains("documents-storage", checks.Keys);
         Assert.All(checks.Values, status => Assert.Equal("Healthy", status));
     }
@@ -38,8 +37,8 @@ public class HealthResponseTests
     [Fact]
     public async Task Ready_Is503_AndNamesTheFailedCheck_WithoutItsMessage()
     {
-        const string address = "http://127.0.0.1:9";
-        await using var factory = new HestiaApiFactory(new Dictionary<string, string?> { ["FinanceProxy:Address"] = address });
+        var missing = Path.Combine(Path.GetTempPath(), $"hestia-missing-{Guid.NewGuid():N}");
+        await using var factory = new HestiaApiFactory(new Dictionary<string, string?> { ["Documents:StoragePath"] = missing });
 
         var response = await factory.CreateClient().GetAsync("/health/ready");
 
@@ -48,13 +47,13 @@ public class HealthResponseTests
         using var body = JsonDocument.Parse(text);
         Assert.Equal("Unhealthy", body.RootElement.GetProperty("status").GetString());
         var checks = Checks(body);
-        Assert.Equal("Unhealthy", checks["finance"]);
+        Assert.Equal("Unhealthy", checks["documents-storage"]);
         Assert.Equal("Healthy", checks["database"]);
         // Only "status" and "checks", and only "name" and "status" in each check.
         Assert.Equal(["status", "checks"], body.RootElement.EnumerateObject().Select(p => p.Name).ToList());
         Assert.All(body.RootElement.GetProperty("checks").EnumerateArray(),
             check => Assert.Equal(["name", "status"], check.EnumerateObject().Select(p => p.Name).ToList()));
-        Assert.DoesNotContain("127.0.0.1", text);
+        Assert.DoesNotContain("hestia-missing", text);
         Assert.DoesNotContain("answer", text, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -81,7 +80,10 @@ public class HealthResponseTests
     [Fact]
     public async Task Live_StillAnswers200()
     {
-        await using var factory = new HestiaApiFactory(new Dictionary<string, string?> { ["FinanceProxy:Address"] = "http://127.0.0.1:9" });
+        await using var factory = new HestiaApiFactory(new Dictionary<string, string?>
+        {
+            ["Documents:StoragePath"] = Path.Combine(Path.GetTempPath(), $"hestia-missing-{Guid.NewGuid():N}")
+        });
 
         var response = await factory.CreateClient().GetAsync("/health/live");
 

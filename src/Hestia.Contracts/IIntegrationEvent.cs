@@ -1,8 +1,7 @@
 namespace Hestia.Contracts;
 
 /// <summary>
-/// An event that crosses a module or a process boundary: a finance event that comes through RabbitMQ, or a module event
-/// in the host. A consumer gets the event in the same way on both paths.
+/// An event that crosses a module boundary in the host.
 /// </summary>
 /// <remarks>
 /// The rules for a contract change:
@@ -23,7 +22,7 @@ public interface IIntegrationEvent
 
     /// <summary>
     /// The identity of this event: a new value for each event that the publisher makes, and the same value each time the
-    /// event is delivered again (a retry, or a second delivery from the broker). A consumer uses it to handle each event
+    /// event is delivered again (a retry, or a second delivery from the outbox). A consumer uses it to handle each event
     /// once (T36). The default (a new GUID for each new event object) is correct for a publisher: do not reuse a value
     /// for a different event. Version 2 of each Hestia event added it.
     /// </summary>

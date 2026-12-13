@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public: what other modules may use of finance. The query interface (IFinanceQueries), the request and answer
+       shapes of the finance API (Finance.Contracts), and the enums in them (Finance.Domain.Enums). It references only
+       Hestia.Platform and Hestia.Contracts. The namespaces are the ones that the code had as a separate service. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Hestia.Platform\Hestia.Platform.csproj" />
+    <!-- The finance events (Hestia.Contracts.Finance) stay in Hestia.Contracts. -->
+    <ProjectReference Include="..\..\..\Hestia.Contracts\Hestia.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

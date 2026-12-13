@@ -14,7 +14,7 @@ namespace Hestia.Modules.Identity.Application;
 /// A token for scripts and assistants that only read: <c>Authorization: Bearer &lt;Identity:ReadOnlyToken&gt;</c>.
 /// The user that it signs in has the read-only scope (<see cref="HestiaUser.ReadOnlyScope"/>). It can call every GET
 /// and the endpoints marked as read-only queries; anything else answers 403 (<see cref="HestiaUser.MayProceed"/>).
-/// Finance gets the scope in the gateway token, and checks its own read-only queries again. Off until
+/// The Finance endpoints follow the same rule. Off until
 /// Identity:ReadOnlyToken is set. (Moved from the finance backend in T03.)
 /// </summary>
 public class ReadOnlyTokenHandler(

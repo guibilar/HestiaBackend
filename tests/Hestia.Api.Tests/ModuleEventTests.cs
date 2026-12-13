@@ -144,12 +144,13 @@ public class ModuleEventTests
     }
 
     [Fact]
-    public void EventTypes_AreTheFinanceEvents_AndTheModuleEvents()
+    public void EventTypes_AreTheModuleEvents_TheFinanceEventsIncluded()
     {
         var types = HestiaEvents.EventTypes(ModuleLoader.Discover());
 
         Assert.Contains(typeof(SampleItemCreated), types);
-        Assert.All(FinanceEventTopology.EventTypes, type => Assert.Contains(type, types));
+        Assert.Contains(typeof(Hestia.Contracts.Finance.TransactionsImported), types);
+        Assert.Contains(typeof(Hestia.Contracts.Finance.BudgetLimitReached), types);
     }
 
     [Fact]

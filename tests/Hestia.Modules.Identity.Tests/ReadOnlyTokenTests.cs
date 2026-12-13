@@ -13,7 +13,7 @@ namespace Hestia.Modules.Identity.Tests;
 
 /// <summary>
 /// Identity:ReadOnlyToken: a bearer token that reads everything and changes nothing (moved from finance in T03).
-/// The host refuses writes. For finance, it sends the read-only scope in the gateway token.
+/// The host refuses writes, also on the Finance endpoints.
 /// </summary>
 public class ReadOnlyTokenTests
 {
@@ -43,14 +43,6 @@ public class ReadOnlyTokenTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/Accounts")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/Transaction/Filter", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/Reports/breakdown", new { interval = "Month" })).StatusCode);
-
-        // Finance gets a gateway token with the read-only scope, never the token itself.
-        Assert.Equal(3, finance.Requests.Count);
-        Assert.All(finance.Requests, request =>
-        {
-            Assert.DoesNotContain(Token, request.Header("Authorization"));
-            Assert.Equal("read-only", GatewayToken.Read(request).Scope);
-        });
     }
 
     [Fact]
@@ -66,8 +58,8 @@ public class ReadOnlyTokenTests
         Assert.Equal(HttpStatusCode.Forbidden,
             (await client.PostAsJsonAsync("/api/Accounts", new { name = "Sneaky", type = "Chequing" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync("/api/Transaction/5")).StatusCode);
-        // The host refused them: finance got nothing.
-        Assert.Empty(finance.Requests);
+        // Nothing changed in finance.
+        Assert.DoesNotContain(await (await client.GetAsync("/api/Accounts")).Content.ReadAsStringAsync(), "Sneaky");
     }
 
     [Fact]
@@ -119,7 +111,6 @@ public class ReadOnlyTokenTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, token).GetAsync("/api/sample/items")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, token).GetAsync("/api/Accounts")).StatusCode);
-        Assert.Empty(finance.Requests);
     }
 
     [Fact]

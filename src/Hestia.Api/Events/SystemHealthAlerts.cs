@@ -13,29 +13,27 @@ namespace Hestia.Api.Events;
 /// <list type="bullet">
 /// <item><c>system.outbox-stuck.&lt;schema&gt;</c> (Bad): a module outbox has rows that failed
 /// <c>Events:Outbox:MaxAttempts</c> times. The sender does not try them again; <c>retry-outbox &lt;schema&gt;</c> does.</item>
-/// <item><c>system.broker-down</c> (Warning): the host has had no working connection to the RabbitMQ broker for more
-/// than <c>Events:Broker:AlertAfter</c> (30 minutes).</item>
-/// <item><c>system.backup.&lt;name&gt;</c> (Bad, T99): the newest backup of a set (<c>hestia</c>, <c>finance</c>)
+/// <item><c>system.backup.&lt;name&gt;</c> (Bad, T99): the newest backup of a set (<c>hestia</c>)
 /// failed, is too old, or has no status file.</item>
 /// <item><c>system.restore-check.&lt;name&gt;</c> (Bad, T99): the newest restore check of a set failed, or is too old.</item>
 /// </list>
 /// </summary>
 /// <remarks>
-/// The rules are in the host, not in a module: they read the state of the host (the broker connection, the
-/// <c>Events</c> settings, and the outbox rows of all modules). A module cannot see these (D6), and
+/// The rules are in the host, not in a module: they read the state of the host (the <c>Events</c> settings, the
+/// backup status files, and the outbox rows of all modules). A module cannot see these (D6), and
 /// <c>Hestia.Platform</c> must not reference the contracts of a module.
 /// </remarks>
 public sealed class SystemHealthAlerts(
     IServiceProvider services,
     IEnumerable<ModuleDatabase> databases,
     IOptionsMonitor<EventsOptions> options,
-    BrokerConnectionState broker,
     BackupStatusReader backups,
     ILogger<SystemHealthAlerts> logger) : IAlertSource
 {
     public const string SourceName = "System.Health";
     public const string ModuleName = "System";
     public const string OutboxPrefix = "system.outbox-stuck.";
+    /// <summary>The key of the alert "No event broker", from the time when finance sent its events through RabbitMQ.</summary>
     public const string BrokerKey = "system.broker-down";
     public const string BackupPrefix = "system.backup.";
     public const string RestoreCheckPrefix = "system.restore-check.";
@@ -74,26 +72,8 @@ public sealed class SystemHealthAlerts(
             }
         }
 
-        if (string.IsNullOrWhiteSpace(settings.RabbitMq))
-        {
-            // The host does not use a broker.
-            covered.Add(BrokerKey);
-        }
-        else if (broker.Known)
-        {
-            if (broker.DownSince is not { } since)
-            {
-                covered.Add(BrokerKey);
-            }
-            else if (context.Now - since >= settings.Broker.AlertAfter)
-            {
-                covered.Add(BrokerKey);
-                var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(since, context.TimeZone).DateTime);
-                alerts.Add(BrokerDown(day));
-            }
-            // A shorter outage is not covered: no new alert yet, and an alert from before a restart of the host stays
-            // open until the connection is back.
-        }
+        // The host has no broker now: an alert from before resolves.
+        covered.Add(BrokerKey);
 
         // T99: the backups. Without a status folder, the host does not check them (and old alerts resolve).
         covered.Add(BackupPrefix);
@@ -153,11 +133,4 @@ public sealed class SystemHealthAlerts(
                 ["attempts"] = AlertValue.Count(maxAttempts)
             },
             AlertSeverity.Bad, Link: null, SortKey: $"1|{schema}");
-
-    public static AlertCandidate BrokerDown(DateOnly since) =>
-        new(BrokerKey, "broker-down", "No event broker",
-            "Hestia has no connection to the RabbitMQ broker since {date}, so it gets no finance events. Finance keeps " +
-            "the events and sends them when the broker is back. Check the RabbitMQ container of finance.",
-            new Dictionary<string, AlertValue> { ["date"] = AlertValue.Day(since) },
-            AlertSeverity.Warning, Link: null, SortKey: "2");
 }

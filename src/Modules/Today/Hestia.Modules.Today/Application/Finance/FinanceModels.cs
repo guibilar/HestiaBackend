@@ -1,7 +1,7 @@
 namespace Hestia.Modules.Today.Application.Finance;
 
-// The parts of the finance answers that the finance tiles read (Finance.Contracts in PersonalFinanceInsightsBackend).
-// JSON in camel case, enums by name. Fields that the tiles do not use are left out; unknown fields are ignored.
+// The parts of the finance answers that the finance tiles read (the Finance module contracts);
+// enums by name. Fields that the tiles do not use are left out.
 // The Alerts module has its own copy of the reports that its finance rules read (T15).
 
 /// <summary><c>GET /api/Reports/current-month-categorized-graph</c> and <c>monthly-categorized-graph</c>.</summary>
@@ -48,7 +48,3 @@ public sealed record BudgetPage
 public sealed record Budget(Guid Id, string Name, decimal PercentageUsed);
 
 /// <summary>The body of <c>POST /api/Budget/Filter</c>: all active budgets, as the web dashboard asks.</summary>
-public sealed record BudgetFilter(string Status, int Page, int PageSize)
-{
-    public static readonly BudgetFilter AllActive = new("Active", 1, 1000);
-}

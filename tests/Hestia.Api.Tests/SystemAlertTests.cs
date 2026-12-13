@@ -13,10 +13,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Hestia.Api.Tests;
 
 /// <summary>
-/// T80: the alerts of the host itself (module <c>System</c>): a stuck module outbox, and a long broker outage. The other
+/// T80: the alerts of the host itself (module <c>System</c>): a stuck module outbox. The other
 /// alert sources are removed, so the tests do not need finance.
 /// </summary>
-[Collection(BrokerCollection.Name)]
 public class SystemAlertTests
 {
     /// <summary>A clock that a test can move.</summary>
@@ -94,101 +93,6 @@ public class SystemAlertTests
     }
 
     // --- system.broker-down ---
-
-    [Fact]
-    public void TheState_KeepsTheFirstTimeDown_UntilTheConnectionIsBack()
-    {
-        var clock = new TestClock(Start);
-        var state = new BrokerConnectionState(clock);
-        Assert.False(state.Known);
-
-        state.Report(connected: false);
-        clock.Now = Start.AddMinutes(5);
-        state.Report(connected: false);
-
-        Assert.True(state.Known);
-        Assert.Equal(Start, state.DownSince);
-
-        state.Report(connected: true);
-        Assert.Null(state.DownSince);
-        clock.Now = Start.AddMinutes(9);
-        state.Report(connected: false);
-        Assert.Equal(Start.AddMinutes(9), state.DownSince);
-    }
-
-    [Fact]
-    public async Task ABrokerOutage_RaisesAWarning_OnlyAfter30Minutes_AndItResolves_WhenTheConnectionIsBack()
-    {
-        // Nothing listens on the port of a closed gate: the broker is down. No broker is needed.
-        await using var gate = new BrokerGate("amqp://guest:guest@127.0.0.1:5672");
-        var clock = new TestClock(Start);
-        await using var factory = Host(new Dictionary<string, string?>
-        {
-            ["Events:RabbitMq"] = gate.Address,
-            ["Events:Broker:StartTimeout"] = "00:00:00",
-            // One report at the start; then the test reports itself.
-            ["Events:Broker:ReconnectInterval"] = "01:00:00",
-            ["Events:LogAll"] = "false",
-            ["Alerts:TimeZone"] = "America/Edmonton"
-        }, clock);
-        var client = factory.CreateClient();
-        var state = factory.Services.GetRequiredService<BrokerConnectionState>();
-        await EventuallyAsync(() => state.Known, "the reconnector reports the state");
-        Assert.Equal(Start, state.DownSince);
-
-        clock.Now = Start.AddMinutes(29);
-        await CheckAsync(factory);
-        Assert.DoesNotContain((await AlertsAsync(client)).Alerts, a => a.Id == SystemHealthAlerts.BrokerKey);
-
-        clock.Now = Start.AddMinutes(31);
-        await CheckAsync(factory);
-        var alert = Assert.Single((await AlertsAsync(client)).Alerts, a => a.Id == SystemHealthAlerts.BrokerKey);
-        Assert.Equal(("System", "broker-down", AlertSeverity.Warning, (string?)null), (alert.Module, alert.Kind, alert.Severity, alert.Link));
-        // 15:00 UTC is 09:00 in Edmonton, on the same day.
-        Assert.Equal(AlertValue.Day(new DateOnly(2026, 10, 14)), alert.Values["date"]);
-
-        // As after a restart of the host: a new outage of less than 30 minutes keeps the open alert.
-        state.Report(connected: true);
-        state.Report(connected: false);
-        clock.Now = Start.AddMinutes(40);
-        await CheckAsync(factory);
-        Assert.Equal(alert.AlertId, Assert.Single((await AlertsAsync(client)).Alerts, a => a.Id == SystemHealthAlerts.BrokerKey).AlertId);
-
-        state.Report(connected: true);
-        await CheckAsync(factory);
-        Assert.DoesNotContain((await AlertsAsync(client)).Alerts, a => a.Id == SystemHealthAlerts.BrokerKey);
-    }
-
-    [Fact]
-    public async Task TheReconnector_ReportsUp_WhenTheBrokerComesBack()
-    {
-        Assert.SkipUnless(TestRabbitMq.Available, $"Needs RabbitMQ: set {TestRabbitMq.Variable}.");
-        await using var gate = new BrokerGate(TestRabbitMq.Address!);
-        await using var factory = Host(new Dictionary<string, string?>
-        {
-            ["Events:RabbitMq"] = gate.Address,
-            ["Events:Broker:StartTimeout"] = "00:00:00",
-            ["Events:Broker:ReconnectInterval"] = "00:00:00.500",
-            ["Events:LogAll"] = "false"
-        });
-        factory.CreateClient();
-        var state = factory.Services.GetRequiredService<BrokerConnectionState>();
-        await EventuallyAsync(() => state.DownSince is not null, "the reconnector reports the broker down");
-
-        gate.Open();
-
-        await EventuallyAsync(() => state.DownSince is null, "the reconnector reports the broker up", TimeSpan.FromSeconds(60));
-    }
-
-    [Fact]
-    public async Task TheHost_DoesNotStart_WithAZeroAlertAfter()
-    {
-        await using var factory = Host(new Dictionary<string, string?> { ["Events:Broker:AlertAfter"] = "00:00:00" });
-
-        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
-
-        Assert.Contains("AlertAfter", error.ToString());
-    }
 
     // --- Helpers ---
 

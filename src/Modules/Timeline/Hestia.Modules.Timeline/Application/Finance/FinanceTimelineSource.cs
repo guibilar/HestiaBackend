@@ -1,21 +1,23 @@
 using System.Globalization;
+using global::Finance.Contracts.Inputs;
+using global::Finance.Contracts.Outputs;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Timeline.Contracts;
-using Hestia.Platform.Finance;
 using Microsoft.Extensions.Logging;
 
 namespace Hestia.Modules.Timeline.Application.Finance;
 
 /// <summary>
-/// The Money entries of the Timeline (T16). Finance is a separate service (D6), so its source lives in the Timeline
-/// module, and reads finance as the signed-in user (D13):
+/// The Money entries of the Timeline (T16). The source lives in the Timeline module and reads finance through
+/// <see cref="IFinanceQueries"/> (D13):
 /// <list type="bullet">
-/// <item>each transaction of the days (<c>POST /api/Transaction/Filter</c>, a read-only query), with its category and
+/// <item>each transaction of the days (<see cref="IFinanceQueries.FilterTransactionsAsync"/>), with its category and
 /// account; a day of finance has no time;</item>
 /// <item>"&lt;Month&gt; in review" on the first day of each month in the range, up to today (T82):
-/// <c>GET /api/Reports/review</c> for the month before, with its spending.</item>
+/// <see cref="IFinanceQueries.GetReviewAsync"/> for the month before, with its spending.</item>
 /// </list>
 /// </summary>
-public sealed class FinanceTimelineSource(IFinanceClient finance, ILogger<FinanceTimelineSource> logger) : ITimelineSource
+public sealed class FinanceTimelineSource(IFinanceQueries finance, ILogger<FinanceTimelineSource> logger) : ITimelineSource
 {
     public const string ModuleName = "Money";
 
@@ -26,11 +28,14 @@ public sealed class FinanceTimelineSource(IFinanceClient finance, ILogger<Financ
 
     public async Task<TimelineEntries> ListAsync(TimelineRange range, CancellationToken cancellationToken)
     {
-        var filter = new TransactionFilter(
-            range.From.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-            range.To.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-            1, MaxTransactions);
-        var transactions = finance.PostAsync<TransactionFilter, TransactionPage>("/api/Transaction/Filter", filter, cancellationToken);
+        var filter = new TransactionFilterDto
+        {
+            StartDate = range.From.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            EndDate = range.To.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            Page = 1,
+            PageSize = MaxTransactions
+        };
+        var transactions = finance.FilterTransactionsAsync(filter, cancellationToken);
         var reviews = Task.WhenAll(MonthStarts(range).Select(day => ReviewAsync(day, cancellationToken)));
         var page = await transactions;
         var reviewEntries = await reviews;
@@ -49,8 +54,13 @@ public sealed class FinanceTimelineSource(IFinanceClient finance, ILogger<Financ
     public async Task<DateOnly?> LatestBeforeAsync(TimelineRange range, CancellationToken cancellationToken)
     {
         // Finance sorts by date, newest first: the first transaction of the page is the latest.
-        var filter = new LatestTransactionFilter(range.From.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-        var page = await finance.PostAsync<LatestTransactionFilter, TransactionPage>("/api/Transaction/Filter", filter, cancellationToken);
+        var filter = new TransactionFilterDto
+        {
+            EndDate = range.From.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            Page = 1,
+            PageSize = 1
+        };
+        var page = await finance.FilterTransactionsAsync(filter, cancellationToken);
         var days = page.Items.Select(t => Entry(t).Day).Where(d => d < range.From).ToList();
         if (days.Count == 0)
         {
@@ -61,7 +71,7 @@ public sealed class FinanceTimelineSource(IFinanceClient finance, ILogger<Financ
         return review < range.From ? review : day;
     }
 
-    private static TimelineEntry Entry(Transaction t)
+    private static TimelineEntry Entry(TransactionOutputDto t)
     {
         // Finance days are calendar days at midnight UTC.
         var day = DateOnly.FromDateTime(t.Date.Kind == DateTimeKind.Local ? t.Date.ToUniversalTime() : t.Date);
@@ -72,7 +82,7 @@ public sealed class FinanceTimelineSource(IFinanceClient finance, ILogger<Financ
             day,
             null,
             t.Description,
-            $"{t.Category?.Name ?? "Other"} · {t.AccountName}",
+            $"{t.Category.Name} · {t.AccountName}",
             t.Amount,
             $"/money/transactions?id={t.Id:D}");
     }
@@ -100,8 +110,7 @@ public sealed class FinanceTimelineSource(IFinanceClient finance, ILogger<Financ
         var month = monthStart.AddMonths(-1);
         try
         {
-            var review = await finance.GetAsync<ReviewReport>(
-                $"/api/Reports/review?year={month.Year}&month={month.Month}", cancellationToken);
+            var review = await finance.GetReviewAsync(month.Year, month.Month, cancellationToken);
             if (review.Purchases == 0 && review.Spending == 0)
             {
                 return (true, null);
@@ -123,37 +132,10 @@ public sealed class FinanceTimelineSource(IFinanceClient finance, ILogger<Financ
                 -review.Spending,
                 $"/money/review?year={month.Year}&month={month.Month}"));
         }
-        catch (FinanceRequestException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Timeline: the review of {Month} did not load", month.ToString("yyyy-MM", CultureInfo.InvariantCulture));
             return (false, null);
         }
     }
 }
-
-// The parts of the finance answers that the source reads (Finance.Contracts in PersonalFinanceInsightsBackend). Each
-// module keeps its own view of finance.
-
-/// <summary>The body of <c>POST /api/Transaction/Filter</c>: the days (both included), newest first.</summary>
-public sealed record TransactionFilter(DateTime StartDate, DateTime EndDate, int Page, int PageSize);
-
-/// <summary>The latest transaction up to <see cref="EndDate"/> (finance sorts newest first).</summary>
-public sealed record LatestTransactionFilter(DateTime EndDate)
-{
-    public int Page => 1;
-
-    public int PageSize => 1;
-}
-
-public sealed record TransactionPage
-{
-    public List<Transaction> Items { get; init; } = [];
-    public int TotalCount { get; init; }
-}
-
-public sealed record Transaction(Guid Id, DateTime Date, string Description, decimal Amount, CategoryReference? Category, string AccountName);
-
-public sealed record CategoryReference(Guid Id, string Name);
-
-/// <summary><c>GET /api/Reports/review</c> (the parts the source reads).</summary>
-public sealed record ReviewReport(decimal Spending, int Purchases, int NoSpendDays);

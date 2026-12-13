@@ -1,6 +1,5 @@
 using Hestia.Modules.Search.Contracts;
 using Hestia.Platform.Exceptions;
-using Hestia.Platform.Finance;
 using Microsoft.Extensions.Logging;
 
 namespace Hestia.Modules.Search.Application;
@@ -82,7 +81,7 @@ public sealed class SearchService(
         {
             throw;
         }
-        catch (Exception exception) when (exception is OperationCanceledException or FinanceRequestException)
+        catch (OperationCanceledException exception)
         {
             logger.LogWarning("Search: the {Module} source gave no answer: {Message}", source.Module, exception.Message);
             return new Result(source.Order, new SearchModuleDto(source.Module, SearchModuleStatus.Failed, 0, []));

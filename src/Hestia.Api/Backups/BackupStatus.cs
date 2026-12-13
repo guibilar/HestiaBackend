@@ -23,8 +23,8 @@ public sealed class BackupsOptions
 }
 
 /// <summary>
-/// One status file of a backup job (T99): written by <c>docker/backup.sh</c> of Hestia (<c>hestia.json</c>) and of
-/// finance (<c>finance.json</c>) after each backup and each restore check.
+/// One status file of a backup job (T99): written by <c>docker/backup.sh</c> (<c>hestia.json</c>) after each backup
+/// and each restore check.
 /// </summary>
 /// <param name="Name">The backup set, for example <c>hestia</c>.</param>
 /// <param name="LastBackupAt">When the newest backup ran (UTC).</param>

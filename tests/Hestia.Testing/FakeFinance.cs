@@ -1,80 +1,77 @@
 using System.Collections.Concurrent;
-using System.Net;
-using Hestia.Platform.Hosting;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Finance.Contracts.Inputs;
+using Finance.Contracts.Outputs;
+using Finance.Contracts.Reports;
+using Finance.Domain.Common;
+using Hestia.Modules.Finance.Contracts;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace Hestia.Testing;
 
 /// <summary>
-/// A stand-in for the finance backend, on a real port of 127.0.0.1 (the host's proxy sends real HTTP requests).
-/// It records each request. Like finance, it believes X-Forwarded-For and X-Forwarded-Proto only from trusted
-/// proxies (loopback here), so <see cref="FinanceRequest.ClientAddress"/> and <see cref="FinanceRequest.Scheme"/>
-/// show what the real finance backend would see.
+/// A stand-in for the Finance module, as the other modules see it: an <see cref="IFinanceQueries"/> that the host uses
+/// in place of the real one (<see cref="HostSettings"/>). A test gives the answers as JSON in the shapes of the finance
+/// API, one per finance path, so each call has a method and a path (for example <c>POST /api/Transaction/Filter</c>
+/// for <see cref="IFinanceQueries.FilterTransactionsAsync"/>). The fake records each call. An answer with a status of
+/// 400 or more is a failed call (<see cref="FakeFinanceException"/>).
+/// <para>A host without a fake has the real Finance module, with no data.</para>
 /// </summary>
-public sealed class FakeFinance : IAsyncDisposable
+public sealed class FakeFinance : IFinanceQueries, IAsyncDisposable
 {
-    private readonly IHost _host;
+    /// <summary>The host setting that holds the id of the fake.</summary>
+    public const string Setting = "Testing:FakeFinance";
+
+    private static readonly ConcurrentDictionary<string, FakeFinance> Fakes = new(StringComparer.Ordinal);
+    private static readonly IServiceProvider NoServices = new ServiceCollection().BuildServiceProvider();
+
+    /// <summary>The JSON of the finance API: camel case, enums by name. A filter leaves out the values that it does not set.</summary>
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        // A test answer has only the fields that the test needs.
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers =
+            {
+                type =>
+                {
+                    foreach (var property in type.Properties)
+                    {
+                        property.IsRequired = false;
+                    }
+                }
+            }
+        }
+    };
+
+    private readonly string _id = Guid.NewGuid().ToString("N");
     private readonly ConcurrentQueue<FinanceRequest> _requests = new();
 
     private FakeFinance(Func<HttpContext, Task> respond)
     {
         Respond = respond;
-        _host = new HostBuilder()
-            .ConfigureWebHost(web => web
-                .UseKestrel()
-                .UseUrls("http://127.0.0.1:0")
-                .ConfigureServices(services => services.AddReverseProxySupport(new ConfigurationBuilder().Build()))
-                .Configure(app =>
-                {
-                    // The raw headers, before UseForwardedHeaders reads and removes the X-Forwarded ones.
-                    app.Use(async (context, next) =>
-                    {
-                        context.Items[RawHeadersKey] = context.Request.Headers.ToDictionary(
-                            header => header.Key, header => header.Value.ToString(), StringComparer.OrdinalIgnoreCase);
-                        await next(context);
-                    });
-                    app.UseForwardedHeaders();
-                    app.Run(HandleAsync);
-                }))
-            .Build();
+        Fakes[_id] = this;
     }
 
-    private const string RawHeadersKey = "raw-headers";
-
-    /// <summary>The answer to each request. The default: 200 on the health path, else <see cref="DefaultResponseAsync"/>.</summary>
+    /// <summary>The answer to each call. The default: <see cref="DefaultResponseAsync"/>.</summary>
     public Func<HttpContext, Task> Respond { get; set; }
 
-    /// <summary>The address to give the host in <c>FinanceProxy:Address</c>.</summary>
-    public Uri Address { get; private set; } = null!;
+    /// <summary>The calls that reached the fake.</summary>
+    public IReadOnlyList<FinanceRequest> Requests => _requests.ToList();
 
-    /// <summary>The requests that reached the fake, except the health checks.</summary>
-    public IReadOnlyList<FinanceRequest> Requests => _requests.Where(request => !request.IsHealthCheck).ToList();
+    public static Task<FakeFinance> StartAsync(Func<HttpContext, Task>? respond = null) =>
+        Task.FromResult(new FakeFinance(respond ?? DefaultResponseAsync));
 
-    /// <summary>The readiness checks that reached the fake (the host's /health/ready calls them).</summary>
-    public IReadOnlyList<FinanceRequest> HealthChecks => _requests.Where(request => request.IsHealthCheck).ToList();
-
-    public static async Task<FakeFinance> StartAsync(Func<HttpContext, Task>? respond = null)
-    {
-        var fake = new FakeFinance(respond ?? DefaultResponseAsync);
-        await fake._host.StartAsync();
-        var address = fake._host.Services.GetRequiredService<IServer>().Features
-            .GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
-        fake.Address = new Uri(address);
-        return fake;
-    }
-
-    /// <summary>Settings for <see cref="HestiaApiFactory"/> that send the finance paths to this fake.</summary>
+    /// <summary>Settings for <see cref="HestiaApiFactory"/> that put this fake in the place of the Finance module's queries.</summary>
     public Dictionary<string, string?> HostSettings(IReadOnlyDictionary<string, string?>? more = null)
     {
-        var settings = new Dictionary<string, string?> { ["FinanceProxy:Address"] = Address.ToString() };
+        var settings = new Dictionary<string, string?> { [Setting] = _id };
         foreach (var (key, value) in more ?? new Dictionary<string, string?>())
         {
             settings[key] = value;
@@ -82,62 +79,99 @@ public sealed class FakeFinance : IAsyncDisposable
         return settings;
     }
 
-    /// <summary>
-    /// 200 on /health/ready. Else 200 with a JSON body, a session cookie (Secure only over HTTPS, as in finance),
-    /// and the header <c>X-Fake-Finance: yes</c>.
-    /// </summary>
-    public static async Task DefaultResponseAsync(HttpContext context)
+    /// <summary>The fake of these host settings, or null when the host has the real Finance module.</summary>
+    public static FakeFinance? For(IReadOnlyDictionary<string, string?>? settings) =>
+        settings is not null && settings.TryGetValue(Setting, out var id) && id is not null && Fakes.TryGetValue(id, out var fake)
+            ? fake
+            : null;
+
+    /// <summary>Finance without data: no accounts, and an empty object for each other answer.</summary>
+    public static Task DefaultResponseAsync(HttpContext context)
     {
-        if (context.Request.Path == "/health/ready")
+        context.Response.ContentType = "application/json";
+        return context.Response.WriteAsync(context.Request.Path == "/api/Accounts" ? "[]" : "{}");
+    }
+
+    public Task<PaginatedList<TransactionOutputDto>> FilterTransactionsAsync(TransactionFilterDto filter, CancellationToken cancellationToken = default) =>
+        CallAsync<PaginatedList<TransactionOutputDto>>("POST", "/api/Transaction/Filter", filter, cancellationToken);
+
+    public async Task<bool> TransactionExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
+        (await FilterTransactionsAsync(new TransactionFilterDto { TransactionId = id, Page = 1, PageSize = 1 }, cancellationToken)).TotalCount > 0;
+
+    public Task<PaginatedList<BudgetOutputDto>> FilterBudgetsAsync(BudgetFilterDto filter, CancellationToken cancellationToken = default) =>
+        CallAsync<PaginatedList<BudgetOutputDto>>("POST", "/api/Budget/Filter", filter, cancellationToken);
+
+    public Task<List<AccountOutputDto>> GetAccountsAsync(CancellationToken cancellationToken = default) =>
+        CallAsync<List<AccountOutputDto>>("GET", "/api/Accounts", null, cancellationToken);
+
+    public Task<RecurringReport> GetRecurringAsync(CancellationToken cancellationToken = default) =>
+        CallAsync<RecurringReport>("GET", "/api/Reports/recurring", null, cancellationToken);
+
+    public Task<UncategorisedReport> GetUncategorisedAsync(CancellationToken cancellationToken = default) =>
+        CallAsync<UncategorisedReport>("GET", "/api/Reports/uncategorised", null, cancellationToken);
+
+    public Task<ReviewReport> GetReviewAsync(int? year, int? month, CancellationToken cancellationToken = default)
+    {
+        var query = string.Join('&', new[] { year is null ? null : $"year={year}", month is null ? null : $"month={month}" }.Where(part => part is not null));
+        return CallAsync<ReviewReport>("GET", "/api/Reports/review" + (query.Length == 0 ? "" : "?" + query), null, cancellationToken);
+    }
+
+    public Task<MonthlyCategorizedGraphData> GetCurrentMonthSpendingAsync(CancellationToken cancellationToken = default) =>
+        CallAsync<MonthlyCategorizedGraphData>("GET", "/api/Reports/current-month-categorized-graph", null, cancellationToken);
+
+    public Task<MonthlyCategorizedGraphData> GetMonthlySpendingAsync(CancellationToken cancellationToken = default) =>
+        CallAsync<MonthlyCategorizedGraphData>("GET", "/api/Reports/monthly-categorized-graph", null, cancellationToken);
+
+    public Task<CashFlowReport> GetCashFlowAsync(CancellationToken cancellationToken = default) =>
+        CallAsync<CashFlowReport>("GET", "/api/Reports/cash-flow", null, cancellationToken);
+
+    public Task<NetWorthReport> GetNetWorthAsync(CancellationToken cancellationToken = default) =>
+        CallAsync<NetWorthReport>("GET", "/api/Reports/net-worth", null, cancellationToken);
+
+    private async Task<T> CallAsync<T>(string method, string target, object? body, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var json = body is null ? "" : JsonSerializer.Serialize(body, body.GetType(), Json);
+        _requests.Enqueue(new FinanceRequest(method, target, json));
+
+        var query = target.IndexOf('?', StringComparison.Ordinal);
+        var context = new DefaultHttpContext { RequestServices = NoServices, RequestAborted = cancellationToken };
+        context.Request.Method = method;
+        context.Request.Path = query < 0 ? target : target[..query];
+        context.Request.QueryString = query < 0 ? QueryString.Empty : new QueryString(target[query..]);
+        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(json));
+        if (body is not null)
         {
-            await context.Response.WriteAsync("Healthy");
-            return;
+            context.Request.ContentType = "application/json";
         }
-        context.Response.Headers["X-Fake-Finance"] = "yes";
-        context.Response.Cookies.Append("finance_session", "from-finance", new CookieOptions
-        {
-            HttpOnly = true,
-            SameSite = SameSiteMode.Strict,
-            Secure = context.Request.IsHttps,
-            Path = "/"
-        });
-        await context.Response.WriteAsJsonAsync(new { source = "finance" });
-    }
+        using var answer = new MemoryStream();
+        context.Response.Body = answer;
 
-    private async Task HandleAsync(HttpContext context)
-    {
-        using var reader = new StreamReader(context.Request.Body);
-        var body = await reader.ReadToEndAsync(context.RequestAborted);
-        _requests.Enqueue(new FinanceRequest(
-            context.Request.Method,
-            context.Features.GetRequiredFeature<IHttpRequestFeature>().RawTarget,
-            (Dictionary<string, string>)context.Items[RawHeadersKey]!,
-            body,
-            context.Request.Scheme,
-            context.Connection.RemoteIpAddress,
-            context.Request.Path == "/health/ready"));
         await Respond(context);
+
+        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+        {
+            throw new FakeFinanceException(method, target, context.Response.StatusCode);
+        }
+        return JsonSerializer.Deserialize<T>(answer.ToArray(), Json)
+            ?? throw new FakeFinanceException(method, target, context.Response.StatusCode);
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        await _host.StopAsync();
-        _host.Dispose();
+        Fakes.TryRemove(_id, out _);
+        return ValueTask.CompletedTask;
     }
 }
 
-/// <param name="Target">The path and query string exactly as they arrived.</param>
-/// <param name="Headers">The request headers as they arrived (case-insensitive names).</param>
-/// <param name="Scheme">The scheme after UseForwardedHeaders: what finance uses for the Secure cookie.</param>
-/// <param name="ClientAddress">The client address after UseForwardedHeaders: what the finance rate limit uses.</param>
-public sealed record FinanceRequest(
-    string Method,
-    string Target,
-    IReadOnlyDictionary<string, string> Headers,
-    string Body,
-    string Scheme,
-    IPAddress? ClientAddress,
-    bool IsHealthCheck)
+/// <summary>A call to the fake.</summary>
+/// <param name="Target">The finance path and query string of the call.</param>
+/// <param name="Body">The filter of the call as JSON (camel case, without the values that are not set), or empty.</param>
+public sealed record FinanceRequest(string Method, string Target, string Body);
+
+/// <summary>A finance call that failed: the test answered with a status of 400 or more.</summary>
+public sealed class FakeFinanceException(string method, string target, int status)
+    : Exception($"The fake finance answered {status} to {method} {target}.")
 {
-    public string? Header(string name) => Headers.TryGetValue(name, out var value) ? value : null;
+    public int Status { get; } = status;
 }

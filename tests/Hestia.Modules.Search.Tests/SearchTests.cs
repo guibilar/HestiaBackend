@@ -114,7 +114,6 @@ public class SearchTests
         var request = host.Finance.Requests.Single(r => r.Target == "/api/Transaction/Filter");
         Assert.Contains("\"description\":\"dishwasher\"", request.Body);
         Assert.Contains("\"pageSize\":5", request.Body);
-        Assert.Equal(TestSignIn.UserId, GatewayToken.SubjectOf(request));
     }
 
     [Fact]

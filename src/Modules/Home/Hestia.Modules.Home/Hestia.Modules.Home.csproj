@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Hestia.Platform\Hestia.Platform.csproj" />
     <ProjectReference Include="..\Hestia.Modules.Home.Contracts\Hestia.Modules.Home.Contracts.csproj" />
+    <!-- A link to a finance transaction: the check that it exists (IFinanceQueries). -->
+    <ProjectReference Include="..\..\Finance\Hestia.Modules.Finance.Contracts\Hestia.Modules.Finance.Contracts.csproj" />
     <!-- The warranty alerts (IAlertSource, IAlertChecks; T15). Today shows them through the Alerts module. -->
     <ProjectReference Include="..\..\Alerts\Hestia.Modules.Alerts.Contracts\Hestia.Modules.Alerts.Contracts.csproj" />
     <!-- Links to documents: the existence check, the documents of an item, and the DocumentDeleted consumer. -->

@@ -1,18 +1,18 @@
 using Hestia.Modules.Documents.Contracts;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Home.Contracts;
 using Hestia.Modules.People.Contracts;
 using Hestia.Modules.Tasks.Contracts;
 using Hestia.Platform.Exceptions;
-using Hestia.Platform.Finance;
 
 namespace Hestia.Modules.People.Application;
 
 /// <summary>
 /// The things that a person can link to (<see cref="PersonLinkKinds"/>), and the check that one exists: a document through
 /// <see cref="IDocumentQueries"/>, a task through <see cref="ITaskQueries"/>, a home item through <see cref="IHomeQueries"/>,
-/// and a finance transaction through <see cref="IFinanceClient"/> as the signed-in user (D13).
+/// and a finance transaction through <see cref="IFinanceQueries"/> (D13).
 /// </summary>
-public sealed class PersonLinkTargets(IDocumentQueries documents, ITaskQueries tasks, IHomeQueries home, IFinanceClient finance)
+public sealed class PersonLinkTargets(IDocumentQueries documents, ITaskQueries tasks, IHomeQueries home, IFinanceQueries finance)
 {
     /// <summary>The kind and the id in their stored form. Does not check that the thing exists.</summary>
     /// <exception cref="InvalidInputException">An unknown kind, or an id that this kind cannot have.</exception>
@@ -40,7 +40,6 @@ public sealed class PersonLinkTargets(IDocumentQueries documents, ITaskQueries t
 
     /// <summary>The kind and the id in their stored form, after a check that the thing exists.</summary>
     /// <exception cref="InvalidInputException">An unknown kind or id, or no such thing.</exception>
-    /// <exception cref="FinanceRequestException">Finance did not answer (the client gets 502).</exception>
     public async Task<(string Kind, string TargetId)> CheckAsync(string? kind, string? targetId, CancellationToken cancellationToken)
     {
         var (linkKind, target) = Normalize(kind, targetId);
@@ -50,10 +49,8 @@ public sealed class PersonLinkTargets(IDocumentQueries documents, ITaskQueries t
             PersonLinkKinds.DocumentsDocument => (await documents.ListAsync([id], cancellationToken)).Count > 0,
             PersonLinkKinds.TasksTask => await tasks.FindAsync(id, cancellationToken) is not null,
             PersonLinkKinds.HomeItem => await home.FindItemAsync(id, cancellationToken) is not null,
-            // Finance has no "get one transaction" endpoint. The filter with the transaction id is a read-only query, and
-            // it finds only visible (not deleted) transactions (D13).
-            _ => (await finance.PostAsync<TransactionFilter, TransactionPage>("/api/Transaction/Filter",
-                new TransactionFilter(id), cancellationToken)).TotalCount > 0
+            // Only a visible (not deleted) transaction counts (D13).
+            _ => await finance.TransactionExistsAsync(id, cancellationToken)
         };
         if (!exists)
         {
@@ -68,14 +65,3 @@ public sealed class PersonLinkTargets(IDocumentQueries documents, ITaskQueries t
         return (linkKind, target);
     }
 }
-
-/// <summary>The finance transaction filter (finance: TransactionFilterDto), for one transaction.</summary>
-internal sealed record TransactionFilter(Guid TransactionId)
-{
-    public int Page => 1;
-
-    public int PageSize => 1;
-}
-
-/// <summary>The part of a finance page of transactions that the check needs.</summary>
-internal sealed record TransactionPage(int TotalCount);

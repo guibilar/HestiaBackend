@@ -3,10 +3,10 @@
 Hestia is a personal "everything app" for the home lab. This repository holds its backend:
 one ASP.NET Core host, `Hestia.Api`, with all Hestia modules inside it (a modular monolith).
 
-- The host is the gateway in front of the finance service, [PersonalFinanceInsightsBackend](https://github.com/guibilar/PersonalFinanceInsightsBackend).
-  It signs users in (see [Sign-in](#sign-in)), and proxies the finance paths to it (see [Finance proxy](#finance-proxy)).
-- Each new module (Documents, Tasks, People, Journal, Home, and others) lives in the host as a module.
-- Modules send events to each other in process, and the host gets the finance events from RabbitMQ (see [Events](#events)).
+- The host signs users in (see [Sign-in](#sign-in)).
+- Each module (Finance, Documents, Tasks, People, Journal, Home, and others) lives in the host.
+- Finance was a separate service (PersonalFinanceInsightsBackend). It is now the Finance module (see [Finance](#finance)).
+- Modules send events to each other in process (see [Events](#events)). There is no message broker.
 - Clients reach the host only through Tailscale HTTPS and the frontend's nginx. Nothing is open to the internet.
 
 .NET 10, EF Core, PostgreSQL.
@@ -15,12 +15,13 @@ one ASP.NET Core host, `Hestia.Api`, with all Hestia modules inside it (a modula
 
 ```
 src/
-  Hestia.Api/                       host: composition root, health checks, finance proxy (Gateway/)
+  Hestia.Api/                       host: composition root, health checks, event setup
   Hestia.Platform/                  shared kernel: base entity, paging, exceptions, error handler,
-                                    health check, reverse proxy setup, IModule, module database setup
-  Hestia.Contracts/                 contracts shared with other processes (finance events), a NuGet package
+                                    health check, forwarded headers, IModule, module database setup
+  Hestia.Contracts/                 the base contract of all events (IIntegrationEvent)
   Modules/
     Alerts/                         the "Needs attention" list of all modules: rules, store, /api/alerts (T15)
+    Finance/                        money: accounts, transactions, imports, rules, budgets, reports (docs/finance.md)
     Documents/                      documents: files on a volume, OCR, full-text search, expiry, links (T11)
     Home/                           rooms and the home inventory: values, warranties, links, CSV export (T22)
     People/                         people: contacts, reach-out reminders, birthdays, gift ideas, loans, links (T20)
@@ -36,6 +37,7 @@ tests/
   Hestia.Platform.Tests/
   Hestia.Api.Tests/
   Hestia.Modules.Alerts.Tests/
+  Hestia.Modules.Finance.Tests/
   Hestia.Modules.Documents.Tests/   with small sample files (Samples/) for the upload and OCR tests
   Hestia.Modules.Home.Tests/
   Hestia.Modules.People.Tests/
@@ -43,6 +45,8 @@ tests/
   Hestia.Modules.Sample.Tests/
   Hestia.Modules.Tasks.Tests/
   Hestia.Modules.Today.Tests/
+tools/
+  Finance.Cli/                      charts and an Excel report from statement files (docs/finance.md)
 ```
 
 Package versions are in `Directory.Packages.props`. Shared build settings (net10.0, nullable,
@@ -67,7 +71,7 @@ The rules:
 - Each module maps its endpoints under its own prefix, for example `/api/sample`. (One exception: the Identity module
   keeps the finance sign-in path `/api/Auth`, so the clients do not change.)
 - Every endpoint needs a signed-in user by default (see [Sign-in](#sign-in)). A module does nothing for this.
-- A module calls finance only through `IFinanceClient` (D13, see [The shared finance client](#the-shared-finance-client)).
+- A module reads finance data only through `IFinanceQueries` (see [Finance](#finance)).
 
 The host finds the modules when it starts: each `Hestia.Modules.<Name>.dll` next to it (see `ModuleLoader`).
 The host project references each module project, so the build puts the module there.
@@ -81,13 +85,11 @@ To add a module, follow [docs/new-module.md](docs/new-module.md).
 
 You need the .NET 10 SDK and a PostgreSQL server on `localhost:5432` (user and password `postgres`,
 as in `appsettings.Development.json`). In Development, the host applies the migrations when it starts.
-It also makes the account `dev` with the password `development-only`, and uses a gateway signing key that is in
-`appsettings.Development.json` (for development only).
+It also makes the account `dev` with the password `development-only`.
 
 **Time zone (T85).** One setting decides which day it is for all modules: `Hestia:TimeZone` (IANA, for example
-`America/Edmonton`; appsettings: `America/Toronto`; Docker: `TZ` in `.env`). Use the same zone as finance
-(`Reports:TimeZone`). A module setting (`Today:TimeZone`, `Alerts:TimeZone`, `Tasks:TimeZone`, `Home:TimeZone`,
-`People:TimeZone`) still works as an override; the host logs the zone at start and a warning for each override that
+`America/Edmonton`; appsettings: `America/Toronto`; Docker: `TZ` in `.env`). A module setting (`Finance:TimeZone`, `Today:TimeZone`, `Alerts:TimeZone`, `Tasks:TimeZone`,
+`Home:TimeZone`, `People:TimeZone`) still works as an override; the host logs the zone at start and a warning for each override that
 differs.
 
 ```bash
@@ -103,30 +105,26 @@ Endpoints now:
 | Endpoint | Description |
 | --- | --- |
 | `GET /health/live` | The process answers. No sign-in. |
-| `GET /health/ready` | The host can serve requests: each module can connect to its database, finance answers its `/health/ready`, and the host can write to the documents folder (`documents-storage`, T59). JSON with the status of each check (see [Health checks](#health-checks)). No sign-in. |
+| `GET /health/ready` | The host can serve requests: each module can connect to its database, and the host can write to the documents folder (`documents-storage`, T59). JSON with the status of each check (see [Health checks](#health-checks)). No sign-in. |
 | `POST /api/Auth/login`, `logout`, `change-password`, `sign-out-others`, `GET /api/Auth/me` | Identity module: sign-in (see [Sign-in](#sign-in)). |
 | `GET /api/sample/items?page=1&pageSize=20` | Sample module: a page of items. |
 | `POST /api/sample/items` | Sample module: make an item, `{ "name": "Kettle" }`. |
 | `GET /api/sample/activity` | Sample module: what its event consumer saw since the host started (`itemsCreated`, `lastItemName`). |
 | `/api/documents/...` | Documents module: upload, list and search, download, links (see [Documents](#documents)). |
 | `GET /api/today`, `GET /api/alerts` | The Today screen (see [Today](#today)), and the open "Needs attention" items (see [Alerts](#alerts)). |
-| `/api/Accounts`, `/api/Transaction`, and the other finance paths | Proxied to the finance backend, with a gateway token. |
+| `/api/Accounts`, `/api/Transaction`, and the other finance paths | Finance module (see [Finance](#finance)). |
 
 All endpoints except the sign-in and the health checks need a signed-in user.
 
-In Development, the host sends the finance paths to `http://localhost:5096` (the finance backend's `dotnet run` address).
-Without a finance backend, `/health/ready` answers 503 and the finance paths answer 502. The modules still work.
-A local finance backend must run in the auth mode `Gateway`, with the development public key (see its README).
-
 ### Health checks
 
-`/health/live` runs no checks: the process answers 200. Docker uses it, so a database or finance outage does not
+`/health/live` runs no checks: the process answers 200. Docker uses it, so a database outage does not
 restart the container.
 
 `/health/ready` runs the readiness checks (tag `HealthTags.Ready`) and answers JSON (T64):
 
 ```json
-{"status":"Unhealthy","checks":[{"name":"database","status":"Healthy"},{"name":"documents-storage","status":"Healthy"},{"name":"finance","status":"Unhealthy"}]}
+{"status":"Unhealthy","checks":[{"name":"database","status":"Healthy"},{"name":"documents-storage","status":"Unhealthy"}]}
 ```
 
 - `status` is the worst status of all checks: `Healthy`, `Degraded`, or `Unhealthy`. The checks are in name order.
@@ -137,7 +135,6 @@ restart the container.
 | Check | Unhealthy when |
 | --- | --- |
 | `database` | A module cannot connect to the database. |
-| `finance` | Finance does not answer its `/health/ready` with a success status. |
 | `documents-storage` | The documents folder is missing, or the host cannot write to it (T59). |
 
 ```bash
@@ -147,7 +144,7 @@ curl -s http://localhost:5097/health/ready | jq -r '.checks[] | select(.status !
 ## Sign-in
 
 Decision D5, built in T03. The **Identity** module (`src/Modules/Identity/`, schema `identity`) signs users in for the
-whole host. It took over the sign-in code of the finance backend. The clients do not change: the same
+whole host. It took over the sign-in code of the old finance service. The clients do not change: the same
 `/api/Auth/*` endpoints, the same answers, and the same `finance_session` cookie.
 
 - **Session cookie** `finance_session`: HttpOnly, SameSite=Strict, `Secure` behind HTTPS. The cookie carries only a
@@ -157,7 +154,7 @@ whole host. It took over the sign-in code of the finance backend. The clients do
 - **Lockout**: 5 wrong passwords lock the account for 15 minutes. A user name that does not exist gets the same answers.
 - **Rate limit**: 10 password tries per minute per client address (the address from nginx, see `ReverseProxy`).
 - **Read-only token** (`Identity:ReadOnlyToken`, at least 32 characters): `Authorization: Bearer <token>` reads
-  everything and changes nothing. It can call every GET, and the finance queries in `FinanceProxy:ReadOnlyQueries`.
+  everything and changes nothing. It can call every GET, and the POST endpoints that only read (`[ReadOnlyQuery]` in Finance, `.ReadOnlyQuery()` in a module).
   Other requests get 403.
 - **The scope of the user** (T60): `GET /api/Auth/me` and `POST /api/Auth/login` answer
   `{ "username": "...", "scope": "full" }`. The scope is `full` for a cookie user, and `read-only` for the read-only
@@ -177,100 +174,18 @@ Settings (section `Identity`):
 | `InitialUser:ResetPassword` | `HESTIA_RESET_PASSWORD` | `true` sets the password again (and ends a lockout) at the next start. Remove it after use. |
 | `ReadOnlyToken` | `HESTIA_READONLY_TOKEN` | Optional. Empty turns the read-only token off. |
 
-### Move the account from finance (one time)
+### Move the account from the old finance database (one time)
 
-The account and its password hash move from the finance database with one command. You sign in with the same password.
-Current sessions end, so each device signs in again once.
+The command `import-finance-user` reads the account and its password hash from the table `AspNetUsers` of the old
+finance database. Run it before `scripts/migrate-finance-data.sql`, because the script drops that table.
 
 ```bash
-# From the HestiaBackend folder, with both projects running:
 docker exec postgres-db psql -U postgres -d FinanceDb --no-align --tuples-only -c \
   'SELECT row_to_json(u) FROM (SELECT "Id", "UserName", "PasswordHash" FROM "AspNetUsers") u' \
   | docker compose run --rm -T hestia-api import-finance-user
 ```
 
-The command prints one line for each account (`Imported the account ...`). It is safe to run it again: an account that
-exists gets the password from finance. The command `dotnet Hestia.Api.dll import-finance-user` does the same outside Docker.
-
-### The gateway token for finance
-
-The host signs each request to finance with a short-lived token (a JWT, ES256, 60 seconds). Finance, in its auth mode
-`Gateway`, accepts only this token, and only from the internal Docker network. The token has the user id (`sub`), the
-user name (`name`), and the scope (`full`, or `read-only` for the read-only token). The code is in
-`src/Hestia.Api/Gateway/GatewayTokens.cs`.
-
-Only the host has the private key (`FinanceProxy:SigningKey`, `GATEWAY_SIGNING_KEY` in `.env`). Finance has the public
-key (`Auth__Gateway__PublicKey` in the finance `.env`). Make the key pair once:
-
-```bash
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out gateway.key
-# Hestia .env, one line:
-echo "GATEWAY_SIGNING_KEY=$(openssl pkcs8 -topk8 -nocrypt -in gateway.key -outform DER | base64 -w0)"
-# Finance .env, one line:
-echo "GATEWAY_PUBLIC_KEY=$(openssl pkey -in gateway.key -pubout -outform DER | base64 -w0)"
-rm gateway.key
-```
-
-The host does not start without a valid signing key. Each token has the key id (`kid`, the RFC 7638 thumbprint of the
-public key) in its header.
-
-#### Change the gateway key (T43)
-
-Change the key when it was perhaps seen by someone, or as routine. Finance can accept two public keys at the same time
-(`GATEWAY_PUBLIC_KEY` and `GATEWAY_NEXT_PUBLIC_KEY`), so no request fails during the change.
-
-1. Make a new pair: `docker compose run --rm -T hestia-api gateway-key new`. It prints the new values and these steps.
-2. In the finance `.env`, set `GATEWAY_NEXT_PUBLIC_KEY` to the new public key. Then `docker compose up -d` in the
-   finance folder. Finance now accepts both keys (its start log names both key ids).
-3. In the Hestia `.env`, set `GATEWAY_SIGNING_KEY` to the new private key. Then `docker compose up -d hestia-api`.
-4. In the finance `.env`, move the new public key to `GATEWAY_PUBLIC_KEY`, and make `GATEWAY_NEXT_PUBLIC_KEY` empty.
-   Then `docker compose up -d` in the finance folder. Finance now refuses the old key.
-5. Check: `docker compose run --rm -T hestia-api gateway-key` shows the new key id, and the Money pages load.
-
-### The shared finance client
-
-A module that needs finance data uses `IFinanceClient` (`Hestia.Platform.Finance`, D13). The host implements it: it
-calls finance directly at `FinanceProxy:Address` (not through its own proxy), with the gateway token of the signed-in
-user of the current request, and with the timeout `FinanceProxy:ClientTimeout` (10 seconds).
-
-```csharp
-public sealed class MoneyTiles(IFinanceClient finance)
-{
-    public Task<List<AccountDto>> AccountsAsync(CancellationToken cancellationToken) =>
-        finance.GetAsync<List<AccountDto>>("/api/Accounts", cancellationToken);
-}
-```
-
-A failed call throws `FinanceRequestException` (with the finance status, or none when finance does not answer).
-If an endpoint does not catch it, the client gets 502. Without `AsSystem`, use the client in a request only: outside
-a request, there is no user, and the client refuses.
-
-#### Background work: the system identity
-
-An event consumer, a timer, or a host command has no signed-in user. It asks for the **system identity** explicitly
-(T42):
-
-```csharp
-public sealed class BudgetAlertConsumer(IFinanceClient finance)
-{
-    public async Task Consume(BudgetLimitReached message, CancellationToken cancellationToken)
-    {
-        var budgets = await finance.AsSystem("Alerts.BudgetAlertConsumer")
-            .GetAsync<List<BudgetDto>>("/api/Budget", cancellationToken);
-        // ...
-    }
-}
-```
-
-- The gateway token has `sub` = `hestia-system`, `name` = `system:<caller>`, and the scope `read-only`.
-- For a write, ask for it in code: `AsSystem("<caller>", FinanceAccess.Full)` (scope `full`).
-- The caller name has 1 to 64 letters, digits, `.`, `-`, or `_`. The host logs each system call with it, at Debug level
-  (category `Hestia.Api.Gateway.FinanceClient`).
-- The system client refuses to work inside an HTTP request, also when the request has no user. An endpoint always calls
-  finance as its signed-in user.
-- Module events reach their consumers without the HTTP request that raised them, so a module event consumer can use
-  `AsSystem` too.
-- Finance needs no change: it sees a normal gateway token with a known scope.
+The command prints one line for each account (`Imported the account ...`). It is safe to run it again.
 
 ## Today
 
@@ -287,8 +202,8 @@ logic is in one place, here, and not in the web and Android clients.
   module's items did not load, and `agenda` is null when the Calendar did not answer. `memories` has the journal entries
   of this day in earlier years (`IJournalQueries.OnThisDayAsync`). Both run in their own DI scope: their queries use the
   DbContexts of the modules that the tile providers use at the same time, and one DbContext cannot run two queries at once.
-- **Finance (Money) comes first** (D11). Its tile provider is in the Today module, because finance is a separate
-  service. It reads five finance reports with `IFinanceClient`, as the signed-in user, and never reads the finance
+- **Finance (Money) comes first** (D11). Its tile provider is in the Today module.
+  It reads five finance reports with `IFinanceQueries`, and never reads the finance
   database. The four tiles: spent this month (against a usual month by now, or against last month so far in January),
   left over this month, net worth and its change since last month, and budgets over their limit. The rules are the same
   as the web dashboard (`dashboard-stats.ts`).
@@ -313,7 +228,7 @@ logic is in one place, here, and not in the web and Android clients.
 - **Formatting is the client's job.** A card text has placeholders, for example `{difference} under a usual month by
   now`, and the card's `values` give each one with its type (`Money`, `Count`, `Percent`, `Date`, `Text`). So the
   clients keep their own currency and date formats, and privacy mode hides the amounts.
-- A read-only user can call it (a GET). Finance then gets the `read-only` scope.
+- A read-only user can call it (a GET).
 
 | Setting (`Today` section) | Default | Description |
 | --- | --- | --- |
@@ -334,8 +249,7 @@ module rules (IAlertSource) ──check──> alert store (raise, update, resol
 
 - **Sources.** Each module adds its rules as an `IAlertSource` (`Hestia.Modules.Alerts.Contracts`). A check returns the
   alerts that hold now, and the key prefixes that it looked at completely (`Covered`). Four sources now:
-  - `Money.Finance`, in this module, because finance is a separate service. It reads four finance reports as the
-    **system identity**, read-only (`AsSystem("Alerts.FinanceAlertSource")`, T42): budgets over their limit, no
+  - `Money.Finance`, in this module. It reads four finance reports with `IFinanceQueries`: budgets over their limit, no
     statement import for more than 7 days, accounts whose statements stop before last month, price changes of the last
     45 days, and transactions that no rule sorts. The rules are the same as the web dashboard (`attention.ts`) and the
     Android app (`core/logic/Attention.kt`). They were in the Today module until T15.
@@ -382,10 +296,10 @@ upload ──> files to the volume (by SHA-256) + rows and DocumentAdded (one sa
 **Receipt suggestions (T100).** `GET /api/documents/{id}/suggestions` reads the OCR text with rules (no AI, no network;
 `ReceiptReader`): the store (the first lines), the day of the purchase (the first date that is not in the future; for
 `03/04/2026` the month comes first), and the total (the largest "total" that is not a subtotal, a tax, a saving, or the
-change). It also asks finance, as the signed-in user, for the transactions of the same amount up to 3 days from that
+change). It also asks the Finance module (`IFinanceQueries`) for the transactions of the same amount up to 3 days from that
 day (closest first, at most 5), and finds a warranty ("2 year warranty", "warranty until …"). The clients offer one tap:
 link the transaction, add a transaction with these values, set the expiry, or add a home item. Before the OCR is `Done`,
-every value is null; when finance does not answer, `transactionsComplete` is false.
+every value is null; when the finance query fails, `transactionsComplete` is false.
 
 **Endpoints** (prefix `/api/documents`; a read-only user can call the GET endpoints only):
 
@@ -434,9 +348,8 @@ upload wakes it at once. The status is in the database, so a restart loses no wo
 (`"exact phrase"`, `-word`). The in-memory test database searches the plain text instead.
 
 **Links.** A link has a kind and an id, both text, so later modules (Home inventory, People) can use the same table.
-The first kind is `Money.Transaction`: the host asks finance with the signed-in user whether the transaction exists
-(`POST /api/Transaction/Filter` with the transaction id, a read-only query). It never reads the finance database.
-Finance down: 502. The second kind is `Home.Item` (T22): the host checks the item with the Home module
+The first kind is `Money.Transaction`: the host asks the Finance module whether the transaction exists
+(`IFinanceQueries.TransactionExistsAsync`). It never reads the finance schema. The second kind is `Home.Item` (T22): the host checks the item with the Home module
 (`IHomeQueries`). When an item is deleted, `DocumentItemLinksConsumer` removes its links (with the inbox), and sends
 `DocumentUnlinked` for each one; the documents stay. The third kind is `People.Person` (T93), checked with the People
 module (`IPeopleQueries`); `DocumentPersonLinksConsumer` removes the links when the person is deleted.
@@ -570,7 +483,7 @@ curl -b cookies 'http://localhost:5097/api/tasks?due=overdue'
   completion. Undo again removes the one before.
 
 **Links.** As in Documents: a kind and an id, both text. `Documents.Document` is checked with the Documents module
-(`IDocumentQueries`); `Money.Transaction` is checked with finance as the signed-in user (finance down: 502). When a
+(`IDocumentQueries`); `Money.Transaction` is checked with `IFinanceQueries`. When a
 document is deleted, the consumer `DocumentDeletedConsumer` removes its links (with the inbox); the tasks stay.
 `Home.Item` (T22) is checked with the Home module (`IHomeQueries`): a task with this link is maintenance of the item.
 When an item is deleted, `TaskItemLinksConsumer` removes its links (with the inbox). `People.Person` (T93) is checked
@@ -647,8 +560,8 @@ curl -b cookies -o inventory.csv http://localhost:5097/api/home/items/export.csv
 brand, the model, the serial number, the category, the notes, and the tags, with the web search syntax.
 
 **Links.** As in Documents and Tasks: a kind and an id, both text. The host checks that the thing exists: a document
-with `IDocumentQueries`, a task with `ITaskQueries`, a transaction with finance as the signed-in user (finance down:
-502). Documents and Tasks have the new link kind `Home.Item`, checked with `IHomeQueries`. Each module removes its links
+with `IDocumentQueries`, a task with `ITaskQueries`, a transaction with `IFinanceQueries` (a failed query:
+500). Documents and Tasks have the new link kind `Home.Item`, checked with `IHomeQueries`. Each module removes its links
 when the target is deleted, with the inbox:
 
 - Home (`ItemLinkCleanupConsumer`): `DocumentDeleted` and `TaskDeleted`;
@@ -727,8 +640,7 @@ curl -b cookies -H 'Content-Type: application/json' \
 curl -b cookies -H 'Content-Type: application/json' -d '{"kind":"Coffee"}' http://localhost:5097/api/people/<id>/interactions
 ```
 
-**Links.** The host checks the target with `IDocumentQueries`, `ITaskQueries`, `IHomeQueries`, or finance (as the
-signed-in user; finance down: 502). `PersonLinkCleanupConsumer` removes the links on `DocumentDeleted`, `TaskDeleted`,
+**Links.** The host checks the target with `IDocumentQueries`, `ITaskQueries`, `IHomeQueries`, or `IFinanceQueries`. `PersonLinkCleanupConsumer` removes the links on `DocumentDeleted`, `TaskDeleted`,
 and `ItemDeleted`, with the inbox. Documents and tasks can also link to a person (kind `People.Person`, T93): the person
 page lists them in `linkedFrom`, and `GET /by-link` gives the people of a document or a task from both sides of the link.
 
@@ -809,7 +721,7 @@ newest first, then the entries of the whole day), and `modules` (each module's s
 is positive), and `link` (the web route of the thing).
 
 A source that fails, or does not answer in `Timeline:SourceTimeout` (10 seconds), gives no entries, and its module is
-`Failed`; the others still show. Finance down: Money is `Failed`. A month review that does not load makes Money
+`Failed`; the others still show. A failed finance query: Money is `Failed`. A month review that does not load makes Money
 `Partial`.
 
 
@@ -818,7 +730,7 @@ A source that fails, or does not answer in `Timeline:SourceTimeout` (10 seconds)
 The Search module (T17) is one search across all modules. It keeps no index (D15): each module searches its own data
 through `ISearchSource` (`Hestia.Modules.Search.Contracts`), with the same rules as its own list search, best match
 first. Documents and Journal use their PostgreSQL full-text index; Tasks, Home, and People search the words in their
-fields; Money searches the descriptions of the transactions in finance, as the signed-in user.
+fields; Money searches the descriptions of the transactions with `IFinanceQueries`.
 
 **Endpoint** (it only reads): `GET /api/search?q=&module=&limit=`. `q` has 2 to 200 characters (spaces are made
 single). Without `module`, each module gives its 5 best hits (`limit`, 1 to 50); with `module`, only that module, 20 hits.
@@ -899,7 +811,7 @@ day. A repeat faster than daily is skipped, with the reason. `dryRun: true` only
 
 ## OpenAPI document
 
-The host describes the module endpoints (not the finance paths) at `/openapi/v1.json`, with `/api/Auth/*`
+The host describes the module endpoints (not the Finance controllers, see [Finance](#finance)) at `/openapi/v1.json`, with `/api/Auth/*`
 (`CurrentUserDto` has `username` and `scope`). The Angular and Kotlin clients can generate their models from it. Like every endpoint, it needs a signed-in user, for example the read-only token:
 
 ```bash
@@ -915,62 +827,61 @@ HESTIA_UPDATE_OPENAPI=1 dotnet test
 git add docs/openapi/hestia.json
 ```
 
-## Finance proxy
+## Finance
 
-`Hestia.Api` sits between the frontend's nginx and the finance backend (D6). The code is in `src/Hestia.Api/Gateway/`
-and uses [YARP](https://microsoft.github.io/reverse-proxy/).
+The Finance module (`src/Modules/Finance/`, schema `finance`) was the service PersonalFinanceInsightsBackend. It moved
+into the host as one module. [docs/finance.md](docs/finance.md) describes its API.
 
 ```
-client ──Tailscale HTTPS──> nginx (frontend) ──/api──> hestia-api:8080 ──finance paths──> personal-finance-api:8080
-                                                            └── module paths (/api/sample, ...) stay in the host
+client ──Tailscale HTTPS──> nginx (frontend) ──/api──> hestia-api:8080 (all modules, one database)
 ```
 
-The route table is in configuration, in the section `FinanceProxy` of `appsettings.json`:
+- **Same API.** The endpoints keep their paths and answers: `/api/Accounts`, `/api/Budget`, `/api/Categories`,
+  `/api/CategoryRules`, `/api/FlowRules`, `/api/Reports`, `/api/Tags`, `/api/Transaction`. They are MVC controllers,
+  and they are not in the OpenAPI document of the host.
+- **Internals.** One project keeps the old layers as namespaces (`Finance.Domain`, `Finance.Application`,
+  `Finance.Infrastructure`, `FinanceApi`). The `.Contracts` project has the DTOs, the enums, the events, and
+  `IFinanceQueries`.
+- **Other modules** read finance data only through `IFinanceQueries`: a direct call in the same process. A failed
+  query is an exception. Today, Alerts, Search, and Timeline catch it and mark Money as failed. A link check answers 500.
+- **Sign-in.** The fallback policy of the host protects the controllers, as every endpoint. The read-only token can
+  call the GET endpoints and the actions with `[ReadOnlyQuery]`.
+- **Events.** The module raises its events on its DbContext, with the durable outbox (`finance.EventOutbox`).
+- **Database.** The tables are in the schema `finance` of the Hestia database, with one migration (`InitialCreate`).
+  The nightly Hestia backup holds them.
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `Address` | `http://personal-finance-api:8080` | The finance backend, without a path. Docker: `FINANCE_API_URL` in `.env`. |
-| `Paths` | The finance controllers: `/api/Accounts`, `/api/Budget`, `/api/Categories`, `/api/CategoryRules`, `/api/FlowRules`, `/api/Reports`, `/api/Tags`, `/api/Transaction` | Each prefix matches itself and every path below it, in any letter case. `/api/Auth` is not here: the host signs users in (T03). |
-| `ReadOnlyQueries` | The five finance POST endpoints that only read, for example `/api/Transaction/Filter` | The read-only token can call these (POST, exact path). Finance marks them `[ReadOnlyQuery]` and checks them again. |
-| `SigningKey` | (none) | The private key of the gateway tokens. Required. See [The gateway token for finance](#the-gateway-token-for-finance). |
-| `TokenLifetime` | `00:01:00` | How long a gateway token is valid (10 seconds to 10 minutes). |
-| `ClientTimeout` | `00:00:10` | How long the shared finance client waits for an answer. |
-| `HealthPath` | `/health/ready` | The finance endpoint that `/health/ready` of the host calls. |
-| `HealthTimeout` | `00:00:05` | How long the readiness check waits for finance. |
-| `ActivityTimeout` | `00:01:40` | How long a proxied request can stay idle before the host stops it. |
+### Move the data from the old finance database (one time)
 
-When the finance backend gets a new controller, add its path to `Paths`. When it gets a new read-only POST query, add
-its path to `ReadOnlyQueries` (CI checks this list against finance's `docs/read-only-queries.txt` with
-`scripts/check-finance-read-only-queries.sh`, T44). The host does not start with an invalid `FinanceProxy` section. When the host starts, it
-logs a warning for each module endpoint on a finance path (the module gets these requests, not finance).
+`scripts/migrate-finance-data.sql` copies the rows of the old database (`FinanceDb`, schema `public`) into the schema
+`finance`. It runs in one transaction and stops when a check fails: unknown tables, different columns, data that is
+already in `finance`, or a different row count after the copy. Keep a dump of both databases first.
 
-What the proxy keeps and changes:
+1. Make a dump of both databases (`backup.sh once` in each project).
+2. Stop the old finance API, the frontend, and `hestia-api`.
+3. If the account is not in Hestia yet, import it (see [Sign-in](#move-the-account-from-the-old-finance-database-one-time)).
+4. Start the new `hestia-api` one time. It makes the schema `finance`. Then stop it.
+5. Copy the old tables into the schema `public` of the Hestia database:
 
-- Only a signed-in user reaches finance. Without a session, the host answers 401 and sends nothing to finance.
-- It keeps the method, the path, the query string, the body, the other cookies, and the `Host` header from nginx.
-  It replaces the `Authorization` header with the gateway token, and it removes the session cookie (T03).
-  The response (status, headers, `Set-Cookie`, body) comes back unchanged. The host does not add an error body to a
-  finance response.
-- It sets `X-Forwarded-For` and `X-Forwarded-Proto` to the client address and the scheme that the host found itself.
-  The host believes these headers only from the proxies in `ReverseProxy:TrustedNetworks`, so a client cannot fake them.
-  Finance sees the same client and scheme as before, so its rate limit per address and its `Secure` session cookie still work.
-- A module endpoint takes priority over the proxy on the same path (the finance routes have endpoint order 1000).
-  Module paths never go to finance. Each module uses its own prefix, for example `/api/documents`.
-- If finance does not answer, a proxied request gets 502, and `/health/ready` answers 503.
-  `/health/live` does not check finance, so a finance outage does not restart the host.
+   ```bash
+   docker exec postgres-db pg_dump -U postgres --schema=public --no-owner --no-privileges -d FinanceDb \
+     | sed '/^CREATE SCHEMA public;$/d' > finance.sql
+   docker exec -i hestia-db psql -U postgres -v ON_ERROR_STOP=1 --single-transaction -d Hestia < finance.sql
+   ```
 
-The tests use `FakeFinance` (in `tests/Hestia.Testing`): a small finance stand-in on a real local port, which records
-each request as finance would see it.
+6. Run the script: `docker exec -i hestia-db psql -U postgres -v ON_ERROR_STOP=1 -d Hestia < scripts/migrate-finance-data.sql`.
+   It prints the row count of each table, and drops the old tables from `public`.
+7. Start `hestia-api`, then the frontend (`API_UPSTREAM=http://hestia-api:8080`, network `hestia`).
+8. Check the Money pages. Then remove the old finance project: its containers, its backup job, and RabbitMQ.
+   Delete `finance.sql`: it holds all transactions.
 
 ## Events
 
-Decision D7, built in T04 with [Wolverine](https://wolverinefx.net) (MIT licence). There are two paths. A consumer gets
+Decision D7, built in T04 with [Wolverine](https://wolverinefx.net) (MIT licence). There are two paths, both in process. A consumer gets
 an event in the same way on both, and does not know which path it used.
 
 ```
 module A ──RaiseEvent──> DbContext ──SaveChanges / commit──> post-commit dispatcher ──in process──> consumers
 module B (durable) ──RaiseEvent──> DbContext ──same transaction──> outbox table in its schema ──outbox sender──> consumers
-finance ──outbox (same transaction)──> RabbitMQ exchange "hestia.finance-events" ──queue "hestia.api.finance-events"──> consumers
 ```
 
 **Module events (in process).** A module raises an event on its own DbContext, and saves:
@@ -1018,12 +929,9 @@ the event (Wolverine `InvokeAsync`), and deletes the row when they finished.
 Wolverine's own EF Core outbox is not used: it needs Wolverine's message storage in the database, with its own schema,
 and does not fit one outbox per module schema. It also does not work with the in-memory test database.
 
-**Finance events (RabbitMQ).** The finance service writes each event to its outbox in the same transaction as the change,
-and sends it to the fanout exchange `hestia.finance-events` after the commit. The host binds its queue
-`hestia.api.finance-events` to that exchange and acknowledges a message only after its consumers finish. A consumer that
-fails gets the retries of the host (below), then the message goes to the dead-letter queue. A consumer can get an event
-more than once, so make each consumer idempotent (see below). The events are in `Hestia.Contracts/Finance/FinanceEvents.cs`:
-`TransactionsImported`, `TransactionChanged`, `BudgetLimitReached`, `BalanceRecorded`, and `SubscriptionPriceChanged`.
+**Finance events.** The Finance module uses the durable path. Its events are in
+`Hestia.Modules.Finance.Contracts` (`Events/FinanceEvents.cs`): `TransactionsImported`, `TransactionChanged`,
+`BudgetLimitReached`, `BalanceRecorded`, and `SubscriptionPriceChanged`.
 
 **A consumer** is a Wolverine handler in a module project: a public class whose name ends in `Consumer`, with a public
 `Consume` method that takes the event first. Other parameters come from the service container. The host finds the
@@ -1052,7 +960,6 @@ error queue. The host sets this policy (`Hestia.Api/Events/HestiaEvents.cs`, `Co
   deliveries of one event at the same time: the save that fails on the inbox key tries again and finds the inbox row.
 - **After the last try, and at once for all other errors** (a bug does not go away with a retry), Wolverine moves the
   message to the error queue and logs an error ("... was moved to the error queue"):
-  - finance events (RabbitMQ): the broker's dead-letter queue `wolverine-dead-letter-queue`;
   - module events in memory (local queues): the host has no Wolverine message storage, so the message is dropped after
     the error log;
   - durable module events (the outbox sender, `InvokeAsync`): the sender gets the error, keeps the row, and tries again
@@ -1061,26 +968,16 @@ error queue. The host sets this policy (`Hestia.Api/Events/HestiaEvents.cs`, `Co
   changes data uses the inbox. A test (`ConsumerInboxTests`) checks every consumer method in the modules: it calls
   `TryReceiveAsync`, gives an `AlertTrigger` to the Alerts module, or has `[ChangesNoData("why")]`.
 
-An event from a publisher with an older `Hestia.Contracts` (before 1.1.0) has no `EventId` on the wire. The consumer
-then gets a new id for each delivery, so the inbox cannot see a second delivery of that event. Update the publisher.
-
 Settings (section `Events`):
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `RabbitMq` | empty | The broker, for example `amqp://hestia:secret@rabbitmq:5672`. Docker: `EVENTS_RABBITMQ_URL` in `.env`. Empty: no finance events; the module events still work. |
-| `LogAll` | `false` (`true` in Development) | A debug consumer logs every event (finance and module events) with all its values. The host reads it for each event. Docker: `EVENTS_LOG_ALL`. |
+| `LogAll` | `false` (`true` in Development) | A debug consumer logs every event with all its values. The host reads it for each event. Docker: `EVENTS_LOG_ALL`. |
 | `Outbox:Enabled` | `true` | The outbox sender of durable module events. `false` keeps the events in their outbox (for tests and diagnostics). Read at start. |
 | `Outbox:PollInterval` | `00:00:05` | How often the sender reads the outboxes without a commit signal. |
 | `Outbox:RetryDelay` | `00:00:05` | The wait after the first failed delivery of an event. It doubles after each failure, up to 10 minutes (a longer value stays as it is). |
 | `Outbox:MaxAttempts` | `10` | After this many failed deliveries, the sender keeps the row and stops. |
 | `Outbox:WarnAfter` | `00:10:00` | The readiness check `events-outbox` is Degraded when an outbox row is older than this (T37). |
-| `Broker:StartTimeout` | `00:00:05` | How long the start waits for the broker. Then the host starts without it, and connects later (T37). |
-| `Broker:ReconnectInterval` | `00:00:15` | How often the host tries the broker again, and starts a listener that does not run (T37). |
-| `Broker:AlertAfter` | `00:30:00` | After this time without a broker connection, Today shows the alert `system.broker-down` (T80). |
-
-The broker runs in the finance project (its `events` profile), on the network `finance`. Until a module consumes a
-finance event, the host takes it from the queue and drops it (or logs it, with `LogAll`).
 
 ### Pre-generated handler code (T39)
 
@@ -1102,21 +999,10 @@ time (`TypeLoadMode.Dynamic`). `new HestiaApiFactory(recordEvents: false)` is a 
 
 ### Event health (T37)
 
-**The broker is down when the host starts.** The host waits `Broker:StartTimeout` (5 seconds) for the broker, then
-starts without the finance events and logs the error. Finance keeps its events in its outbox meanwhile. The
-reconnector (`Hestia.Api/Events/BrokerConnection.cs`, `BrokerReconnector`) tries the broker every
-`Broker:ReconnectInterval` (15 seconds). When the broker answers, it declares the exchange, the queue, and the binding,
-and starts the listener. No restart is necessary. It logs `Events: the RabbitMQ broker is not reachable` once, and
-`Events: connected to the RabbitMQ broker after the start of the host` when it connects.
-
-**The broker stops later.** The RabbitMQ client recovers the connection itself when the broker is back, and Wolverine
-rebuilds its channels. The messages stay in the queue of the host, and finance keeps new events in its outbox.
-
-**Readiness checks.** Both are **Degraded**, never Unhealthy, so `/health/ready` stays 200 and the apps still work:
+**Readiness check.** It is **Degraded**, never Unhealthy, so `/health/ready` stays 200 and the apps still work:
 
 | Check | Degraded when |
 | --- | --- |
-| `events-broker` | The host has no connection to the broker, or its listener for the finance events does not run. Healthy when `RabbitMq` is empty. |
 | `events-outbox` | A durable module outbox has a row that failed `Outbox:MaxAttempts` times, or a row older than `Outbox:WarnAfter`. The log line of the check names each schema and its counts. |
 
 **Stuck outbox rows: `retry-outbox`.** The command gives the rows that failed `Outbox:MaxAttempts` times a new start
@@ -1138,46 +1024,27 @@ alerts of the module `System` (alert source `System.Health`, place 900: after th
 | Alert key | Severity | When | It goes when |
 | --- | --- | --- | --- |
 | `system.outbox-stuck.<schema>` | Bad | The outbox of a module has rows that failed `Outbox:MaxAttempts` times. The text has the count and the `retry-outbox <schema>` command. | No row of that outbox is at `Outbox:MaxAttempts` (for example after `retry-outbox`). |
-| `system.broker-down` | Warning | The host has had no working connection to the broker for more than `Broker:AlertAfter` (30 minutes). The text has the day when the outage started. | The connection is back. |
 
-- The reconnector reports the state of the connection after each of its checks (every `Broker:ReconnectInterval`).
-  The time of the outage is in memory. After a restart of the host, the 30 minutes start again; an open alert stays
-  until the connection is back.
 - An outbox row that is only old (`Outbox:WarnAfter`) gives no alert: the readiness check `events-outbox` reports it.
 - The alerts have no link. The clients show them with a generic icon.
-
-### The contracts package
-
-The finance service uses the events from the NuGet package `Hestia.Contracts`, on GitHub Packages
-(`https://nuget.pkg.github.com/guibilar/index.json`). The CI job `contracts-package` publishes it:
-
-- On `main`: the version in `src/Hestia.Contracts/Hestia.Contracts.csproj` (`VersionPrefix`), once. A version that exists is skipped.
-- On a pull request that changes `src/Hestia.Contracts`: a prerelease, `<version>-pr.<number>.<run>`, for a finance
-  pull request that needs the new contracts before this one merges. Every push to such a pull request publishes one
-  (T51), also a push that does not touch the contracts; the job writes the version as a notice.
-
-When you change a contract, increase `VersionPrefix`, and follow the rules in `IIntegrationEvent`: add a property with a
-default value, or make a new event type. `Hestia.Contracts` must not reference other packages or projects (the
-architecture tests check this).
 
 ## Test
 
 ```bash
 dotnet test                                     # in-memory database (fast)
-HESTIA_TEST_POSTGRES=container HESTIA_TEST_RABBITMQ=container dotnet test   # PostgreSQL and RabbitMQ in Docker (Testcontainers)
+HESTIA_TEST_POSTGRES=container dotnet test      # PostgreSQL in Docker (Testcontainers)
 ```
 
 `HESTIA_TEST_POSTGRES` can also be the connection string of a PostgreSQL server that you run yourself.
 The OCR tests of the Documents module run the real programs when `ocrmypdf`, `pdftotext`, and `tesseract` are on the
 `PATH` (CI installs them); else they are skipped. The other Documents tests use a fake OCR.
-Each test host gets its own database, and the tests delete it at the end. `HESTIA_TEST_RABBITMQ` can also be the
-`amqp://` address of a broker that you run yourself. Without it, the RabbitMQ tests are skipped.
+Each test host gets its own database, and the tests delete it at the end.
 Each `HestiaApiFactory` records the events that reach its consumers, for every event type (`factory.Events`).
 `factory.Restarted(settings)` makes a new host on the same database, to test a restart (T38).
 Each `HestiaApiFactory` signs every request in as a test user with full access (`TestSignIn`), so module tests do not
 sign in. The header `X-Test-Read-Only` makes a request read-only. `new HestiaApiFactory(signedIn: false)` uses the real
-sign-in (see `tests/Hestia.Modules.Identity.Tests`). `FakeFinance` records the requests that reach finance, and
-`GatewayToken.Read(request)` checks their gateway token as finance does.
+sign-in (see `tests/Hestia.Modules.Identity.Tests`). `FakeFinance` stands in for `IFinanceQueries` in the tests of
+the other modules: it records each query as a request (method, path, body), and answers what the test gives it.
 
 CI also runs these checks:
 
@@ -1240,28 +1107,23 @@ dotnet ef migrations add <Name> \
 `docker-compose.yml` starts the host (`hestia-api`), its PostgreSQL (`hestia-db`, database `Hestia`), and the `backup` service ([Backups](#backups)).
 The document files are in the volume `hestia_documents` (T11). The image has the OCR programs (ocrmypdf, Tesseract with
 English, pdftotext, and the HEIF tools).
-The host joins the external network `finance`, which the finance backend's compose project makes.
-Start the finance project first. The host reaches finance there as `http://personal-finance-api:8080`.
+The project makes the network `hestia`. The frontend's compose project joins it, so start this project first.
 
 ```bash
-cp .env.example .env          # set POSTGRES_PASSWORD and GATEWAY_SIGNING_KEY
+cp .env.example .env          # set POSTGRES_PASSWORD
 docker compose up -d --build
 curl http://localhost:5097/health/ready
 HESTIA_USERNAME=... HESTIA_PASSWORD=... docker/smoke-test.sh http://localhost:5097
 ```
 
 The clients reach the host through the frontend's nginx: `API_UPSTREAM=http://hestia-api:8080` in the frontend's
-`.env`. From T03, the host signs users in, and finance (auth mode `Gateway`) accepts only requests from the host.
-To go back to finance alone: remove `API_UPSTREAM` from the frontend's `.env`, set `Auth__Mode` back to `Cookie` in
-finance (see its README), and restart both (`docker compose up -d`).
+`.env` (the default).
 
 `docker/smoke-test.sh` checks a running host end to end: the health checks, sign-in, the session cookie, a module call,
 a finance call, sign-out, and 401 without a session. The account comes from `HESTIA_USERNAME` and `HESTIA_PASSWORD`.
 
-CI does the same with a small nginx stand-in for finance (`docker/ci/finance-stub.conf`). It runs the smoke test, and
-checks that a finance path reaches finance with its query string, `Host`, `X-Forwarded-Proto`, the other cookies, and a
-gateway token, without the session cookie. It also starts a RabbitMQ broker on `finance`, and checks that a module event
-reaches its consumer and that the host's queue is bound to the finance exchange.
+CI does the same. It runs the smoke test, checks that the Finance module answers, and checks that a module event
+reaches its consumer.
 
 ### Backups
 
@@ -1290,9 +1152,9 @@ container as unhealthy. `docker compose logs backup` tells you why.
 To keep the dumps in a folder on this machine, not in the volume, set `BACKUP_DIR=./backups` in `.env`. Also set
 `BACKUP_UID` and `BACKUP_GID` to your user (`id -u` and `id -g`), so the dumps belong to you.
 
-**The dumps are sensitive.** Each dump is the whole database. After T03, it also holds the password hash and the
+**The dumps are sensitive.** Each dump is the whole database: the financial history, the password hash, and the
 session data. A backup on the same disk does not survive a disk failure. Copy the dumps to a different place, and
-encrypt the copy. The finance backend README shows a way with `age`.
+encrypt the copy, for example with [age](https://age-encryption.org) (`age -r <public key> -o <file>.age <file>`).
 
 ```bash
 docker compose exec backup backup.sh once      # make an extra dump now
@@ -1313,10 +1175,6 @@ The file has no secrets. Hestia.Api reads it (`Backups:StatusPath`, `/status` in
   (`Backups:MaxAge`), the newest restore check failed, or it is older than 3 days (`Backups:VerifyMaxAge`);
 - the same problems are System alerts on Today and in `GET /api/alerts`: `system.backup.<name>` and
   `system.restore-check.<name>` (Bad). The phone notifies them like the other alerts.
-
-**Finance backups too.** The finance backup service writes `finance.json` in the same way (finance `backups/status/`).
-Set `FINANCE_BACKUP_STATUS_DIR` in this `.env` to that folder, for example
-`FINANCE_BACKUP_STATUS_DIR=/opt/finance/backend/backups/status`, and the host checks both sets.
 
 #### Restore a backup
 

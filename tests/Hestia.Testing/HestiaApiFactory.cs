@@ -1,7 +1,9 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Finance.Infrastructure.Persistence;
 using Hestia.Api.Events;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Platform.Modules;
 using Hestia.Platform.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -21,7 +23,8 @@ namespace Hestia.Testing;
 /// Runs the real host, with all modules, against a private database: in-memory by default, or a database
 /// on the PostgreSQL server that <see cref="TestDatabase"/> picked, migrated by the host on start (as in Docker).
 /// Requests are signed in as <see cref="TestSignIn"/> unless <paramref name="signedIn"/> is false: then the real
-/// sign-in of the Identity module is in charge. The gateway signing key is <see cref="TestGatewayKey"/>.
+/// sign-in of the Identity module is in charge. With the settings of a <see cref="FakeFinance"/>, the other modules
+/// read the fake in place of the Finance module.
 /// <para>By default, a test consumer records every event (<see cref="Events"/>), and Wolverine compiles the handlers at
 /// run time (they include the test consumer). With <paramref name="recordEvents"/> false, the host has the consumers of
 /// the real host only, and loads the pre-generated handler code (T39).</para>
@@ -85,7 +88,6 @@ public class HestiaApiFactory(
             // The in-memory provider has no migrations.
             builder.UseSetting("Database:MigrateOnStartup", "false");
         }
-        builder.UseSetting("FinanceProxy:SigningKey", TestGatewayKey.SigningKey);
         // The test host runs in Development: no development account (a test makes the accounts that it needs).
         builder.UseSetting("Identity:InitialUser:Username", "");
         builder.UseSetting("Identity:InitialUser:Password", "");
@@ -113,12 +115,26 @@ public class HestiaApiFactory(
             {
                 TestSignIn.Register(services);
             }
+            if (FakeFinance.For(settings) is { } finance)
+            {
+                services.RemoveAll<IFinanceQueries>();
+                services.AddSingleton<IFinanceQueries>(finance);
+            }
             configureServices?.Invoke(services);
         });
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
     {
+        if (TestDatabase.PostgresServer is null)
+        {
+            // What the finance migration inserts on PostgreSQL (the default accounts and categories), in place before the
+            // host starts: the rules that the Finance module stores on start use them. A second host on the same
+            // database finds it created already.
+            using var finance = new FinanceDbContext(new DbContextOptionsBuilder<FinanceDbContext>()
+                .UseInMemoryDatabase($"{_databaseName}_{FinanceDbContext.SchemaName}", _inMemoryRoot).Options);
+            finance.Database.EnsureCreated();
+        }
         var host = base.CreateHost(builder);
         _createdDatabase = TestDatabase.PostgresServer is not null;
         return host;

@@ -39,10 +39,10 @@ public class AuthTests
             .ToList();
         Assert.Equal(["/api/Auth/login", "/api/Auth/logout", "/health/live", "/health/ready"], anonymous);
 
-        // The other endpoints (modules and the finance proxy) answer 401 without a session. Authorization runs before
-        // the route values or the body are checked, and before the proxy sends anything to finance.
+        // The other endpoints (the finance controllers included) answer 401 without a session. Authorization runs
+        // before the route values or the body are checked.
         var others = endpoints.Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is null).ToList();
-        Assert.Contains(others, e => e.RoutePattern.RawText!.StartsWith("/api/Accounts", StringComparison.Ordinal));
+        Assert.Contains(others, e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/Accounts", StringComparison.Ordinal));
         foreach (var endpoint in others)
         {
             var path = "/" + string.Join('/', endpoint.RoutePattern.PathSegments.Select(segment =>
@@ -113,21 +113,15 @@ public class AuthTests
     }
 
     [Fact]
-    public async Task SignedIn_FinanceRequests_ReachFinance_WithAGatewayToken_AndWithoutTheSessionCookie()
+    public async Task TheFinanceEndpoints_NeedTheSameSignIn()
     {
-        await using var finance = await FakeFinance.StartAsync();
-        await using var factory = await WithAccountAsync(finance.HostSettings());
+        await using var factory = await WithAccountAsync();
         var client = factory.CreateClient();
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/Accounts")).StatusCode);
-        Assert.Empty(finance.Requests);
 
         await LoginAsync(client);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/Accounts")).StatusCode);
-
-        var received = Assert.Single(finance.Requests);
-        Assert.StartsWith("Bearer ey", received.Header("Authorization"));
-        Assert.Null(received.Header("Cookie"));
     }
 
     [Fact]

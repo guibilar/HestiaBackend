@@ -144,7 +144,7 @@ public class ReceiptTests
 
         // Finance gets the days around the receipt.
         var filter = JsonDocument.Parse(finance.Requests.Last(r => r.Target == "/api/Transaction/Filter").Body).RootElement;
-        Assert.Equal(("2026-09-30T00:00:00", "2026-10-06T00:00:00"),
+        Assert.Equal(("2026-09-30T00:00:00Z", "2026-10-06T00:00:00Z"),
             (filter.GetProperty("startDate").GetString(), filter.GetProperty("endDate").GetString()));
     }
 

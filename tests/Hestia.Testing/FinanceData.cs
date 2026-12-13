@@ -137,11 +137,6 @@ public sealed class FinanceData
     /// <summary>The <see cref="FakeFinance.Respond"/> function: the answer of the path, or 404.</summary>
     public async Task RespondAsync(HttpContext context)
     {
-        if (context.Request.Path == "/health/ready")
-        {
-            await context.Response.WriteAsync("Healthy");
-            return;
-        }
         var key = $"{context.Request.Method} {context.Request.Path}";
         if (Failures.TryGetValue(key, out var status))
         {
@@ -157,7 +152,7 @@ public sealed class FinanceData
         await context.Response.WriteAsync(JsonSerializer.Serialize(answer, Json));
     }
 
-    /// <summary>The finance paths that the Today tiles read, as the signed-in user.</summary>
+    /// <summary>The finance paths that the Today tiles read.</summary>
     public static readonly string[] TilePaths =
     [
         "GET /api/Reports/current-month-categorized-graph",
@@ -167,7 +162,7 @@ public sealed class FinanceData
         "POST /api/Budget/Filter"
     ];
 
-    /// <summary>The finance paths that the finance alert rules read, as the system identity (T15).</summary>
+    /// <summary>The finance paths that the finance alert rules read (T15).</summary>
     public static readonly string[] AlertPaths =
     [
         "POST /api/Budget/Filter",
@@ -178,15 +173,4 @@ public sealed class FinanceData
 
     /// <summary>All finance paths of the Today screen: the tiles and the alerts.</summary>
     public static readonly string[] Paths = TilePaths.Union(AlertPaths).ToArray();
-
-    /// <summary>The subject of the system identity in the gateway token (T42).</summary>
-    public const string SystemSubject = "hestia-system";
-
-    /// <summary>The finance requests of background code (the system identity, T42), for example the alert checks.</summary>
-    public static IReadOnlyList<FinanceRequest> SystemRequests(FakeFinance finance) =>
-        finance.Requests.Where(request => GatewayToken.SubjectOf(request) == SystemSubject).ToList();
-
-    /// <summary>The finance requests of signed-in users.</summary>
-    public static IReadOnlyList<FinanceRequest> UserRequests(FakeFinance finance) =>
-        finance.Requests.Where(request => GatewayToken.SubjectOf(request) != SystemSubject).ToList();
 }

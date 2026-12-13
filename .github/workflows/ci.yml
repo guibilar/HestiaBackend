@@ -36,10 +36,6 @@ jobs:
       - name: Migrations match the model (each module)
         run: sh scripts/check-migrations.sh
 
-      # T44: the finance read-only queries (finance docs/read-only-queries.txt) match FinanceProxy:ReadOnlyQueries.
-      - name: Finance read-only queries match FinanceProxy:ReadOnlyQueries
-        run: scripts/check-finance-read-only-queries.sh
-
       # T11: the OCR programs of the host image, so the Documents tests run the real OCR on the sample files.
       - name: OCR programs (ocrmypdf, Tesseract, pdftotext)
         run: |
@@ -57,68 +53,15 @@ jobs:
         if: always() && steps.tests-in-memory.outcome != 'skipped'
         run: python3 scripts/test-annotations.py in-memory TestResults/in-memory
 
-      # The tests start PostgreSQL and RabbitMQ themselves in Docker (Testcontainers) and remove them afterwards.
-      - name: Tests (PostgreSQL migrated from scratch, RabbitMQ)
+      # The tests start PostgreSQL themselves in Docker (Testcontainers) and remove it afterwards.
+      - name: Tests (PostgreSQL migrated from scratch)
         id: tests-postgres
         run: dotnet test --no-build --results-directory TestResults/postgres --report-xunit-trx
         env:
           HESTIA_TEST_POSTGRES: container
-          HESTIA_TEST_RABBITMQ: container
-      - name: Test results (PostgreSQL, RabbitMQ)
+      - name: Test results (PostgreSQL)
         if: always() && steps.tests-postgres.outcome != 'skipped'
         run: python3 scripts/test-annotations.py postgres TestResults/postgres
-
-  # Publishes Hestia.Contracts to GitHub Packages, for the finance backend (T04).
-  # main: the version in the project file (once: a version that exists is skipped).
-  # A pull request from this repository that changes the contracts: a prerelease, <version>-pr.<number>.<run>.
-  contracts-package:
-    needs: build-and-test
-    if: >-
-      github.event_name == 'push' ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       github.actor != 'dependabot[bot]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - name: Decide the version
-        id: version
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            if git diff --quiet "origin/$GITHUB_BASE_REF...$HEAD_SHA" -- src/Hestia.Contracts; then
-              echo "The pull request does not change the contracts: nothing to publish."
-              echo "publish=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            # T51: every push to a pull request that changes the contracts gets its own prerelease, also a push that
-            # only fixes the build, so a session never needs a dummy change.
-            echo "suffix=pr.${{ github.event.number }}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
-          fi
-          echo "publish=true" >> "$GITHUB_OUTPUT"
-      - name: Pack
-        if: steps.version.outputs.publish == 'true'
-        run: >
-          dotnet pack src/Hestia.Contracts -c Release -o packages
-          ${{ steps.version.outputs.suffix && format('--version-suffix {0}', steps.version.outputs.suffix) || '' }}
-      - name: Publish to GitHub Packages
-        if: steps.version.outputs.publish == 'true'
-        run: |
-          ls packages
-          echo "::notice title=Hestia.Contracts::Published $(ls packages/*.nupkg | xargs -n1 basename | sed -e 's/^Hestia.Contracts.//' -e 's/.nupkg$//') (use this version in finance)"
-          dotnet nuget push "packages/*.nupkg" \
-            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
-            --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate
 
   docker:
     runs-on: ubuntu-latest
@@ -126,7 +69,6 @@ jobs:
     # What .env provides on the server.
     env:
       POSTGRES_PASSWORD: ci-database-password
-      EVENTS_RABBITMQ_URL: amqp://hestia:ci-rabbitmq-password@rabbitmq:5672
       HESTIA_USERNAME: ci
       HESTIA_PASSWORD: ci-password-long-enough
     # T45: each step through scripts/ci-step.sh: a failed step writes its last lines as an annotation.
@@ -135,23 +77,9 @@ jobs:
         shell: bash scripts/ci-step.sh {0}
     steps:
       - uses: actions/checkout@v7
-      # T03: the key pair of the gateway tokens, as in the README ("Sign-in"). New for each run.
-      - name: The gateway signing key
-        run: |
-          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/gateway.key"
-          echo "GATEWAY_SIGNING_KEY=$(openssl pkcs8 -topk8 -nocrypt -in "$RUNNER_TEMP/gateway.key" -outform DER | base64 -w0)" >> "$GITHUB_ENV"
-          rm "$RUNNER_TEMP/gateway.key"
-      # On the server, the finance project makes this network.
-      - name: The shared "finance" network
-        run: docker network create finance
-      # On the server, the finance project runs the finance backend under this name. Here, a small nginx echo.
-      - name: A stand-in for the finance backend
-        run: >
-          docker run -d --name personal-finance-api --network finance
-          -v "$PWD/docker/ci/finance-stub.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
       - name: Build and start the stack (host, PostgreSQL, and backup, as deployed)
         run: docker compose up -d --build --wait
-      - name: /health/ready answers 200 (the databases and finance answer)
+      - name: /health/ready answers 200 (the database answers)
         run: |
           for i in $(seq 1 60); do curl -sf http://localhost:5097/health/ready && exit 0; sleep 1; done
           exit 1
@@ -160,13 +88,13 @@ jobs:
         run: |
           body=$(curl -sf http://localhost:5097/health/ready)
           echo "$body"
-          # Healthy, or Degraded when a check that can only warn does (for example the broker, T37).
+          # Healthy, or Degraded when a check that can only warn does.
           echo "$body" | jq -e '.status == "Healthy" or .status == "Degraded"'
-          echo "$body" | jq -e '[.checks[] | select(.name == "database" or .name == "finance" or .name == "documents-storage")
-            | .status] == ["Healthy", "Healthy", "Healthy"]'
+          echo "$body" | jq -e '[.checks[] | select(.name == "database" or .name == "documents-storage")
+            | .status] == ["Healthy", "Healthy"]'
           echo "$body" | jq -e 'all(.checks[]; keys == ["name", "status"])'
           echo "$body" | jq -e 'keys == ["checks", "status"]'
-      # T03: health, sign-in, the session cookie, a module, finance (the stub), sign-out, and 401 without a session.
+      # T03: health, sign-in, the session cookie, a module, the Finance module, sign-out, and 401 without a session.
       - name: Smoke test (docker/smoke-test.sh)
         run: docker/smoke-test.sh http://localhost:5097
       - name: Sign in (a session cookie for the next steps)
@@ -176,34 +104,19 @@ jobs:
             | grep -i '^set-cookie: finance_session=' | sed -E 's/^[^:]*: ([^;]*);.*/\1/I')
           test -n "$session"
           echo "SESSION_COOKIE=$session" >> "$GITHUB_ENV"
-      - name: Finance paths go through the host to finance, with a gateway token and without the session cookie
+      # The Finance module runs in the host: its schema is migrated with the other modules.
+      - name: The Finance module answers in the host
         run: |
-          body=$(curl -sf -H 'Host: hestia.example.ts.net' -H 'X-Forwarded-Proto: https' -H "Cookie: $SESSION_COOKIE; theme=dark" \
-            'http://localhost:5097/api/Transaction?categoryId=4&startDate=2026-10-01')
-          echo "$body" | jq 'del(.authorization)'
-          echo "$body" | jq -e '.stub == "finance"
-            and .path == "/api/Transaction?categoryId=4&startDate=2026-10-01"
-            and .host == "hestia.example.ts.net"
-            and .forwardedProto == "https"
-            and .cookie == "theme=dark"
-            and (.authorization | startswith("Bearer "))'
-          # The claims of the token (the tests check the signature as finance does).
-          payload=$(echo "$body" | jq -r '.authorization | ltrimstr("Bearer ") | split(".")[1] | gsub("-"; "+") | gsub("_"; "/")')
-          while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="$payload="; done
-          echo "$payload" | base64 -d | jq -e '.iss == "hestia-api" and .aud == "finance" and .name == "ci"
-            and .scope == "full" and (.exp - .iat) == 60'
-      - name: Module paths stay in the host
-        run: |
-          body=$(curl -sf -H "Cookie: $SESSION_COOKIE" http://localhost:5097/api/sample/items)
-          echo "$body"
-          echo "$body" | jq -e 'has("stub") | not'
-      # T08: the Today cards. The stub answers every finance report with its echo, so the account list does not
-      # load and the Money module is "Partial"; the four tiles are there. The host found its time zone (Hestia__TimeZone, T85).
+          curl -sf -H "Cookie: $SESSION_COOKIE" http://localhost:5097/api/Accounts | jq -e '. == []'
+          curl -sf -H "Cookie: $SESSION_COOKIE" http://localhost:5097/api/Categories | jq -e 'type == "array"'
+          curl -sf -H "Cookie: $SESSION_COOKIE" 'http://localhost:5097/api/Transaction?page=1&pageSize=5' | jq -e '.totalCount == 0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5097/api/Accounts)" = 401
+      # T08: the Today cards. The Money tiles come first. The host found its time zone (Hestia__TimeZone, T85).
       - name: Today answers with the Money cards first
         run: |
           body=$(curl -sf -H "Cookie: $SESSION_COOKIE" http://localhost:5097/api/today)
           echo "$body" | jq -c '{date, modules, tiles: [.cards[] | select(.type == "Tile") | .id]}'
-          echo "$body" | jq -e '.modules[0].module == "Money" and .modules[0].status == "Partial"
+          echo "$body" | jq -e '.modules[0].module == "Money"
             and ([.cards[] | select(.type == "Tile" and .module == "Money") | .id] == ["money.spent-this-month", "money.left-over-this-month", "money.net-worth", "money.budgets"])'
           # Other modules show their tiles after Money (T19: Tasks).
           echo "$body" | jq -e '[.cards[] | select(.type == "Tile") | .module] | .[0:4] == ["Money", "Money", "Money", "Money"]'
@@ -378,61 +291,6 @@ jobs:
           done
           echo "$body"
           exit 1
-      # T37: the host started without the broker, and all steps above ran without it. /health/ready stays 200, with
-      # the events-broker check Degraded.
-      - name: Without the broker, the host works and /health/ready is Degraded
-        run: |
-          body=$(curl -s http://localhost:5097/health/ready)
-          echo "$body"
-          echo "$body" | grep -q Degraded
-          for i in $(seq 1 30); do
-            # Into a file first: with pipefail, "grep -q" in a pipe can fail the step (SIGPIPE).
-            docker logs hestia-api > host.log 2>&1
-            grep -q "RabbitMQ broker is not reachable" host.log && exit 0
-            sleep 1
-          done
-          grep -i -E "rabbit|broker|events:" host.log | tail -20
-          exit 1
-      # On the server, the finance project runs the broker (its "events" profile) under this name. T37: it starts after
-      # the host, as a broker that comes back.
-      - name: The RabbitMQ broker for the finance events
-        run: |
-          docker run -d --name rabbitmq --network finance \
-            -e RABBITMQ_DEFAULT_USER=hestia -e RABBITMQ_DEFAULT_PASS=ci-rabbitmq-password rabbitmq:4-alpine
-          # Wait for the server before any CLI call: a CLI that runs first makes the Erlang cookie file as root,
-          # and the server then cannot read it.
-          for i in $(seq 1 60); do
-            docker logs rabbitmq > rabbitmq.log 2>&1
-            grep -q "Server startup complete" rabbitmq.log && exit 0
-            sleep 2
-          done
-          tail -40 rabbitmq.log
-          exit 1
-      # T37: the host connects without a restart, declares its queue, and listens to it again.
-      - name: The host connects when the broker is back (no restart)
-        run: |
-          healthy() {
-            body=$(curl -s http://localhost:5097/health/ready)
-            [[ "$body" == "Healthy" || "$body" == '{"status":"Healthy"'* ]]
-          }
-          for i in $(seq 1 90); do healthy && break; sleep 1; done
-          curl -s http://localhost:5097/health/ready; echo
-          docker logs hestia-api > host.log 2>&1
-          grep -i -E "rabbit|broker|events:" host.log | tail -20
-          healthy
-          grep -q "connected to the RabbitMQ broker after the start of the host" host.log
-          consumers=$(docker exec rabbitmq rabbitmqctl -q list_consumers queue_name)
-          echo "$consumers"
-          grep -q '^hestia.api.finance-events' <<< "$consumers"
-      - name: The host listens for the finance events (queue bound to the exchange)
-        run: |
-          for i in $(seq 1 30); do
-            docker exec rabbitmq rabbitmqctl -q list_bindings source_name destination_name \
-              | grep -P '^hestia\.finance-events\thestia\.api\.finance-events$' && exit 0
-            sleep 1
-          done
-          docker exec rabbitmq rabbitmqctl list_bindings
-          exit 1
       - name: The host runs as a non-root user
         run: test "$(docker exec hestia-api id -u)" != 0
       # T24: the backup container wrote a dump at start; a new dump restores into an empty database and with docker/restore.sh.
@@ -443,12 +301,8 @@ jobs:
         shell: bash
         run: |
           docker compose logs
-          docker logs personal-finance-api || true
-          docker logs rabbitmq 2>&1 | tail -50 || true
           # T45: the last lines of the host as an annotation.
           echo "::error title=hestia-api log (last 30 lines)::$(docker logs --tail 30 hestia-api 2>&1 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')"
       - name: Stop the stack
         if: always()
-        run: |
-          docker compose down -v
-          docker rm -f personal-finance-api rabbitmq
+        run: docker compose down -v

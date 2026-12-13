@@ -1,21 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Contracts shared with other processes: the finance events (T04) and, later, the Today cards (T08).
-       CI publishes this project as a NuGet package to GitHub Packages, for the finance backend.
+  <!-- The base contract of all events (IIntegrationEvent). Each module keeps its own events in its .Contracts project.
        Keep it free of ASP.NET Core, EF Core, and messaging packages: the architecture tests check this. -->
   <PropertyGroup>
-    <IsPackable>true</IsPackable>
-    <PackageId>Hestia.Contracts</PackageId>
-    <!-- Change the version when a contract changes. CI publishes it from main once (see the README).
-         A pull request publishes a prerelease of it (<version>-pr.<number>.<run>) when it changes this project. -->
-    <VersionPrefix>1.1.0</VersionPrefix>
-    <Authors>guibilar</Authors>
-    <Description>Event and DTO contracts that Hestia shares with other services, for example the finance events.</Description>
-    <RepositoryUrl>https://github.com/guibilar/HestiaBackend</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-    <!-- The XML comments go into the package, so the finance code sees them. Not every member has one. -->
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
 </Project>

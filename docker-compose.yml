@@ -1,5 +1,5 @@
 # Copy .env.example to .env and set the password before `docker compose up --build`.
-# Start the finance project first: it makes the "finance" network that this project joins.
+# This project makes the "hestia" network. The frontend project joins it.
 
 # Docker keeps container logs forever by default; cap each service at 3 files of 10 MB.
 x-logging: &logging
@@ -13,27 +13,21 @@ services:
     build: .
     container_name: hestia-api
     # Clients reach the host only through the frontend (nginx behind Tailscale HTTPS), over the
-    # "finance" network, as http://hestia-api:8080. The port stays open on this machine alone, for curl and debugging.
+    # "hestia" network, as http://hestia-api:8080. The port stays open on this machine alone, for curl and debugging.
     ports:
       - "127.0.0.1:5097:8080"
     networks:
       - default
-      - finance
+      - hestia
     environment:
       ConnectionStrings__Hestia: "Host=hestia-db;Port=5432;Database=${POSTGRES_DB:-Hestia};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       Database__MigrateOnStartup: "true"
-      # The finance backend (T02: the host proxies the finance paths to it). Its container name on "finance".
-      FinanceProxy__Address: ${FINANCE_API_URL:-http://personal-finance-api:8080}
-      # T85: which day it is for all modules (Today, Alerts, Tasks, Home, People). Use the same zone as
-      # finance (its Reports:TimeZone), so "this month" matches. A module can override it with <Module>__TimeZone.
+      # T85: which day it is for all modules (Today, Alerts, Tasks, Home, People, and the
+      # Finance reports). A module can override it with <Module>__TimeZone.
       Hestia__TimeZone: ${TZ:-America/Toronto}
-      # T04: the RabbitMQ broker of the finance project (on "finance"), for the finance events. Empty: no finance events.
-      Events__RabbitMq: ${EVENTS_RABBITMQ_URL:-}
       # T04: a debug consumer logs every event. For a check, not for every day.
       Events__LogAll: ${EVENTS_LOG_ALL:-false}
-      # T03: the private key that signs the gateway token of each finance request (see "Sign-in" in the README).
-      FinanceProxy__SigningKey: "${GATEWAY_SIGNING_KEY:?Set GATEWAY_SIGNING_KEY in .env (see Sign-in in the README)}"
-      # T03: optional. An account that the host makes when it starts (or import the finance account once).
+      # T03: optional. An account that the host makes when it starts (or import the old finance account once).
       Identity__InitialUser__Username: "${HESTIA_USERNAME:-}"
       Identity__InitialUser__Password: "${HESTIA_PASSWORD:-}"
       Identity__InitialUser__ResetPassword: "${HESTIA_RESET_PASSWORD:-false}"
@@ -54,17 +48,14 @@ services:
       Inbox__Mail__AllowedSenders: ${INBOX_MAIL_ALLOWED_SENDERS:-}
     volumes:
       - hestia_documents:/data/documents
-      # T99: the status of the Hestia backups (backup.sh writes it), and of the finance backups: set
-      # FINANCE_BACKUP_STATUS_DIR to the status folder of finance (<finance folder>/backups/status). Without it, the
-      # same volume is mounted twice, and the host checks the Hestia backups only.
+      # T99: the status of the Hestia backups (backup.sh writes it). The dumps hold the Finance data too.
       - hestia_backup_status:/status/hestia:ro
-      - ${FINANCE_BACKUP_STATUS_DIR:-hestia_backup_status}:/status/finance:ro
     depends_on:
       hestia-db:
         condition: service_healthy
     restart: unless-stopped
     logging: *logging
-    # The image has no curl: bash asks /health/live itself (the process answers; no database or finance needed).
+    # The image has no curl: bash asks /health/live itself (the process answers; no database needed).
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
       interval: 30s
@@ -85,7 +76,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    # The finance PostgreSQL uses 127.0.0.1:5432 on the same machine; this one uses 5433.
+    # 5433 on this machine, so a local PostgreSQL can keep 5432.
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
@@ -136,10 +127,9 @@ services:
       start_interval: 5s
 
 networks:
-  # Made by the finance backend's compose project. The database stays on this project's default network only.
-  finance:
-    name: finance
-    external: true
+  # The frontend project joins this network (as external). The database stays on this project's default network only.
+  hestia:
+    name: hestia
 
 volumes:
   hestia_postgres_data:

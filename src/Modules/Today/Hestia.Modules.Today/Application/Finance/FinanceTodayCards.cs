@@ -1,16 +1,18 @@
+using global::Finance.Contracts.Inputs;
+using global::Finance.Contracts.Reports;
+using global::Finance.Domain.Enums;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Today.Contracts;
-using Hestia.Platform.Finance;
 using Microsoft.Extensions.Logging;
 
 namespace Hestia.Modules.Today.Application.Finance;
 
 /// <summary>
-/// The finance (Money) tiles of Today. Finance is a separate service (D6), so its provider lives in the Today module.
-/// It reads the finance reports through <see cref="IFinanceClient"/> as the signed-in user (D13), all at the same time,
-/// and never reads the finance database. A report that does not load leaves its tile without a value, and the other
+/// The finance (Money) tiles of Today. The provider lives in the Today module. It reads the finance reports through
+/// <see cref="IFinanceQueries"/> (D13), all at the same time, and never reads the finance tables. A report that does not load leaves its tile without a value, and the other
 /// tiles still show. The finance "Needs attention" items come from the Alerts module (T15).
 /// </summary>
-public sealed class FinanceTodayCards(IFinanceClient finance, ILogger<FinanceTodayCards> logger) : ITodayCardProvider
+public sealed class FinanceTodayCards(IFinanceQueries finance, ILogger<FinanceTodayCards> logger) : ITodayCardProvider
 {
     public string Module => FinanceCards.Module;
 
@@ -19,13 +21,16 @@ public sealed class FinanceTodayCards(IFinanceClient finance, ILogger<FinanceTod
 
     public async Task<TodayModuleCards> GetCardsAsync(TodayContext context, CancellationToken cancellationToken)
     {
-        // The same requests as the web dashboard.
-        var month = Load(() => finance.GetAsync<CategorizedReport>("/api/Reports/current-month-categorized-graph", cancellationToken));
-        var year = Load(() => finance.GetAsync<CategorizedReport>("/api/Reports/monthly-categorized-graph", cancellationToken));
-        var cashFlow = Load(() => finance.GetAsync<CashFlowReport>("/api/Reports/cash-flow", cancellationToken));
-        var netWorth = Load(() => finance.GetAsync<NetWorthReport>("/api/Reports/net-worth", cancellationToken));
-        // A finance read-only query: a read-only user can call it too.
-        var budgets = Load(() => finance.PostAsync<BudgetFilter, BudgetPage>("/api/Budget/Filter", BudgetFilter.AllActive, cancellationToken));
+        // The same reports as the web dashboard.
+        var month = Load(async () => Categorized(await finance.GetCurrentMonthSpendingAsync(cancellationToken)));
+        var year = Load(async () => Categorized(await finance.GetMonthlySpendingAsync(cancellationToken)));
+        var cashFlow = Load(async () => CashFlow(await finance.GetCashFlowAsync(cancellationToken)));
+        var netWorth = Load(async () => NetWorth(await finance.GetNetWorthAsync(cancellationToken)));
+        var budgets = Load(async () => new BudgetPage
+        {
+            Items = (await finance.FilterBudgetsAsync(new BudgetFilterDto { Status = Status.Active, Page = 1, PageSize = 1000 }, cancellationToken))
+                .Items.Select(b => new Budget(b.Id, b.Name, b.PercentageUsed)).ToList()
+        });
 
         await Task.WhenAll(month, year, cashFlow, netWorth, budgets);
 
@@ -33,8 +38,8 @@ public sealed class FinanceTodayCards(IFinanceClient finance, ILogger<FinanceTod
         object?[] all = [inputs.Month, inputs.Year, inputs.CashFlow, inputs.NetWorth, inputs.Budgets];
         if (all.All(part => part is null))
         {
-            // Finance is down: the whole module failed, not four empty tiles.
-            throw new FinanceRequestException("Finance gave none of the reports for the Today tiles.");
+            // No finance report loaded: the whole module failed, not four empty tiles.
+            throw new InvalidOperationException("Finance gave none of the reports for the Today tiles.");
         }
         return new TodayModuleCards(FinanceCards.Make(inputs, context.Date), Complete: all.All(part => part is not null));
     }
@@ -46,10 +51,31 @@ public sealed class FinanceTodayCards(IFinanceClient finance, ILogger<FinanceTod
         {
             return await request();
         }
-        catch (FinanceRequestException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Today: a finance report did not load ({Type})", typeof(T).Name);
             return null;
         }
     }
+
+    // The finance answers as the records that the tiles read (FinanceModels.cs).
+
+    private static CategorizedReport Categorized(MonthlyCategorizedGraphData data) => new()
+    {
+        MonthlyData = data.MonthlyData.Select(m => new MonthTotal(m.Month, m.Total)).ToList(),
+        AverageMonthlyTotal = data.AverageMonthlyTotal,
+        AverageIncludesCurrentMonth = data.AverageIncludesCurrentMonth,
+        PreviousMonthToDateTotal = data.PreviousMonthToDateTotal
+    };
+
+    private static CashFlowReport CashFlow(global::Finance.Contracts.Reports.CashFlowReport report) => new()
+    {
+        Months = report.Months.Select(m => new CashFlowMonth(m.Month, m.Income, m.Spending, m.Net)).ToList()
+    };
+
+    private static NetWorthReport NetWorth(global::Finance.Contracts.Reports.NetWorthReport report) => new()
+    {
+        NetWorth = report.NetWorth,
+        Months = report.Months.Select(m => new NetWorthMonth(m.Month, m.NetWorth, m.AccountsCounted)).ToList()
+    };
 }

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Hestia.Modules.Timeline.Contracts;
 using Hestia.Platform.Exceptions;
-using Hestia.Platform.Finance;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -136,11 +135,6 @@ public sealed class TimelineService(
         catch (OperationCanceledException)
         {
             logger.LogWarning("Timeline: the {Module} source did not answer in {Timeout}", source.Module, _options.SourceTimeout);
-            return new SourceResult(source.Module, TimelineModuleStatus.Failed, []);
-        }
-        catch (FinanceRequestException exception)
-        {
-            logger.LogWarning("Timeline: the {Module} source could not reach finance: {Message}", source.Module, exception.Message);
             return new SourceResult(source.Module, TimelineModuleStatus.Failed, []);
         }
         catch (Exception exception)

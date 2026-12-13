@@ -38,7 +38,7 @@ login() { # password, extra curl arguments; headers go to $work/headers
 }
 
 check "live" 200 "$(status "$base/health/live")"
-check "ready (databases and finance answer)" 200 "$(status "$base/health/ready")"
+check "ready (the database answers)" 200 "$(status "$base/health/ready")"
 
 check "signed out: who am I" 401 "$(status "$base/api/Auth/me")"
 check "signed out: a module" 401 "$(status "$base/api/sample/items")"
