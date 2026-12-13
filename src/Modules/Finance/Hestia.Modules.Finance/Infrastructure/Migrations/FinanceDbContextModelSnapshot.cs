@@ -323,6 +323,9 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CashAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Cashable")
                         .HasColumnType("boolean");
 
@@ -358,6 +361,8 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
+
+                    b.HasIndex("CashAccountId");
 
                     b.HasIndex("MaturityDate");
 
@@ -421,6 +426,13 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.Property<bool>("FlowLocked")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("GicEvent")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("GicId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Hash")
                         .IsRequired()
                         .HasColumnType("text");
@@ -445,6 +457,8 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("Date");
+
+                    b.HasIndex("GicId");
 
                     b.HasIndex("AccountId", "Hash")
                         .IsUnique();
@@ -567,12 +581,19 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Hestia.Modules.Finance.Domain.Entities.Account", "CashAccount")
+                        .WithMany()
+                        .HasForeignKey("CashAccountId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Hestia.Modules.Finance.Domain.Entities.Gic", null)
                         .WithMany()
                         .HasForeignKey("RenewedFromId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Account");
+
+                    b.Navigation("CashAccount");
                 });
 
             modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.Transaction", b =>
@@ -592,6 +613,11 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Hestia.Modules.Finance.Domain.Entities.Gic", null)
+                        .WithMany()
+                        .HasForeignKey("GicId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Account");
 

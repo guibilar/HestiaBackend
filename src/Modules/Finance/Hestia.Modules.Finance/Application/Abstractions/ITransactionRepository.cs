@@ -37,4 +37,23 @@ public interface ITransactionRepository : IBaseRepository<Transaction>
     /// open already (see <see cref="IUnitOfWork"/>), it uses that transaction.
     /// </summary>
     Task<IReadOnlyList<Transaction>> AddMissingAsync(Guid accountId, IReadOnlyCollection<Transaction> transactions, CancellationToken cancellationToken = default);
+
+    /// <summary>Waits for the other syncs of the GIC rows to commit (<c>GicCash</c>). Call it in a transaction.</summary>
+    Task LockGicRowsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The rows about a GIC, hidden ones included, tracked: the rows that Finance added, and the statement rows that they matched.</summary>
+    Task<List<Transaction>> GetGicRowsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The visible rows of the accounts, from a day to a day (both included), with one of the amounts, that are not about
+    /// a GIC: the statement rows that can be the payment of a GIC. Tracked.
+    /// </summary>
+    Task<List<Transaction>> GetGicMatchCandidatesAsync(IReadOnlyCollection<Guid> accountIds, IReadOnlyCollection<decimal> amounts,
+        DateTime from, DateTime to, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds the transaction at the next save.</summary>
+    void Stage(Transaction transaction);
+
+    /// <summary>Removes the transaction for good at the next save.</summary>
+    void Unstage(Transaction transaction);
 }

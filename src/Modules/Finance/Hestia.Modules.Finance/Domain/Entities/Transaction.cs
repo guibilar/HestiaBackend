@@ -42,4 +42,14 @@ public class Transaction : BaseEntity
     public string? Note { get; set; }
 
     public List<Tag> Tags { get; set; } = [];
+
+    /// <summary>
+    /// The GIC that this row is about. Finance adds such rows to the cash account of a GIC (their hash starts with
+    /// "gic:"). A statement row that takes the place of one is hidden and keeps the link, so that deleting the GIC
+    /// restores it.
+    /// </summary>
+    public Guid? GicId { get; set; }
+
+    /// <summary>Which payment of the GIC: "purchase", "interest-yyyyMMdd", "maturity", "maturity-interest", "renewal".</summary>
+    public string? GicEvent { get; set; }
 }

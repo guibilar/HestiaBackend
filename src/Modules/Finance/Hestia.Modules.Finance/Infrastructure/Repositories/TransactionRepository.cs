@@ -13,6 +13,9 @@ public class TransactionRepository(FinanceDbContext dbContext)
     // First half of the advisory lock key for imports (the second comes from the account id); any constant unique to this app.
     private const int ImportLockKey = 0x46494e41; // "FINA"
 
+    // The advisory lock key for the rows of the GICs; any constant unique to this app.
+    private const long GicLockKey = 0x4649_4e41_4749_4343; // "FINAGICC"
+
     public Task<PaginatedList<Transaction>> FilterAsync(TransactionFilterDto filter, CancellationToken cancellationToken = default)
     {
         return PaginateAsync(FilterQuery(filter), filter.Page, filter.PageSize, cancellationToken);
@@ -213,4 +216,26 @@ public class TransactionRepository(FinanceDbContext dbContext)
         }
         return ordered.ThenBy(x => x.Id);
     }
+
+    public async Task LockGicRowsAsync(CancellationToken cancellationToken = default)
+    {
+        if (DbContext.Database.IsNpgsql() && DbContext.Database.CurrentTransaction is not null)
+        {
+            await DbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({GicLockKey})", cancellationToken);
+        }
+    }
+
+    public Task<List<Transaction>> GetGicRowsAsync(CancellationToken cancellationToken = default) =>
+        DbContext.Transactions.IgnoreQueryFilters().Where(t => t.GicId != null).ToListAsync(cancellationToken);
+
+    public Task<List<Transaction>> GetGicMatchCandidatesAsync(IReadOnlyCollection<Guid> accountIds, IReadOnlyCollection<decimal> amounts,
+        DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
+        DbContext.Transactions
+            .Where(t => t.GicId == null && !t.Hash.StartsWith("gic:") && accountIds.Contains(t.AccountId) &&
+                        amounts.Contains(t.Amount) && t.Date >= from && t.Date <= to)
+            .ToListAsync(cancellationToken);
+
+    public void Stage(Transaction transaction) => DbContext.Transactions.Add(transaction);
+
+    public void Unstage(Transaction transaction) => DbContext.Transactions.Remove(transaction);
 }

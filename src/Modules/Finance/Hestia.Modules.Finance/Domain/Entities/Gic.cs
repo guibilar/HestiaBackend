@@ -29,4 +29,11 @@ public class Gic : BaseEntity
     /// new money. A GIC has at most one renewal.
     /// </summary>
     public Guid? RenewedFromId { get; set; }
+
+    /// <summary>
+    /// The chequing or savings account that the money comes from and goes back to. With it, Finance adds the purchase,
+    /// the interest payments and the maturity to that account as transactions (<c>GicCash</c>). Null: no transactions.
+    /// </summary>
+    public Guid? CashAccountId { get; set; }
+    public Account? CashAccount { get; set; }
 }

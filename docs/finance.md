@@ -64,7 +64,7 @@ Upload a CIBC CSV export with the id of the account it belongs to:
 
 ```bash
 curl -F file=@cibc_credit.csv -F accountId=5b0c4b8e-3f5e-4c1a-9d53-0c2f7a1e8a03 http://localhost:5097/api/Transaction/Import
-# {"read":42,"added":40,"skipped":2}
+# {"read":42,"added":40,"skipped":2,"gicPayments":0}
 ```
 
 Re-importing a statement, or an overlapping one, only adds rows that aren't stored yet; identical
@@ -318,9 +318,11 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
   `plan` of its account, and its amounts today: `status` (`Upcoming`, `Active`, `Matured`), `termDays`,
   `daysToMaturity`, `value`, `interestEarned`, `interestPaidOut`, `maturityValue`, `totalInterest`, `annualYield`.
 - `POST /api/Gics` and `PUT /api/Gics/{id}` `{accountId, issuer, principal, rate, startDate, maturityDate, interest?,
-  cashable?, note?}`: `rate` is the annual rate in percent (4.25), with at most 3 decimal places, from 0 to 30. The
-  maturity date is after the start date, at most 10 years later. The account is a savings or investment account (400
-  otherwise). `interest` is `CompoundAnnually` when left out.
+  cashable?, note?, cashAccountId?}`: `rate` is the annual rate in percent (4.25), with at most 3 decimal places, from
+  0 to 30. The maturity date is after the start date, at most 10 years later. The account is a savings or investment
+  account (400 otherwise). `interest` is `CompoundAnnually` when left out. `cashAccountId` is the chequing or savings
+  account that the money comes from and goes back to (400 on `cashAccountId` for another type or the holding account);
+  see "The money in the cash account" below. Each GIC has `cashAccountId` and `cashAccountName`.
 - `DELETE /api/Gics/{id}`. An account that holds a GIC cannot be deleted (409).
 - `POST /api/Gics/{id}/renew` with the body of a new GIC: adds the GIC that renews this one (the money goes into the
   new GIC at maturity). The new GIC starts on the maturity date of the renewed GIC or later (400 on `startDate`
@@ -382,6 +384,29 @@ date, at its value of that day (on the maturity date the issuer pays it out, and
 
 Each account of the report has `gics` (the value today of the GICs it holds, or null) and `gicsInBalance` (true when
 they are in the balance already). `gics` of the report is the total of those in `assets`: a part, not an addition.
+
+### The money in the cash account
+
+With a cash account, Finance adds the money of the GIC to that account as transactions, up to today (`GicCash`):
+
+- the purchase on the start date: the principal out, a `Transfer`;
+- each interest payment of a GIC that pays its interest: the amount in, `Income`;
+- the maturity: the principal in (`Transfer`) and the last interest (`Income`), two rows on the maturity date;
+- a renewal moves the money from GIC to GIC: no maturity row for the renewed GIC and no purchase for the renewal. When
+  the renewal takes more than the maturity value, the difference goes out ("GIC renewal top-up"); when less, it comes
+  in ("GIC renewal cash out").
+
+The rows have `gicId`, their flow is locked, and their hash starts with `gic:`. A change to a GIC (add, edit, renew,
+delete) brings its rows up to date in the same database transaction. A worker adds the payments whose day has come:
+after `Finance:GicCash:FirstDelay` (1 minute) from the start, then every `Finance:GicCash:Interval` (1 hour). A row
+that a person deletes stays deleted. Deleting the GIC removes its rows.
+
+A statement row is the same money when it is in the cash account, has the same amount and direction as a payment (for
+the maturity, principal and interest together), and is at most 5 days from it. The import adds it hidden, with the
+`gicId`, and the GIC rows take its date: the money counts once, and the next import of the statement does not add it
+again. The import result says how many rows were such payments (`gicPayments`, part of `added`). A statement row that
+was there before the GIC got its cash account is hidden the same way. Restore the statement row to keep both; deleting
+the GIC (or a new date or amount) brings the statement row back.
 
 **Alerts.** A GIC that is held and matures in 30 days or fewer raises the alert `money.gic-maturing.<id>` ("matures on
 … and pays …"); in 7 days or fewer it is a warning. The rule is in the Alerts module (see [Alerts](alerts.md)). A change

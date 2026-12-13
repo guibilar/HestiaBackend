@@ -98,6 +98,10 @@ public class FinanceDbContext : ModuleDbContext
             // Hidden (deleted) transactions exist only for duplicate detection unless a query asks for them
             // with IgnoreQueryFilters.
             entity.HasQueryFilter(t => !t.Hidden);
+            // The rows of a GIC. Deleting the GIC removes its own rows and restores the statement rows (GicCash).
+            entity.Property(t => t.GicEvent).HasMaxLength(32);
+            entity.HasIndex(t => t.GicId);
+            entity.HasOne<Gic>().WithMany().HasForeignKey(t => t.GicId).OnDelete(DeleteBehavior.SetNull);
             entity.Property(t => t.Note).HasMaxLength(TextLimits.TransactionNote);
             // Deleting a tag (or a transaction) removes just the pairing.
             entity.HasMany(t => t.Tags).WithMany(t => t.Transactions).UsingEntity("TransactionTags");
@@ -172,6 +176,8 @@ public class FinanceDbContext : ModuleDbContext
             // A GIC has at most one renewal. A renewal stays when the GIC that it renews is deleted.
             entity.HasIndex(g => g.RenewedFromId).IsUnique();
             entity.HasOne<Gic>().WithMany().HasForeignKey(g => g.RenewedFromId).OnDelete(DeleteBehavior.SetNull);
+            // Deleting the cash account is refused while it has transactions; without them, the GIC keeps no cash account.
+            entity.HasOne(g => g.CashAccount).WithMany().HasForeignKey(g => g.CashAccountId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<FlowRule>(entity =>

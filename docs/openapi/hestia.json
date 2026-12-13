@@ -7839,6 +7839,13 @@
               "null",
               "string"
             ]
+          },
+          "cashAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -8309,6 +8316,19 @@
             ],
             "format": "uuid"
           },
+          "cashAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cashAccountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/GicStatus"
           },
@@ -8693,6 +8713,14 @@
             "format": "int32"
           },
           "skipped": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "gicPayments": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -13224,6 +13252,13 @@
             "items": {
               "$ref": "#/components/schemas/TagReferenceDto"
             }
+          },
+          "gicId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

@@ -22,4 +22,10 @@ public class TransactionOutputDto
 
     /// <summary>By name.</summary>
     public List<TagReferenceDto> Tags { get; set; } = [];
+
+    /// <summary>
+    /// The GIC that the row is about: Finance added it to the cash account of the GIC, or (hidden) a GIC row took its
+    /// place. Null for other rows.
+    /// </summary>
+    public Guid? GicId { get; set; }
 }

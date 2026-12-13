@@ -36,6 +36,12 @@ public class GicInputDto : IValidatableObject
     [StringLength(TextLimits.GicNote)]
     public string? Note { get; set; }
 
+    /// <summary>
+    /// The chequing or savings account that the money comes from and goes back to. With it, Finance adds the purchase,
+    /// the interest payments and the maturity there as transactions, up to today. Leave it out for no transactions.
+    /// </summary>
+    public Guid? CashAccountId { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (StartDate is { } outside && !GicLimits.IsStartDate(outside))

@@ -55,6 +55,7 @@ public static class TransactionMapping
                 .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(t => new TagReferenceDto { Id = t.Id, Name = t.Name })
                 .ToList(),
+            GicId = transaction.GicId,
         };
     }
 
@@ -63,6 +64,7 @@ public static class TransactionMapping
         Read = result.Read,
         Added = result.Added,
         Skipped = result.Skipped,
+        GicPayments = result.GicPayments,
         Balance = result.Balance?.Amount,
         BalanceDate = result.Balance?.Date,
     };

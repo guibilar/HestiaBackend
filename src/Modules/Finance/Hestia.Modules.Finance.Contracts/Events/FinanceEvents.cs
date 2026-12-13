@@ -38,13 +38,16 @@ public sealed record TransactionsImported(
 /// <summary>What happened to a transaction.</summary>
 public enum TransactionChange
 {
-    /// <summary>A person added the transaction by hand.</summary>
+    /// <summary>A person added the transaction by hand, or Finance added the payment of a GIC to its cash account.</summary>
     Added,
 
     /// <summary>The description, the category, the flow, the note, the tags, or the budget link changed.</summary>
     Updated,
 
-    /// <summary>A person deleted the transaction. Finance keeps it hidden, so that a new import does not add it again.</summary>
+    /// <summary>
+    /// A person deleted the transaction (Finance keeps it hidden, so that a new import does not add it again), a statement
+    /// row turned out to be the payment of a GIC (hidden too), or a row of a GIC went with the GIC.
+    /// </summary>
     Deleted,
 
     /// <summary>A person restored a deleted transaction.</summary>

@@ -28,6 +28,14 @@ public class GicOutputDto
     /// <summary>The GIC that renews this one, or null: at maturity the money comes back.</summary>
     public Guid? RenewedToId { get; set; }
 
+    /// <summary>
+    /// The chequing or savings account that the money comes from and goes back to, or null. Finance adds the purchase,
+    /// the interest payments and the maturity there as transactions.
+    /// </summary>
+    public Guid? CashAccountId { get; set; }
+
+    public string? CashAccountName { get; set; }
+
     public GicStatus Status { get; set; }
 
     /// <summary>The days from the start to the maturity.</summary>
