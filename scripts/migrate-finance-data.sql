@@ -16,7 +16,7 @@
 --
 -- The script is one transaction. It stops, and changes nothing, when:
 --   - the old tables are not in "public", or the schema "finance" does not exist;
---   - the schema "finance" already has transactions, budgets, or events that wait (it does not overwrite data);
+--   - the schema "finance" already has transactions, budgets, GICs, or events that wait (it does not overwrite data);
 --   - a finance table is not in the list below, or an old table and its new table do not have the same columns.
 -- At the end it deletes the old tables from "public": the finance tables, and the old sign-in tables (AspNet*,
 -- UserSessions, DataProtectionKeys), which Hestia does not use. Hestia has its own accounts (schema "identity").
@@ -57,10 +57,10 @@ BEGIN
     RAISE EXCEPTION 'The schema "finance" has tables that this script does not know: %. Update the script.', different;
   END IF;
 
-  EXECUTE 'SELECT (SELECT count(*) FROM finance."Transactions") + (SELECT count(*) FROM finance."Budgets") + (SELECT count(*) FROM finance."EventOutbox")'
+  EXECUTE 'SELECT (SELECT count(*) FROM finance."Transactions") + (SELECT count(*) FROM finance."Budgets") + (SELECT count(*) FROM finance."EventOutbox") + (SELECT count(*) FROM finance."Gics")'
     INTO new_rows;
   IF new_rows > 0 THEN
-    RAISE EXCEPTION 'The schema "finance" already has data (transactions, budgets, or events that wait). The script does not overwrite it.';
+    RAISE EXCEPTION 'The schema "finance" already has data (transactions, budgets, GICs, or events that wait). The script does not overwrite it.';
   END IF;
 
   -- Each old table must have the same columns as its new table (name and type).
