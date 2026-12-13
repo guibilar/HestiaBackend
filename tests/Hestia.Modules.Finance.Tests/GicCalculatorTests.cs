@@ -155,6 +155,13 @@ public class GicCalculatorTests
             {
                 problems.Add($"{terms}: paid out by {check}: {GicCalculator.Calculate(terms, check).InterestPaidOut}, payments {paidByThen}");
             }
+            // The income of each year (the Canadian rules) adds up to all the interest, from the start year to the maturity year.
+            var byYear = Enumerable.Range(start.Year, maturity.Year - start.Year + 1).Sum(year => GicCalculator.TaxableInterest(terms, year));
+            if (byYear != atMaturity.TotalInterest || GicCalculator.TaxableInterest(terms, start.Year - 1) != 0m
+                || GicCalculator.TaxableInterest(terms, maturity.Year + 1) != 0m)
+            {
+                problems.Add($"{terms}: income by year {byYear}, total interest {atMaturity.TotalInterest}");
+            }
             if (atMaturity.Value != atMaturity.MaturityValue || atMaturity.InterestEarned != atMaturity.TotalInterest
                 || GicCalculator.Calculate(terms, maturity.AddDays(400)) with { Status = atMaturity.Status } != atMaturity)
             {
@@ -193,5 +200,25 @@ public class GicCalculatorTests
 
         // At a rate of zero there is no interest payment: only the principal comes back.
         Assert.Single(GicCalculator.Payments(new GicTerms(500m, 0m, new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 1), GicInterest.PaidMonthly)));
+    }
+
+    [Fact]
+    public void TaxableInterest_AccruesOnEachAnniversary_OrWhenPaid()
+    {
+        // 10,000 at 5% compounded yearly from July 1st, 2026, for three years: income on each anniversary, none in 2026.
+        var compound = new GicTerms(10_000m, 5m, new DateOnly(2026, 7, 1), new DateOnly(2029, 7, 1), GicInterest.CompoundAnnually);
+        Assert.Equal([0m, 500m, 525m, 551.25m, 0m],
+            Enumerable.Range(2026, 5).Select(year => GicCalculator.TaxableInterest(compound, year)));
+
+        // Simple interest for 18 months: one year on the anniversary, the last 184 days at maturity.
+        var simple = new GicTerms(10_000m, 4m, new DateOnly(2025, 7, 1), new DateOnly(2027, 1, 1), GicInterest.Simple);
+        Assert.Equal([0m, 400m, 201.64m], Enumerable.Range(2025, 3).Select(year => GicCalculator.TaxableInterest(simple, year)));
+        // Both days in one calendar year: all the interest is income of that year.
+        var sameYear = new GicTerms(10_000m, 4m, new DateOnly(2026, 1, 1), new DateOnly(2027, 7, 1), GicInterest.Simple);
+        Assert.Equal((0m, 598.36m), (GicCalculator.TaxableInterest(sameYear, 2026), GicCalculator.TaxableInterest(sameYear, 2027)));
+
+        // Paid monthly: income when paid, so the payments of each calendar year.
+        var monthly = new GicTerms(12_000m, 5m, new DateOnly(2026, 10, 15), new DateOnly(2027, 4, 15), GicInterest.PaidMonthly);
+        Assert.Equal((100m, 200m), (GicCalculator.TaxableInterest(monthly, 2026), GicCalculator.TaxableInterest(monthly, 2027)));
     }
 }

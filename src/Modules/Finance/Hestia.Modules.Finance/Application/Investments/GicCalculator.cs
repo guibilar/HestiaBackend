@@ -91,6 +91,44 @@ public static class GicCalculator
     }
 
     /// <summary>
+    /// The interest of the GIC that is income of <paramref name="year"/> under the Canadian rules (the Income Tax Act,
+    /// s. 12(3) and 12(4)). Interest that is paid out is income of the year it is paid. Interest that is not paid out is
+    /// income on each anniversary of the start (annual accrual), even though it comes at maturity; the rest comes on
+    /// the maturity date. Over all years the amounts add up to the total interest.
+    /// </summary>
+    public static decimal TaxableInterest(GicTerms terms, int year)
+    {
+        if (IsPaidOut(terms.Interest))
+        {
+            return Payments(terms)
+                .Where(payment => payment.Date.Year == year)
+                .Sum(payment => payment.AtMaturity ? payment.Amount - terms.Principal : payment.Amount);
+        }
+        var taxable = 0m;
+        var before = 0m;
+        foreach (var day in AccrualDays(terms))
+        {
+            var earned = Calculate(terms, day).InterestEarned;
+            if (day.Year == year)
+            {
+                taxable += earned - before;
+            }
+            before = earned;
+        }
+        return taxable;
+    }
+
+    /// <summary>Each anniversary of the start before the maturity, then the maturity date.</summary>
+    private static IEnumerable<DateOnly> AccrualDays(GicTerms terms)
+    {
+        for (var years = 1; terms.StartDate.AddYears(years) < terms.MaturityDate; years++)
+        {
+            yield return terms.StartDate.AddYears(years);
+        }
+        yield return terms.MaturityDate;
+    }
+
+    /// <summary>
     /// The interest earned from the start to <paramref name="day"/>, and the part of it that was paid out before that
     /// day. At maturity, the payment of the maturity date itself is not "before": it comes with the principal.
     /// </summary>

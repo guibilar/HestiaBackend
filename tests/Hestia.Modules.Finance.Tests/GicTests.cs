@@ -458,4 +458,54 @@ public class GicTests
 
         Assert.Equal((10_500m, 10_500m), (report.NetWorth, report.Gics));
     }
+
+    [Fact]
+    public async Task TheTaxReport_ListsTheIncomeOfAYear_AndPutsRegisteredPlansApart()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var open = await AddAccountAsync(client, "Brokerage");
+        var tfsa = await AddAccountAsync(client, "EQ TFSA", plan: RegisteredPlan.Tfsa);
+        var compound = await AddAsync(client, Gic(open.Id, "EQ Bank", 10_000m, 5m, "2025-07-01", "2028-07-01"));
+        await AddAsync(client, Gic(tfsa.Id, "Oaken", 5_000m, 4m, "2025-03-01", "2026-03-01", GicInterest.Simple));
+        // Not bought until 2027: no income in 2026.
+        await AddAsync(client, Gic(open.Id, "Later", 1_000m, 3m, "2027-02-01", "2028-02-01"));
+
+        var report = await (await client.GetAsync("/api/Reports/gic-tax")).ReadAsync<GicTaxReport>();
+
+        Assert.Equal((2026, 500m, 200m), (report.Year, report.TaxableInterest, report.ShelteredInterest));
+        Assert.Equal([("EQ Bank", true, 500m, compound.Id), ("Oaken", false, 200m, report.Gics[1].GicId)],
+            report.Gics.Select(g => (g.Issuer, g.Taxable, g.Amount, g.GicId)));
+        Assert.Equal((RegisteredPlan.Tfsa, "EQ TFSA"), (report.Gics[1].Plan, report.Gics[1].AccountName));
+
+        var later = await (await client.GetAsync("/api/Reports/gic-tax?year=2028")).ReadAsync<GicTaxReport>();
+        Assert.Equal(["EQ Bank", "Later"], later.Gics.Select(g => g.Issuer));
+        Assert.Equal(551.25m + 30m, later.TaxableInterest);
+        Assert.Empty((await (await client.GetAsync("/api/Reports/gic-tax?year=2030")).ReadAsync<GicTaxReport>()).Gics);
+        Assert.Equal("The year must be from 1900 to 2210.", await RefusalAsync(await client.GetAsync("/api/Reports/gic-tax?year=1899"), "year"));
+    }
+
+    [Fact]
+    public async Task TheInsuranceReport_GroupsByIssuerAndPlan_AgainstTheCdicLimit()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var open = await AddAccountAsync(client, "Brokerage");
+        var other = await AddAccountAsync(client, "EQ HISA", AccountType.Savings);
+        var tfsa = await AddAccountAsync(client, "EQ TFSA", plan: RegisteredPlan.Tfsa);
+        // One issuer outside a plan in two accounts (names in another case and spacing): 60,000 + 45,000 at 0%.
+        // The smaller GIC matures first; the spelling of the larger one names the group.
+        var first = await AddAsync(client, Gic(open.Id, "EQ Bank", 60_000m, 0m, "2026-01-01", "2027-01-01"));
+        var second = await AddAsync(client, Gic(other.Id, " eq  bank ", 45_000m, 0m, "2025-12-01", "2026-12-01"));
+        // The same issuer in a TFSA is another category; a matured GIC is paid out and does not count.
+        await AddAsync(client, Gic(tfsa.Id, "EQ Bank", 90_000m, 0m, "2026-01-01", "2027-01-01"));
+        await AddAsync(client, Gic(open.Id, "EQ Bank", 50_000m, 0m, "2025-01-01", "2026-01-01"));
+
+        var report = await (await client.GetAsync("/api/Reports/gic-insurance")).ReadAsync<GicInsuranceReport>();
+
+        Assert.Equal(100_000m, report.Limit);
+        Assert.Equal([("EQ Bank", RegisteredPlan.None, 2, 105_000m, 5_000m), ("EQ Bank", RegisteredPlan.Tfsa, 1, 90_000m, 0m)],
+            report.Groups.Select(g => (g.Issuer, g.Plan, g.Count, g.MaturityValue, g.OverLimit)));
+        Assert.Equal([first.Id, second.Id], report.Groups[0].GicIds.Order());
+    }
 }

@@ -2162,6 +2162,63 @@
         }
       }
     },
+    "/api/Reports/gic-tax": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "The GIC interest that is income of a calendar year, by the Canadian rules (default: this year).",
+        "description": "Paid-out interest counts in the year it is paid; other interest on each anniversary of the start (annual accrual) and at maturity. Interest in a TFSA, RRSP or FHSA is listed apart, as not taxable.",
+        "operationId": "GetGicTax",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GicTaxReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Reports/gic-insurance": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "The GICs that are not matured, by issuer and registered plan, against the CDIC limit of 100,000 dollars.",
+        "operationId": "GetGicInsurance",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GicInsuranceReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Reports/net-worth": {
       "get": {
         "tags": [
@@ -7785,6 +7842,78 @@
           }
         }
       },
+      "GicInsuranceGroup": {
+        "required": [
+          "issuer"
+        ],
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/RegisteredPlan"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "maturityValue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "overLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gicIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "GicInsuranceReport": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GicInsuranceGroup"
+            }
+          }
+        }
+      },
       "GicInterest": {
         "enum": [
           "Simple",
@@ -8255,6 +8384,81 @@
           "Active",
           "Matured"
         ]
+      },
+      "GicTaxLine": {
+        "required": [
+          "issuer",
+          "accountName"
+        ],
+        "type": "object",
+        "properties": {
+          "gicId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/RegisteredPlan"
+          },
+          "interest": {
+            "$ref": "#/components/schemas/GicInterest"
+          },
+          "maturityDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "taxable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GicTaxReport": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "taxableInterest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "shelteredInterest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GicTaxLine"
+            }
+          }
+        }
       },
       "GiftIdeaDto": {
         "required": [

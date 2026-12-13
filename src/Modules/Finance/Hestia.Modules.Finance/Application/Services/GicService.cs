@@ -135,6 +135,74 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
             .ToList();
     }
 
+    public async Task<GicTaxReport> GetTaxAsync(int? year, CancellationToken cancellationToken = default)
+    {
+        var taxYear = year ?? Today().Year;
+        if (taxYear < GicLimits.FirstStartDate.Year || taxYear > GicLimits.LastStartDate.Year + GicLimits.MaxTermYears)
+        {
+            throw new InvalidInputException("year",
+                $"The year must be from {GicLimits.FirstStartDate.Year} to {GicLimits.LastStartDate.Year + GicLimits.MaxTermYears}.");
+        }
+        var lines = (await gics.GetAllAsync(cancellationToken))
+            .Where(gic => gic.StartDate.Year <= taxYear && gic.MaturityDate.Year >= taxYear)
+            .Select(gic => new GicTaxLine
+            {
+                GicId = gic.Id,
+                Issuer = gic.Issuer,
+                AccountName = gic.Account!.Name,
+                Plan = gic.Account.Plan,
+                Interest = gic.Interest,
+                MaturityDate = gic.MaturityDate,
+                Amount = GicCalculator.TaxableInterest(Terms(gic), taxYear),
+                Taxable = gic.Account.Plan == RegisteredPlan.None,
+            })
+            .Where(line => line.Amount != 0m)
+            .OrderByDescending(line => line.Taxable).ThenBy(line => line.Issuer, StringComparer.OrdinalIgnoreCase).ThenBy(line => line.MaturityDate)
+            .ToList();
+        return new GicTaxReport
+        {
+            Year = taxYear,
+            TaxableInterest = lines.Where(line => line.Taxable).Sum(line => line.Amount),
+            ShelteredInterest = lines.Where(line => !line.Taxable).Sum(line => line.Amount),
+            Gics = lines,
+        };
+    }
+
+    public async Task<GicInsuranceReport> GetInsuranceAsync(CancellationToken cancellationToken = default)
+    {
+        var today = Today();
+        var groups = Outputs(await gics.GetAllAsync(cancellationToken), today)
+            .Where(gic => gic.Status != GicStatus.Matured)
+            .GroupBy(gic => (Issuer: IssuerKey(gic.Issuer), gic.Plan))
+            .Select(group =>
+            {
+                var maturityValue = group.Sum(gic => gic.MaturityValue);
+                return new GicInsuranceGroup
+                {
+                    // The spelling of the largest GIC names the group.
+                    Issuer = Spaced(group.OrderByDescending(gic => gic.MaturityValue).ThenBy(gic => gic.StartDate).First().Issuer),
+                    Plan = group.Key.Plan,
+                    Count = group.Count(),
+                    Value = group.Sum(gic => gic.Value),
+                    MaturityValue = maturityValue,
+                    OverLimit = Math.Max(0m, maturityValue - DepositInsuranceLimit),
+                    GicIds = group.Select(gic => gic.Id).ToList(),
+                };
+            })
+            .OrderByDescending(group => group.OverLimit).ThenBy(group => group.Issuer, StringComparer.OrdinalIgnoreCase).ThenBy(group => group.Plan)
+            .ToList();
+        return new GicInsuranceReport { Limit = DepositInsuranceLimit, Groups = groups };
+    }
+
+    /// <summary>The CDIC limit for each depositor, member institution and category.</summary>
+    public const decimal DepositInsuranceLimit = 100_000m;
+
+    /// <summary>"EQ  Bank" and "eq bank" are one issuer.</summary>
+    private static string IssuerKey(string issuer) => Spaced(issuer).ToUpperInvariant();
+
+    private static string Spaced(string issuer) =>
+        string.Join(' ', issuer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
     public GicLadderPreview PreviewLadder(GicLadderPreviewInputDto input)
     {
         var start = input.StartDate ?? Today();

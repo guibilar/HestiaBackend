@@ -28,11 +28,13 @@ public sealed class FinanceAlertSource(IFinanceQueries finance, ILogger<FinanceA
         var recurring = Load(async () => FinanceMapping.Recurring(await finance.GetRecurringAsync(cancellationToken)));
         var accounts = Load(async () => (await finance.GetAccountsAsync(cancellationToken)).Select(FinanceMapping.Account).ToList());
         var gics = Load(async () => FinanceMapping.Gics(await finance.GetGicLadderAsync(cancellationToken)));
+        var insurance = Load(async () => FinanceMapping.Insurance(await finance.GetGicInsuranceAsync(cancellationToken)));
 
-        await Task.WhenAll(budgets, uncategorised, recurring, accounts, gics);
+        await Task.WhenAll(budgets, uncategorised, recurring, accounts, gics, insurance);
 
-        var inputs = new FinanceAlertRules.Inputs(budgets.Result, uncategorised.Result, recurring.Result, accounts.Result, gics.Result);
-        if (inputs is { Budgets: null, Uncategorised: null, Recurring: null, Accounts: null, Gics: null })
+        var inputs = new FinanceAlertRules.Inputs(budgets.Result, uncategorised.Result, recurring.Result, accounts.Result, gics.Result,
+            insurance.Result);
+        if (inputs is { Budgets: null, Uncategorised: null, Recurring: null, Accounts: null, Gics: null, Insurance: null })
         {
             // No finance report loaded: the check failed, and all finance alerts stay as they are.
             throw new InvalidOperationException("Finance gave none of the reports for the alerts.");
@@ -77,6 +79,12 @@ internal static class FinanceMapping
     public static Account Account(global::Hestia.Modules.Finance.Contracts.AccountOutputDto a) => new(
         a.Id, a.Name, a.Format.ToString(), a.LastTransactionDate, a.LastImportedAt,
         a.Balance is null ? null : new AccountBalance(a.Balance.Date, a.Balance.Amount));
+
+    public static GicInsurance Insurance(GicInsuranceReport report) => new()
+    {
+        OverLimit = report.Groups.Where(g => g.OverLimit > 0m)
+            .Select(g => new GicInsuranceGroup(g.Issuer, g.Plan.ToString(), g.MaturityValue, g.OverLimit)).ToList()
+    };
 
     public static GicLadder Gics(GicLadderReport report) => new()
     {

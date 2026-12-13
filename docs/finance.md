@@ -339,6 +339,18 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
   is the interest of a period of a GIC that pays it out. `Maturity` is the principal with the interest that was not
   paid before. The payments of a GIC add up to its principal and its total interest. Without `from`: from today.
   Without `to`: to one year after the first day. The Calendar and the agenda of Today show these days.
+- `GET /api/Reports/gic-tax?year=`: the GIC interest that is income of a calendar year (default: this year) by the
+  Canadian rules (Income Tax Act, s. 12(3) and 12(4)). Interest that is paid out counts in the year it is paid. Other
+  interest counts on each anniversary of the start (annual accrual) and at maturity, so a three-year compound GIC has
+  income in each year, not only at the end. `taxableInterest` is the interest outside a registered plan (what the T5
+  slips of the issuers show); `shelteredInterest` is the interest in a TFSA, RRSP or FHSA. `gics` lists each GIC with
+  interest in the year, taxable ones first. The year is from 1900 to 2210 (400 otherwise). This is an estimate: an
+  issuer can count days in another way.
+- `GET /api/Reports/gic-insurance`: the GICs that are not matured, by issuer and registered plan, against the CDIC limit
+  of 100,000 dollars for each depositor, institution and category (`limit`). Each group has `issuer`, `plan`, `count`,
+  `value` today, `maturityValue` (the most that it holds), `overLimit` (the part above the limit, 0 within it), and
+  `gicIds`. Issuer names that differ only in case or spaces are one issuer, named as the largest GIC of the group spells it. The module does not know other deposits at
+  an issuer, joint deposits, or whether an issuer is a CDIC member (a credit union has provincial insurance).
 - `POST /api/Gics/ladder-preview` `{amount, startDate?, interest?, rungs: [{years, rate}]}`: a ladder to try before
   you buy. It splits the amount equally over the rungs (1 to 20 rungs of 1 to 10 years), and answers each rung with
   its maturity date and maturity value, the totals, and the years. It stores nothing; the read-only token can call it.
@@ -373,7 +385,8 @@ they are in the balance already). `gics` of the report is the total of those in 
 
 **Alerts.** A GIC that is held and matures in 30 days or fewer raises the alert `money.gic-maturing.<id>` ("matures on
 … and pays …"); in 7 days or fewer it is a warning. The rule is in the Alerts module (see [Alerts](alerts.md)). A change
-of a GIC publishes no finance event, so the alert follows at the next timed check (15 minutes) or refresh.
+of a GIC publishes no finance event, so the alert follows at the next timed check (15 minutes) or refresh. A group of GICs (one issuer, one plan) whose maturity value is above the CDIC limit raises the warning
+`money.gic-insurance.<plan>.<issuer>` ("Over the CDIC limit").
 
 ## CLI
 
