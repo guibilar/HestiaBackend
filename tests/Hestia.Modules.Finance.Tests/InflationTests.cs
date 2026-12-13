@@ -20,6 +20,9 @@ public class InflationTests
     {
         public List<(DateOnly Month, decimal Value)> Months { get; } = [];
         public string? Failure { get; set; }
+        /// <summary>How many reads fail before the source answers.</summary>
+        public int FailuresLeft { get; set; }
+        public int Reads { get; private set; }
         public DateOnly? AskedFrom { get; private set; }
 
         public string Name => "Bank of Canada";
@@ -28,6 +31,12 @@ public class InflationTests
         public Task<IReadOnlyList<(DateOnly Month, decimal Value)>> GetMonthsAsync(DateOnly from, CancellationToken cancellationToken = default)
         {
             AskedFrom = from;
+            Reads++;
+            if (FailuresLeft > 0)
+            {
+                FailuresLeft--;
+                throw new InflationSourceException("The Bank of Canada did not answer.");
+            }
             return Failure is { } failure
                 ? throw new InflationSourceException(failure)
                 : Task.FromResult<IReadOnlyList<(DateOnly, decimal)>>(Months.Where(m => m.Month >= from).ToList());
@@ -47,6 +56,49 @@ public class InflationTests
     }
 
     private static DateOnly Month(int year, int month) => new(year, month, 1);
+
+    [Fact]
+    public async Task TheHost_ReadsTheBankByItself_AndAgainSoonAfterAFailure()
+    {
+        var source = new FakeSource { FailuresLeft = 2 };
+        source.Months.Add((Month(2026, 9), 168.1m));
+        await using var factory = new FinanceApiFactory(
+            services =>
+            {
+                services.RemoveAll<IInflationSource>();
+                services.AddSingleton<IInflationSource>(source);
+            },
+            settings: new Dictionary<string, string?>
+            {
+                ["Finance:Inflation:Enabled"] = "true",
+                ["Finance:Inflation:FirstDelay"] = "00:00:00",
+                ["Finance:Inflation:RetryDelay"] = "00:00:00.100",
+                ["Finance:Inflation:Interval"] = "01:00:00",
+            });
+        var client = factory.CreateClient();
+
+        var report = await Wait.UntilAsync(async () => await (await client.GetAsync(Inflation)).ReadAsync<InflationReport>(),
+            r => r.Months.Count == 1);
+
+        Assert.Single(report.Months);
+        Assert.Null(report.LastError);
+        // Two failed reads, then the one that worked; the next one is an hour later.
+        await Task.Delay(300);
+        Assert.Equal(3, source.Reads);
+    }
+
+    [Fact]
+    public async Task TheHost_DoesNotReadTheBank_WhenTheReadIsOff()
+    {
+        var (factory, source) = FactoryOnOctober15();
+        await using var _ = factory;
+        var client = factory.CreateClient();
+
+        await client.GetAsync(Inflation);
+        await Task.Delay(300);
+
+        Assert.Equal(0, source.Reads);
+    }
 
     private static async Task<InflationReport> RefreshAsync(HttpClient client)
     {
