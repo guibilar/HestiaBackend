@@ -322,6 +322,14 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
   maturity date is after the start date, at most 10 years later. The account is a savings or investment account (400
   otherwise). `interest` is `CompoundAnnually` when left out.
 - `DELETE /api/Gics/{id}`. An account that holds a GIC cannot be deleted (409).
+- `POST /api/Gics/{id}/renew` with the body of a new GIC: adds the GIC that renews this one (the money goes into the
+  new GIC at maturity). The new GIC starts on the maturity date of the renewed GIC or later (400 on `startDate`
+  otherwise), so with the same day the net worth does not drop at maturity. A GIC has at most one renewal (409); a
+  renewal can be renewed too. Each GIC has `renewedFromId` and `renewedToId`. The dates stay in order when one of the
+  two is changed (400). When one of the two is deleted, the other stays without the link. A GIC with a renewal raises
+  no "matures soon" alert: the decision is made.
+- A task can link to a GIC (`Money.Gic`, see [tasks](tasks.md)), for example a reminder to renew or cash out a week
+  before the maturity.
 - `GET /api/Reports/gic-ladder`: the GICs that are not matured, as a ladder: `rungs` by maturity date, `count`,
   `totalPrincipal`, `totalValue`, `totalMaturityValue`, `totalInterest`, `averageRate` and `averageDaysToMaturity`
   (both weighted by principal), `nextMaturity`, and `years`: what matures in each calendar year from the first

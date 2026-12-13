@@ -4,6 +4,7 @@ using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Application.Services.Interfaces;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Finance.Domain.Entities;
+using Hestia.Modules.Finance.Domain.Exceptions;
 using Hestia.Platform.Exceptions;
 
 namespace Hestia.Modules.Finance.Application.Services;
@@ -13,8 +14,11 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
     public async Task<List<GicOutputDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var today = Today();
-        return (await gics.GetAllAsync(cancellationToken)).Select(gic => ToOutput(gic, gic.Account!, today)).ToList();
+        return Outputs(await gics.GetAllAsync(cancellationToken), today);
     }
+
+    public async Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await gics.GetByIdAsync(id, cancellationToken) is not null;
 
     public async Task<GicOutputDto> AddAsync(GicInputDto input, CancellationToken cancellationToken = default)
     {
@@ -22,29 +26,66 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
         var gic = new Gic { Id = Guid.CreateVersion7(), Issuer = input.Issuer.Trim() };
         Apply(gic, input);
         await gics.AddAsync(gic, cancellationToken);
-        return ToOutput(gic, account, Today());
+        return ToOutput(gic, account, Today(), renewedToId: null);
+    }
+
+    public async Task<GicOutputDto> RenewAsync(Guid id, GicInputDto input, CancellationToken cancellationToken = default)
+    {
+        var renewed = await gics.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(nameof(Gic), id);
+        if (await gics.GetRenewalOfAsync(id, cancellationToken) is not null)
+        {
+            throw new ConflictException(AlreadyRenewed);
+        }
+        var account = await HoldingAccountAsync(input.AccountId!.Value, cancellationToken);
+        CheckRenewalStart(input.StartDate!.Value, renewed);
+        var gic = new Gic { Id = Guid.CreateVersion7(), Issuer = input.Issuer.Trim(), RenewedFromId = renewed.Id };
+        Apply(gic, input);
+        try
+        {
+            await gics.AddAsync(gic, cancellationToken);
+        }
+        catch (DuplicateEntityException)
+        {
+            // A request at the same time renewed the GIC first (the unique index on the renewed GIC).
+            throw new ConflictException(AlreadyRenewed);
+        }
+        return ToOutput(gic, account, Today(), renewedToId: null);
     }
 
     public async Task<GicOutputDto> UpdateAsync(Guid id, GicInputDto input, CancellationToken cancellationToken = default)
     {
         var gic = await gics.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(nameof(Gic), id);
         var account = await HoldingAccountAsync(input.AccountId!.Value, cancellationToken);
+        var renewal = await gics.GetRenewalOfAsync(id, cancellationToken);
+        if (renewal is not null && input.MaturityDate!.Value > renewal.StartDate)
+        {
+            throw new InvalidInputException("maturityDate",
+                $"The renewal of this GIC starts on {renewal.StartDate:yyyy-MM-dd}. The maturity date must not be after that day.");
+        }
+        if (gic.RenewedFromId is { } renewedId && await gics.GetByIdAsync(renewedId, cancellationToken) is { } renewed)
+        {
+            CheckRenewalStart(input.StartDate!.Value, renewed);
+        }
         Apply(gic, input);
         await gics.SaveChangesAsync(cancellationToken);
-        return ToOutput(gic, account, Today());
+        return ToOutput(gic, account, Today(), renewal?.Id);
     }
 
     public async Task RemoveAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var gic = await gics.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(nameof(Gic), id);
+        // The renewal stays, as a GIC bought with new money.
+        if (await gics.GetRenewalOfAsync(id, cancellationToken) is { } renewal)
+        {
+            renewal.RenewedFromId = null;
+        }
         await gics.RemoveAsync(gic, cancellationToken);
     }
 
     public async Task<GicLadderReport> GetLadderAsync(CancellationToken cancellationToken = default)
     {
         var today = Today();
-        var rungs = (await gics.GetAllAsync(cancellationToken))
-            .Select(gic => ToOutput(gic, gic.Account!, today))
+        var rungs = Outputs(await gics.GetAllAsync(cancellationToken), today)
             .Where(gic => gic.Status != GicStatus.Matured)
             .ToList();
         var principal = rungs.Sum(r => r.Principal);
@@ -146,6 +187,25 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
             : throw new InvalidInputException("accountId", "A GIC is held in a savings or investment account.");
     }
 
+    private const string AlreadyRenewed = "This GIC has a renewal already. Delete that renewal to renew the GIC again.";
+
+    /// <summary>The money of a GIC is free on its maturity date: its renewal cannot start before.</summary>
+    private static void CheckRenewalStart(DateOnly start, Gic renewed)
+    {
+        if (start < renewed.MaturityDate)
+        {
+            throw new InvalidInputException("startDate",
+                $"A renewal starts when the GIC matures ({renewed.MaturityDate:yyyy-MM-dd}) or later.");
+        }
+    }
+
+    /// <summary>The GICs with their amounts on <paramref name="today"/> and their renewals, in the same order.</summary>
+    private static List<GicOutputDto> Outputs(List<Gic> all, DateOnly today)
+    {
+        var renewals = all.Where(gic => gic.RenewedFromId is not null).ToDictionary(gic => gic.RenewedFromId!.Value, gic => gic.Id);
+        return all.Select(gic => ToOutput(gic, gic.Account!, today, renewals.TryGetValue(gic.Id, out var renewal) ? renewal : null)).ToList();
+    }
+
     private static GicTerms Terms(Gic gic) => new(gic.Principal, gic.Rate, gic.StartDate, gic.MaturityDate, gic.Interest);
 
     private static void Apply(Gic gic, GicInputDto input)
@@ -161,7 +221,7 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
         gic.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
     }
 
-    private static GicOutputDto ToOutput(Gic gic, Account account, DateOnly today)
+    private static GicOutputDto ToOutput(Gic gic, Account account, DateOnly today, Guid? renewedToId)
     {
         var amounts = GicCalculator.Calculate(Terms(gic), today);
         return new GicOutputDto
@@ -178,6 +238,8 @@ public class GicService(IGicRepository gics, IAccountRepository accounts, Report
             Interest = gic.Interest,
             Cashable = gic.Cashable,
             Note = gic.Note,
+            RenewedFromId = gic.RenewedFromId,
+            RenewedToId = renewedToId,
             Status = amounts.Status,
             TermDays = amounts.TermDays,
             DaysToMaturity = amounts.DaysToMaturity,

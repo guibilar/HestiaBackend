@@ -78,6 +78,39 @@ public class LinkTests
     }
 
     [Fact]
+    public async Task ALink_ToAGic_AsksFinance()
+    {
+        var (host, finance) = Start();
+        await using var _host = host;
+        await using var _finance = finance;
+        var gicId = Guid.NewGuid();
+        finance.KnownGics[gicId] = true;
+        var task = await host.CreateAsync("Renew or cash out the EQ Bank GIC", TasksHost.Today.AddDays(23));
+        var links = $"{Tasks}/{task.Id}/links";
+
+        var response = await host.Client.PostAsJsonAsync(links, new CreateTaskLinkRequest("money.gic", gicId.ToString()));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal((TaskLinkKinds.MoneyGic, gicId.ToString("D")), ((await response.ReadAsync<TaskLinkDto>()) is var link ? (link.Kind, link.TargetId) : default));
+        Assert.Equal(new FinanceCall(FinanceQuery.GicExists, gicId), Assert.Single(finance.Calls));
+        // A GIC that finance does not have, and an id that is not one.
+        await TasksHost.AssertBadRequestAsync(await host.Client.PostAsJsonAsync(links, new CreateTaskLinkRequest(TaskLinkKinds.MoneyGic, Guid.NewGuid().ToString())), "targetId");
+        await TasksHost.AssertBadRequestAsync(await host.Client.PostAsJsonAsync(links, new CreateTaskLinkRequest(TaskLinkKinds.MoneyGic, "12")), "targetId");
+        var byLink = await host.Client.GetAsync($"{Tasks}/by-link?kind=Money.Gic&id={gicId}");
+        Assert.Equal(HttpStatusCode.OK, byLink.StatusCode);
+        Assert.Contains(task.Id.ToString(), await byLink.Content.ReadAsStringAsync());
+
+        // All open reminders about GICs in one request; a done task is not one of them.
+        var other = await host.CreateAsync("Another task");
+        var open = await (await host.Client.GetAsync($"{Tasks}/open-with-link?kind=money.gic")).ReadAsync<List<TaskSummaryDto>>();
+        Assert.Equal((task.Id, gicId.ToString("D")), (Assert.Single(open).Id, Assert.Single(open[0].Links).TargetId));
+        Assert.Equal(HttpStatusCode.OK, (await host.Client.PostAsync($"{Tasks}/{task.Id}/done", null)).StatusCode);
+        Assert.Empty(await (await host.Client.GetAsync($"{Tasks}/open-with-link?kind=Money.Gic")).ReadAsync<List<TaskSummaryDto>>());
+        await TasksHost.AssertBadRequestAsync(await host.Client.GetAsync($"{Tasks}/open-with-link?kind=Journal.Entry"), "kind");
+        await TasksHost.AssertBadRequestAsync(await host.Client.GetAsync($"{Tasks}/open-with-link"), "kind");
+    }
+
+    [Fact]
     public async Task ALink_ThatCannotBeMade_IsABadRequest_OrNotFound()
     {
         var (host, finance) = Start();

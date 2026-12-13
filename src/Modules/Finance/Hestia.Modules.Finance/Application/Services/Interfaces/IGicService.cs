@@ -1,4 +1,5 @@
 using Hestia.Modules.Finance.Contracts;
+using Hestia.Platform.Exceptions;
 
 namespace Hestia.Modules.Finance.Application.Services.Interfaces;
 
@@ -7,9 +8,19 @@ public interface IGicService
     /// <summary>All GICs, matured ones included, by maturity date, with their amounts today.</summary>
     Task<List<GicOutputDto>> GetAllAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>True when a GIC has this id.</summary>
+    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<GicOutputDto> AddAsync(GicInputDto input, CancellationToken cancellationToken = default);
     Task<GicOutputDto> UpdateAsync(Guid id, GicInputDto input, CancellationToken cancellationToken = default);
     Task RemoveAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds the GIC that renews the GIC <paramref name="id"/>: the money of that GIC goes into the new one. The new GIC
+    /// starts on the maturity date of the old one, or later.
+    /// </summary>
+    /// <exception cref="ConflictException">The GIC has a renewal already.</exception>
+    Task<GicOutputDto> RenewAsync(Guid id, GicInputDto input, CancellationToken cancellationToken = default);
 
     /// <summary>The GICs that are not matured, as a ladder.</summary>
     Task<GicLadderReport> GetLadderAsync(CancellationToken cancellationToken = default);

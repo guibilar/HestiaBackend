@@ -12,4 +12,7 @@ public class GicRepository(FinanceDbContext dbContext) : BaseRepository<Gic>(dbC
             .Include(g => g.Account)
             .OrderBy(g => g.MaturityDate).ThenBy(g => g.Issuer).ThenBy(g => g.Id)
             .ToListAsync(cancellationToken);
+
+    public Task<Gic?> GetRenewalOfAsync(Guid id, CancellationToken cancellationToken = default) =>
+        DbContext.Gics.SingleOrDefaultAsync(g => g.RenewedFromId == id, cancellationToken);
 }

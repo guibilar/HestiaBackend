@@ -177,7 +177,8 @@ public sealed class FinanceAlertRulesTests
             new(Guid.NewGuid(), issuer, status, September5.AddDays(days), days, 10_500m);
         var ladder = new GicLadder
         {
-            Rungs = [NewGic("Tomorrow", 1), NewGic("Week", 7), NewGic("Month", 30), NewGic("Later", 31), NewGic("Not bought", 20, "Upcoming")]
+            Rungs = [NewGic("Tomorrow", 1), NewGic("Week", 7), NewGic("Month", 30), NewGic("Later", 31), NewGic("Not bought", 20, "Upcoming"),
+                NewGic("Renewed", 3) with { Renewed = true }]
         };
 
         var result = FinanceAlertRules.Check(Inputs(gics: ladder), September5, Toronto);

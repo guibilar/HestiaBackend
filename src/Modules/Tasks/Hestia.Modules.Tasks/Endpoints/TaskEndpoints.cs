@@ -51,6 +51,12 @@ public static class TaskEndpoints
             .WithName("ListTasksByLink")
             .WithSummary("The tasks linked to one thing, for example ?kind=Documents.Document&id=<document id>.");
 
+        tasks.MapGet("/open-with-link", (TaskService service, CancellationToken cancellationToken, string? kind) =>
+                service.ListOpenWithLinkKindAsync(TaskLinkTargets.NormalizeKind(kind), cancellationToken))
+            .WithName("ListOpenTasksWithLink")
+            .WithSummary("The open tasks with at least one link of a kind, for example ?kind=Money.Gic: all reminders about GICs.")
+            .WithDescription("Each task has its links, so the caller sees the targets. In list order (due date first).");
+
         tasks.MapGet("/{id:guid}", (Guid id, TaskService service, CancellationToken cancellationToken) =>
                 service.GetAsync(id, cancellationToken))
             .WithName("GetTask")

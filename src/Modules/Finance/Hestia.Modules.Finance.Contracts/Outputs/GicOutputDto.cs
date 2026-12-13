@@ -22,6 +22,12 @@ public class GicOutputDto
     public bool Cashable { get; set; }
     public string? Note { get; set; }
 
+    /// <summary>The GIC that this one renews, or null for a GIC bought with new money.</summary>
+    public Guid? RenewedFromId { get; set; }
+
+    /// <summary>The GIC that renews this one, or null: at maturity the money comes back.</summary>
+    public Guid? RenewedToId { get; set; }
+
     public GicStatus Status { get; set; }
 
     /// <summary>The days from the start to the maturity.</summary>

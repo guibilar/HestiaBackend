@@ -15,6 +15,7 @@ order inside a day, an optional repeat, completions, and links (to documents and
 | `DELETE /{id}` | Deletes the task, its completions, and its links. |
 | `POST /{id}/done` | Done. 409 when the task is done already. |
 | `POST /{id}/undo` | Undoes the last done. 409 when there is nothing to undo. |
+| `GET /open-with-link?kind=` | The open tasks with at least one link of a kind (for example `Money.Gic`), with their links. |
 | `POST /{id}/links`, `DELETE /{id}/links/{linkId}` | A link, `{ "kind": "Documents.Document", "targetId": "<document id>" }` or `Money.Transaction`. |
 | `GET /by-link?kind=Documents.Document&id=<document id>` | The tasks of one thing. |
 | `GET /summary` | The counts of open tasks: `dueToday`, `overdue`, `upcoming` (7 days), with `date`. For the badges. |
@@ -46,7 +47,8 @@ curl -b cookies 'http://localhost:5097/api/tasks?due=overdue'
   completion. Undo again removes the one before.
 
 **Links.** As in Documents: a kind and an id, both text. `Documents.Document` is checked with the Documents module
-(`IDocumentQueries`); `Money.Transaction` is checked with `IFinanceQueries`. When a
+(`IDocumentQueries`); `Money.Transaction` and `Money.Gic` (a GIC, for example
+"Renew or cash out the EQ Bank GIC") are checked with `IFinanceQueries`; such a link stays when its target is deleted. When a
 document is deleted, the consumer `DocumentDeletedConsumer` removes its links (with the inbox); the tasks stay.
 `Home.Item` (T22) is checked with the Home module (`IHomeQueries`): a task with this link is maintenance of the item.
 When an item is deleted, `TaskItemLinksConsumer` removes its links (with the inbox). `People.Person` (T93) is checked

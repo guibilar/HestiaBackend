@@ -169,6 +169,9 @@ public class FinanceDbContext : ModuleDbContext
             entity.HasIndex(g => g.MaturityDate);
             // An account that holds GICs can't be deleted: delete or move its GICs first.
             entity.HasOne(g => g.Account).WithMany().HasForeignKey(g => g.AccountId).OnDelete(DeleteBehavior.Restrict);
+            // A GIC has at most one renewal. A renewal stays when the GIC that it renews is deleted.
+            entity.HasIndex(g => g.RenewedFromId).IsUnique();
+            entity.HasOne<Gic>().WithMany().HasForeignKey(g => g.RenewedFromId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<FlowRule>(entity =>
