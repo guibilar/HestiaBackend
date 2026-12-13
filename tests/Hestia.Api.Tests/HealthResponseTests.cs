@@ -16,7 +16,7 @@ public class HealthResponseTests
     [Fact]
     public async Task Ready_AnswersJson_WithEachCheck_WhenAllAreHealthy()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = new HestiaApiFactory(finance.HostSettings());
 
         var response = await factory.CreateClient().GetAsync("/health/ready");

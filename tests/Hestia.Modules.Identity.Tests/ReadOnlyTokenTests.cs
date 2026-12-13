@@ -32,7 +32,7 @@ public class ReadOnlyTokenTests
     [Fact]
     public async Task Token_ReadsModulesAndFinance()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = WithToken(finance);
         var client = ClientWith(factory, Token);
 
@@ -48,7 +48,7 @@ public class ReadOnlyTokenTests
     [Fact]
     public async Task Token_ChangesNothing()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = WithToken(finance);
         var client = ClientWith(factory, Token);
 
@@ -65,7 +65,7 @@ public class ReadOnlyTokenTests
     [Fact]
     public async Task Token_IsRefusedByEveryEndpointThatChangesData()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = WithToken(finance);
         var client = ClientWith(factory, Token);
         var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
@@ -106,7 +106,7 @@ public class ReadOnlyTokenTests
     [InlineData("")]
     public async Task WrongToken_IsUnauthorized(string token)
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = WithToken(finance);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, token).GetAsync("/api/sample/items")).StatusCode);
@@ -116,7 +116,7 @@ public class ReadOnlyTokenTests
     [Fact]
     public async Task WithoutAConfiguredToken_NoBearerTokenWorks()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = WithToken(finance, null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, Token).GetAsync("/api/sample/items")).StatusCode);
@@ -125,7 +125,7 @@ public class ReadOnlyTokenTests
     [Fact]
     public async Task AShortToken_StopsTheStart()
     {
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = WithToken(finance, "too-short");
 
         var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());

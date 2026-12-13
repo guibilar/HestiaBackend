@@ -144,7 +144,7 @@ public sealed class BackupCheckTests : IDisposable
     public async Task TheHost_HasABackupsCheck_AndAnAlert_OnlyWithAStatusFolder()
     {
         WriteStatus("hestia.json", "hestia", Now.AddDays(-2));
-        await using var finance = await FakeFinance.StartAsync();
+        await using var finance = new FakeFinance();
         await using var factory = Host(finance, new Dictionary<string, string?> { ["Backups:StatusPath"] = _folder });
         var client = factory.CreateClient();
 

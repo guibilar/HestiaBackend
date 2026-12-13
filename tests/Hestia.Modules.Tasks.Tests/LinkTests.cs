@@ -26,37 +26,10 @@ public class LinkTests
     private const string DocumentKind = TaskLinkKinds.DocumentsDocument;
     private const string MoneyKind = TaskLinkKinds.MoneyTransaction;
 
-    /// <summary>Finance's transaction filter: it finds the transactions in <see cref="Known"/>.</summary>
-    private sealed class Transactions
+    private static (TasksHost Host, FakeFinance Finance) Start()
     {
-        public HashSet<Guid> Known { get; } = [];
-        public int Status { get; set; } = StatusCodes.Status200OK;
-        public FakeFinance Finance { get; set; } = null!;
-
-        public async Task RespondAsync(HttpContext context)
-        {
-            if (context.Request.Path == "/health/ready")
-            {
-                await context.Response.WriteAsync("Healthy");
-                return;
-            }
-            if (Status != StatusCodes.Status200OK)
-            {
-                context.Response.StatusCode = Status;
-                return;
-            }
-            var body = Finance.Requests.Last(request => request.Target == "/api/Transaction/Filter").Body;
-            var id = JsonDocument.Parse(body).RootElement.GetProperty("transactionId").GetGuid();
-            await context.Response.WriteAsJsonAsync(new { items = Array.Empty<object>(), page = 1, pageSize = 1, totalCount = Known.Contains(id) ? 1 : 0 });
-        }
-    }
-
-    private static async Task<(TasksHost Host, FakeFinance Finance, Transactions Transactions)> StartAsync()
-    {
-        var transactions = new Transactions();
-        var finance = await FakeFinance.StartAsync(transactions.RespondAsync);
-        transactions.Finance = finance;
-        return (TasksHost.Start(finance.HostSettings()), finance, transactions);
+        var finance = new FakeFinance();
+        return (TasksHost.Start(finance.HostSettings()), finance);
     }
 
     /// <summary>Uploads a small document (a PNG header is enough: the OCR is off) and returns its id.</summary>
@@ -76,7 +49,7 @@ public class LinkTests
     [Fact]
     public async Task ALink_ToADocument_IsStored_AndRaisesTaskChanged()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var documentId = await UploadDocumentAsync(host, "Home insurance policy");
@@ -89,7 +62,7 @@ public class LinkTests
         var link = await response.ReadAsync<TaskLinkDto>();
         Assert.Equal((DocumentKind, documentId.ToString("D")), (link.Kind, link.TargetId));
         Assert.Equal($"{Tasks}/{task.Id}/links/{link.Id}", response.Headers.Location?.OriginalString);
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
         var changed = await host.Factory.Events.WaitForAsync<TaskChanged>(e => e.Change == TaskChange.Links);
         Assert.Equal(task.Id, changed.TaskId);
         Assert.Equal(link.Id, Assert.Single((await host.GetAsync(task.Id)).Links).Id);
@@ -102,27 +75,23 @@ public class LinkTests
     [Fact]
     public async Task ALink_ToATransaction_IsCheckedWithFinance_AsTheSignedInUser()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
         var task = await host.CreateAsync("Ask for a refund");
 
         var response = await host.Client.PostAsJsonAsync($"{Tasks}/{task.Id}/links", new CreateTaskLinkRequest(MoneyKind, transactionId.ToString()));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var request = Assert.Single(finance.Requests);
-        Assert.Equal(("POST", "/api/Transaction/Filter"), (request.Method, request.Target));
-        var filter = JsonDocument.Parse(request.Body).RootElement;
-        Assert.Equal((transactionId, 1, 1), (filter.GetProperty("transactionId").GetGuid(), filter.GetProperty("page").GetInt32(),
-            filter.GetProperty("pageSize").GetInt32()));
+        Assert.Equal(new FinanceCall(FinanceQuery.TransactionExists, transactionId), Assert.Single(finance.Calls));
     }
 
     [Fact]
     public async Task ALink_ThatCannotBeMade_IsABadRequest_OrNotFound()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var task = await host.CreateAsync("Task");
@@ -141,10 +110,10 @@ public class LinkTests
     [Fact]
     public async Task AFinanceFailure_IsAnError_AndNothingIsStored()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
-        transactions.Status = StatusCodes.Status503ServiceUnavailable;
+        finance.FailAll = true;
         var task = await host.CreateAsync("Task");
 
         var response = await host.Client.PostAsJsonAsync($"{Tasks}/{task.Id}/links", new CreateTaskLinkRequest(MoneyKind, Guid.NewGuid().ToString()));
@@ -156,12 +125,12 @@ public class LinkTests
     [Fact]
     public async Task Create_WithLinks_ChecksThemAll_BeforeItStoresTheTask()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var documentId = await UploadDocumentAsync(host, "Warranty");
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
 
         var bad = await host.Client.PostAsJsonAsync(Tasks, new CreateTaskRequest("Claim the warranty", Links:
         [
@@ -185,7 +154,7 @@ public class LinkTests
     [Fact]
     public async Task ByLink_ListsTheTasksOfAThing_AndRemoveLink_DeletesIt()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var documentId = await UploadDocumentAsync(host, "Lease");
@@ -214,12 +183,12 @@ public class LinkTests
     [Fact]
     public async Task ADeletedDocument_LosesItsTaskLinks_AndTheTasksStay()
     {
-        var (host, finance, transactions) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var documentId = await UploadDocumentAsync(host, "Car insurance policy");
         var transactionId = Guid.NewGuid();
-        transactions.Known.Add(transactionId);
+        finance.KnownTransactions[transactionId] = true;
         var task = await host.CreateAsync(new CreateTaskRequest("Renew car insurance", Links:
         [
             new CreateTaskLinkRequest(DocumentKind, documentId.ToString()),
@@ -239,7 +208,7 @@ public class LinkTests
     [Fact]
     public async Task TheSameDocumentDeleted_Twice_ChangesTheLinksOnce()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var documentId = await UploadDocumentAsync(host, "Manual");
@@ -268,7 +237,7 @@ public class LinkTests
     [Fact]
     public async Task ALink_ToAHomeItem_IsCheckedWithTheHomeModule_AndGoesWhenTheItemIsDeleted()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var created = await host.Client.PostAsJsonAsync("/api/home/items", new CreateItemRequest("Furnace"), HestiaApiFactory.Json);
@@ -282,7 +251,7 @@ public class LinkTests
         var response = await host.Client.PostAsJsonAsync(links, new CreateTaskLinkRequest("home.item", item.Id.ToString()));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
         var found = await (await host.Client.GetAsync($"{Tasks}/by-link?kind=Home.Item&id={item.Id}")).ReadAsync<List<TaskSummaryDto>>();
         Assert.Equal(new[] { task.Id }, found.Select(t => t.Id));
 
@@ -297,7 +266,7 @@ public class LinkTests
     [Fact]
     public async Task ALink_ToAPerson_IsCheckedWithThePeopleModule_ShowsOnThePerson_AndGoesWhenThePersonIsDeleted()
     {
-        var (host, finance, _) = await StartAsync();
+        var (host, finance) = Start();
         await using var _host = host;
         await using var _finance = finance;
         var created = await host.Client.PostAsJsonAsync("/api/people", new CreatePersonRequest("Marco Silva"), HestiaApiFactory.Json);
@@ -311,7 +280,7 @@ public class LinkTests
         var response = await host.Client.PostAsJsonAsync(links, new CreateTaskLinkRequest("people.person", person.Id.ToString()));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Empty(finance.Requests);
+        Assert.Empty(finance.Calls);
         var found = await (await host.Client.GetAsync($"{Tasks}/by-link?kind=People.Person&id={person.Id}")).ReadAsync<List<TaskSummaryDto>>();
         Assert.Equal(new[] { task.Id }, found.Select(t => t.Id));
         var page = await (await host.Client.GetAsync($"/api/people/{person.Id}")).ReadAsync<PersonDto>();

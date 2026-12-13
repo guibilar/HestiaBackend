@@ -3,6 +3,7 @@ using System.Text.Json;
 using Hestia.Modules.Documents.Application.Ocr;
 using Hestia.Modules.Documents.Application.Receipts;
 using Hestia.Modules.Documents.Contracts;
+using Hestia.Modules.Finance.Contracts;
 using Hestia.Testing;
 using Microsoft.AspNetCore.Http;
 
@@ -107,26 +108,20 @@ public class ReceiptTests
     public void NoText_GivesNothing() =>
         Assert.Equal(new ReceiptFacts(null, null, null, null, null), ReceiptReader.Read("  ", Today));
 
-    /// <summary>Finance's transaction filter: it answers the transactions of a page, whatever the filter.</summary>
-    private static Func<HttpContext, Task> Finance(params object[] items) => async context =>
-    {
-        if (context.Request.Path == "/health/ready")
-        {
-            await context.Response.WriteAsync("Healthy");
-            return;
-        }
-        await context.Response.WriteAsJsonAsync(new { items, page = 1, pageSize = 100, totalCount = items.Length });
-    };
-
     [Fact]
     public async Task TheSuggestions_OfAReceipt_HaveTheTransactionsOfTheSameAmount_ClosestFirst()
     {
         var match = Guid.NewGuid();
         var later = Guid.NewGuid();
-        await using var finance = await FakeFinance.StartAsync(Finance(
-            new { id = Guid.NewGuid(), date = "2026-10-03T00:00:00", description = "SAFEWAY", amount = 33.10m, accountName = "Visa" },
-            new { id = later, date = "2026-10-05T00:00:00", description = "COSTCO WHOLESALE #1234", amount = 33.05m, accountName = "Visa" },
-            new { id = match, date = "2026-10-04T00:00:00", description = "COSTCO WHOLESALE", amount = 33.05m, accountName = "Visa" }));
+        await using var finance = new FakeFinance
+        {
+            Transactions =
+            [
+                FinanceData.Transaction(Guid.NewGuid(), new DateTime(2026, 10, 3), "SAFEWAY", 33.10m),
+                FinanceData.Transaction(later, new DateTime(2026, 10, 5), "COSTCO WHOLESALE #1234", 33.05m),
+                FinanceData.Transaction(match, new DateTime(2026, 10, 4), "COSTCO WHOLESALE", 33.05m)
+            ]
+        };
         await using var host = DocumentsHost.Start(finance.HostSettings());
         host.Ocr.Respond = (_, _) => OcrResult.Succeeded(Costco);
 
@@ -143,19 +138,15 @@ public class ReceiptTests
         Assert.All(suggestions.Transactions, t => Assert.False(t.Linked));
 
         // Finance gets the days around the receipt.
-        var filter = JsonDocument.Parse(finance.Requests.Last(r => r.Target == "/api/Transaction/Filter").Body).RootElement;
-        Assert.Equal(("2026-09-30T00:00:00Z", "2026-10-06T00:00:00Z"),
-            (filter.GetProperty("startDate").GetString(), filter.GetProperty("endDate").GetString()));
+        var filter = finance.Arguments<TransactionFilterDto>(FinanceQuery.FilterTransactions).Last();
+        Assert.Equal((FinanceData.Utc(2026, 9, 30), FinanceData.Utc(2026, 10, 6)), (filter.StartDate, filter.EndDate));
+        Assert.Equal((DateTimeKind.Utc, DateTimeKind.Utc), (filter.StartDate!.Value.Kind, filter.EndDate!.Value.Kind));
     }
 
     [Fact]
     public async Task AWarranty_EndsItsLengthAfterThePurchase_AndFinanceDown_IsNotAnError()
     {
-        await using var finance = await FakeFinance.StartAsync(async context =>
-        {
-            context.Response.StatusCode = context.Request.Path == "/health/ready" ? 200 : 503;
-            await Task.CompletedTask;
-        });
+        await using var finance = new FakeFinance { FailAll = true };
         await using var host = DocumentsHost.Start(finance.HostSettings());
         host.Ocr.Respond = (_, _) => OcrResult.Succeeded(HomeDepot);
 
