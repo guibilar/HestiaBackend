@@ -181,25 +181,6 @@ public sealed class DocumentsHost : IAsyncDisposable
     }
 }
 
-/// <summary>Small helpers for the tests.</summary>
-public static class Wait
-{
-    /// <summary>Reads until <paramref name="done"/> is true, or 15 seconds passed. Returns the last value.</summary>
-    public static async Task<T> UntilAsync<T>(Func<Task<T>> read, Func<T, bool> done)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
-        while (true)
-        {
-            var value = await read();
-            if (done(value) || DateTimeOffset.UtcNow > deadline)
-            {
-                return value;
-            }
-            await Task.Delay(50);
-        }
-    }
-}
-
 public static class DocumentsDb
 {
     public static Task<int> CountAsync(this DocumentsHost host) => host.WithDbAsync(db => db.Documents.CountAsync());

@@ -32,19 +32,8 @@ public class LinkTests
         return (TasksHost.Start(finance.HostSettings()), finance);
     }
 
-    /// <summary>Uploads a small document (a PNG header is enough: the OCR is off) and returns its id.</summary>
-    private static async Task<Guid> UploadDocumentAsync(TasksHost host, string title)
-    {
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(title), "title");
-        // New content for each document (the bytes after the header differ).
-        var file = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Guid.NewGuid().ToByteArray()]);
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-        form.Add(file, "files", "policy.png");
-        var response = await host.Client.PostAsync("/api/documents", form);
-        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return (await response.ReadAsync<DocumentDto>()).Id;
-    }
+    private static async Task<Guid> UploadDocumentAsync(TasksHost host, string title) =>
+        (await host.Client.UploadDocumentAsync(title, fileName: "policy.png")).Id;
 
     [Fact]
     public async Task ALink_ToADocument_IsStored_AndRaisesTaskChanged()
@@ -216,7 +205,7 @@ public class LinkTests
             Links: [new CreateTaskLinkRequest(DocumentKind, documentId.ToString())]));
         var deleted = new DocumentDeleted(documentId, "Manual", TasksHost.Now);
 
-        await DeliverAsync(host, deleted);
+        await host.Factory.DeliverAsync(deleted);
         // A new link to the same document id (for example the document came back from a backup) must stay: the second
         // delivery of the same event changes nothing.
         await host.WithDbAsync(async db =>
@@ -227,7 +216,7 @@ public class LinkTests
             });
             return await db.SaveChangesAsync();
         });
-        await DeliverAsync(host, deleted);
+        await host.Factory.DeliverAsync(deleted);
 
         Assert.Single((await host.GetAsync(task.Id)).Links);
         Assert.Equal(1, await host.WithDbAsync(db => db.Set<InboxEntry>()
@@ -293,11 +282,5 @@ public class LinkTests
         await Wait.UntilAsync(() => host.GetAsync(task.Id), t => t.Links.Count == 0);
         Assert.Equal(1, await host.WithDbAsync(db => db.Set<InboxEntry>()
             .CountAsync(entry => entry.Consumer == TaskPersonLinksConsumer.InboxName)));
-    }
-
-    private static async Task DeliverAsync(TasksHost host, object message)
-    {
-        await using var scope = host.Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(message);
     }
 }

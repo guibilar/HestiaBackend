@@ -10,14 +10,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hestia.Modules.Tasks.Tests;
 
-/// <summary>A clock that a test sets and moves.</summary>
-public sealed class TestClock(DateTimeOffset now) : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = now;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}
-
 /// <summary>
 /// The host with all modules (<see cref="HestiaApiFactory"/>), with a clock that the test controls: noon in Toronto on
 /// October 14th, 2026 (<see cref="Today"/>), and the time zone of the Tasks module set to Toronto.
@@ -52,28 +44,15 @@ public sealed class TasksHost : IAsyncDisposable
     }
 
     /// <summary>The test settings: the time zone of Tasks, Today, and Alerts, and the Documents OCR off.</summary>
-    public static Dictionary<string, string?> Settings(IReadOnlyDictionary<string, string?>? more = null)
+    public static Dictionary<string, string?> Settings(IReadOnlyDictionary<string, string?>? more = null) => TestHost.Settings(new Dictionary<string, string?>
     {
-        var all = new Dictionary<string, string?>
-        {
-            ["Tasks:TimeZone"] = TimeZone,
-            ["Today:TimeZone"] = TimeZone,
-            ["Alerts:TimeZone"] = TimeZone,
-            ["Documents:Ocr:Enabled"] = "false"
-        };
-        foreach (var (key, value) in more ?? new Dictionary<string, string?>())
-        {
-            all[key] = value;
-        }
-        return all;
-    }
+        ["Tasks:TimeZone"] = TimeZone,
+        ["Today:TimeZone"] = TimeZone,
+        ["Alerts:TimeZone"] = TimeZone,
+        ["Documents:Ocr:Enabled"] = "false"
+    }, more);
 
-    public static Action<IServiceCollection> Services(TimeProvider clock, Action<IServiceCollection>? more = null) => services =>
-    {
-        services.RemoveAll<TimeProvider>();
-        services.AddSingleton<TimeProvider>(clock);
-        more?.Invoke(services);
-    };
+    public static Action<IServiceCollection> Services(TimeProvider clock, Action<IServiceCollection>? more = null) => TestHost.WithClock(clock, more);
 
     public Task<T> WithDbAsync<T>(Func<TasksDbContext, Task<T>> action) =>
         Factory.WithScopeAsync(provider => action(provider.GetRequiredService<TasksDbContext>()));
@@ -111,13 +90,8 @@ public sealed class TasksHost : IAsyncDisposable
         return await response.ReadAsync<PaginatedList<TaskSummaryDto>>();
     }
 
-    public static async Task<HttpValidationProblemDetails> AssertBadRequestAsync(HttpResponseMessage response, string field)
-    {
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.ReadAsync<HttpValidationProblemDetails>();
-        Assert.True(problem.Errors.ContainsKey(field), $"No error for {field}: {string.Join(", ", problem.Errors.Keys)}");
-        return problem;
-    }
+    public static Task<HttpValidationProblemDetails> AssertBadRequestAsync(HttpResponseMessage response, string field) =>
+        TestHost.AssertBadRequestAsync(response, field);
 
     public static TaskRepeatRequest Every(int every, RepeatUnit unit, RepeatMode mode = RepeatMode.FromDueDate) => new(every, unit, mode);
 
@@ -125,24 +99,5 @@ public sealed class TasksHost : IAsyncDisposable
     {
         _client?.Dispose();
         await Factory.DisposeAsync();
-    }
-}
-
-/// <summary>Small helpers for the tests.</summary>
-public static class Wait
-{
-    /// <summary>Reads until <paramref name="done"/> is true, or 15 seconds passed. Returns the last value.</summary>
-    public static async Task<T> UntilAsync<T>(Func<Task<T>> read, Func<T, bool> done)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
-        while (true)
-        {
-            var value = await read();
-            if (done(value) || DateTimeOffset.UtcNow > deadline)
-            {
-                return value;
-            }
-            await Task.Delay(50);
-        }
     }
 }

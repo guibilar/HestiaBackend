@@ -139,8 +139,8 @@ public class ExpiryAlertTests
             a => a.Id == key);
         var again = new DocumentAdded(id, "Car insurance", DocumentKind.Insurance, [], null, Today.AddDays(3), 1, Now);
 
-        await DeliverAsync(host, again);
-        await DeliverAsync(host, again);
+        await host.Factory.DeliverAsync(again);
+        await host.Factory.DeliverAsync(again);
 
         var list = await AlertsAsync(host);
         Assert.Equal(first.AlertId, Assert.Single(list.Alerts, a => a.Id == key).AlertId);
@@ -171,12 +171,6 @@ public class ExpiryAlertTests
 
     private static async Task<AlertList> AlertsAsync(DocumentsHost host) =>
         await (await host.Client.GetAsync("/api/alerts")).ReadAsync<AlertList>();
-
-    private static async Task DeliverAsync(DocumentsHost host, object message)
-    {
-        await using var scope = host.Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(message);
-    }
 
     private static async Task<Guid> Upload(DocumentsHost host, string title, DateOnly? expiresOn) =>
         (await host.UploadOkAsync(title, "Other", expiresOn: expiresOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).Id;

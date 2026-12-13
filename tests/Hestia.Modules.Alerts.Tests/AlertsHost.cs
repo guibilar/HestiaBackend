@@ -11,14 +11,6 @@ using Wolverine;
 
 namespace Hestia.Modules.Alerts.Tests;
 
-/// <summary>A clock that a test can move.</summary>
-public sealed class TestClock(DateTimeOffset now) : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = now;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}
-
 /// <summary>The host with all modules, finance from <see cref="FakeFinance"/>, and only the finance alert source.</summary>
 public static class AlertsHost
 {
@@ -68,13 +60,6 @@ public static class AlertsHost
     public static Task<int> InboxRowsAsync(HestiaApiFactory factory, Guid eventId, string consumer) =>
         factory.WithScopeAsync(services => services.GetRequiredService<AlertsDbContext>().Set<InboxEntry>()
             .CountAsync(entry => entry.EventId == eventId && entry.Consumer == consumer));
-
-    /// <summary>A delivery through Wolverine: all consumers of the event run, and the call waits for them.</summary>
-    public static async Task DeliverAsync(HestiaApiFactory factory, object message)
-    {
-        await using var scope = factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(message);
-    }
 
     /// <summary>Waits until <paramref name="condition"/> holds. Fails after the timeout.</summary>
     public static async Task EventuallyAsync(Func<Task<bool>> condition, string what, TimeSpan? timeout = null)

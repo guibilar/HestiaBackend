@@ -9,14 +9,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hestia.Modules.Timeline.Tests;
 
-/// <summary>A clock that a test sets and moves.</summary>
-public sealed class TestClock(DateTimeOffset now) : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = now;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}
-
 /// <summary>
 /// T16: the Timeline merges the entries of every module, day by day, newest first, from their own data. Money's come
 /// from finance (transactions, and the month review of T82). The host's clock is noon in Toronto on Saturday,

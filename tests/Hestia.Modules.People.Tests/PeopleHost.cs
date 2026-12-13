@@ -14,14 +14,6 @@ using Wolverine;
 
 namespace Hestia.Modules.People.Tests;
 
-/// <summary>A clock that a test sets and moves.</summary>
-public sealed class TestClock(DateTimeOffset now) : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = now;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}
-
 /// <summary>
 /// The host with all modules (<see cref="HestiaApiFactory"/>), with a clock that the test controls: noon in Toronto on
 /// October 14th, 2026 (<see cref="Today"/>), and the time zone of the People module set to Toronto.
@@ -56,30 +48,17 @@ public sealed class PeopleHost : IAsyncDisposable
     }
 
     /// <summary>The test settings: the time zone of all modules, and the Documents OCR off.</summary>
-    public static Dictionary<string, string?> Settings(IReadOnlyDictionary<string, string?>? more = null)
+    public static Dictionary<string, string?> Settings(IReadOnlyDictionary<string, string?>? more = null) => TestHost.Settings(new Dictionary<string, string?>
     {
-        var all = new Dictionary<string, string?>
-        {
-            ["People:TimeZone"] = TimeZone,
-            ["Home:TimeZone"] = TimeZone,
-            ["Tasks:TimeZone"] = TimeZone,
-            ["Today:TimeZone"] = TimeZone,
-            ["Alerts:TimeZone"] = TimeZone,
-            ["Documents:Ocr:Enabled"] = "false"
-        };
-        foreach (var (key, value) in more ?? new Dictionary<string, string?>())
-        {
-            all[key] = value;
-        }
-        return all;
-    }
+        ["People:TimeZone"] = TimeZone,
+        ["Home:TimeZone"] = TimeZone,
+        ["Tasks:TimeZone"] = TimeZone,
+        ["Today:TimeZone"] = TimeZone,
+        ["Alerts:TimeZone"] = TimeZone,
+        ["Documents:Ocr:Enabled"] = "false"
+    }, more);
 
-    public static Action<IServiceCollection> Services(TimeProvider clock, Action<IServiceCollection>? more = null) => services =>
-    {
-        services.RemoveAll<TimeProvider>();
-        services.AddSingleton<TimeProvider>(clock);
-        more?.Invoke(services);
-    };
+    public static Action<IServiceCollection> Services(TimeProvider clock, Action<IServiceCollection>? more = null) => TestHost.WithClock(clock, more);
 
     public Task<T> WithDbAsync<T>(Func<PeopleDbContext, Task<T>> action) =>
         Factory.WithScopeAsync(provider => action(provider.GetRequiredService<PeopleDbContext>()));
@@ -133,55 +112,17 @@ public sealed class PeopleHost : IAsyncDisposable
         (await (await Client.GetAsync("/api/alerts?refresh=true")).ReadAsync<AlertList>()).Alerts.Where(a => a.Module == "People").ToList();
 
     /// <summary>Uploads a small document (a PNG header is enough: the OCR is off) and returns it.</summary>
-    public async Task<DocumentDto> UploadDocumentAsync(string title)
-    {
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(title), "title");
-        var file = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Guid.NewGuid().ToByteArray()]);
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-        form.Add(file, "files", "card.png");
-        var response = await Client.PostAsync("/api/documents", form);
-        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return await response.ReadAsync<DocumentDto>();
-    }
+    public Task<DocumentDto> UploadDocumentAsync(string title) => Client.UploadDocumentAsync(title, fileName: "card.png");
 
     /// <summary>Delivers one event to its consumers, as the outbox sender does.</summary>
-    public async Task DeliverAsync(object message)
-    {
-        await using var scope = Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(message);
-    }
+    public Task DeliverAsync(object message) => Factory.DeliverAsync(message);
 
-    public static async Task<HttpValidationProblemDetails> AssertBadRequestAsync(HttpResponseMessage response, string field)
-    {
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.ReadAsync<HttpValidationProblemDetails>();
-        Assert.True(problem.Errors.ContainsKey(field), $"No error for {field}: {string.Join(", ", problem.Errors.Keys)}");
-        return problem;
-    }
+    public static Task<HttpValidationProblemDetails> AssertBadRequestAsync(HttpResponseMessage response, string field) =>
+        TestHost.AssertBadRequestAsync(response, field);
 
     public async ValueTask DisposeAsync()
     {
         _client?.Dispose();
         await Factory.DisposeAsync();
-    }
-}
-
-/// <summary>Small helpers for the tests.</summary>
-public static class Wait
-{
-    /// <summary>Reads until <paramref name="done"/> is true, or 15 seconds passed. Returns the last value.</summary>
-    public static async Task<T> UntilAsync<T>(Func<Task<T>> read, Func<T, bool> done)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
-        while (true)
-        {
-            var value = await read();
-            if (done(value) || DateTimeOffset.UtcNow > deadline)
-            {
-                return value;
-            }
-            await Task.Delay(50);
-        }
     }
 }

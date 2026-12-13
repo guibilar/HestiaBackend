@@ -198,11 +198,6 @@ public class UploadTests
 
     private static string Key(SampleFile file) => $"{file.Sha256[..2]}/{file.Sha256}";
 
-    internal static async Task<HttpValidationProblemDetails> AssertBadRequestAsync(HttpResponseMessage response, string field)
-    {
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.ReadAsync<HttpValidationProblemDetails>();
-        Assert.True(problem.Errors.ContainsKey(field), $"No error for {field}: {string.Join(", ", problem.Errors.Keys)}");
-        return problem;
-    }
+    internal static Task<HttpValidationProblemDetails> AssertBadRequestAsync(HttpResponseMessage response, string field) =>
+        TestHost.AssertBadRequestAsync(response, field);
 }
