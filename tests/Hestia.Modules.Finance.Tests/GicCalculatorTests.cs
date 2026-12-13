@@ -104,4 +104,46 @@ public class GicCalculatorTests
 
         Assert.Equal((1_000m, 1_000m, 0m, 0m), (amounts.Value, amounts.MaturityValue, amounts.TotalInterest, amounts.AnnualYield));
     }
+
+    /// <summary>Many terms, day by day: what must hold for every GIC, whatever its rule.</summary>
+    [Fact]
+    public void OnEveryDayOfManyTerms_TheAmountsAreConsistent()
+    {
+        var random = new Random(20261213);
+        var problems = new List<string>();
+        for (var i = 0; i < 400; i++)
+        {
+            var start = new DateOnly(2019, 1, 1).AddDays(random.Next(0, 3000));
+            var maturity = start.AddDays(random.Next(1, 3650));
+            var interest = Enum.GetValues<GicInterest>()[random.Next(6)];
+            var terms = new GicTerms(random.Next(1, 5_000_000) / 100m, random.Next(0, 30_001) / 1000m, start, maturity, interest);
+            var atMaturity = GicCalculator.Calculate(terms, maturity);
+            var previous = GicCalculator.Calculate(terms, start);
+            if (previous.Value != terms.Principal || previous.InterestEarned != 0m)
+            {
+                problems.Add($"{terms}: starts at {previous.Value}");
+            }
+            for (var day = start.AddDays(1); day <= maturity; day = day.AddDays(1))
+            {
+                var now = GicCalculator.Calculate(terms, day);
+                if (now.InterestEarned < previous.InterestEarned)
+                {
+                    problems.Add($"{terms}: earned falls on {day}: {previous.InterestEarned} -> {now.InterestEarned}");
+                    break;
+                }
+                if (now.InterestPaidOut < previous.InterestPaidOut || now.Value < terms.Principal || now.Value != terms.Principal + now.InterestEarned - now.InterestPaidOut)
+                {
+                    problems.Add($"{terms}: {day}: value {now.Value}, earned {now.InterestEarned}, paid {now.InterestPaidOut}");
+                    break;
+                }
+                previous = now;
+            }
+            if (atMaturity.Value != atMaturity.MaturityValue || atMaturity.InterestEarned != atMaturity.TotalInterest
+                || GicCalculator.Calculate(terms, maturity.AddDays(400)) with { Status = atMaturity.Status } != atMaturity)
+            {
+                problems.Add($"{terms}: at maturity {atMaturity}");
+            }
+        }
+        Assert.True(problems.Count == 0, $"{problems.Count} problems, for example:\n{string.Join("\n", problems.Take(8))}");
+    }
 }

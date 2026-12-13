@@ -22,7 +22,8 @@ public readonly record struct GicAmounts(
 /// <list type="bullet">
 /// <item><b>Simple</b>: principal x rate x days / 365.</item>
 /// <item><b>Compound</b>: at the end of each period (a year, six months, a month, counted from the start date) the
-/// interest of the period joins the value. Inside a period, the interest is simple on the value at its start.</item>
+/// interest of the period joins the value. Inside a period, the interest is simple on the value at its start, at most
+/// the interest of the whole period.</item>
 /// <item><b>Paid out</b>: at the end of each period the issuer pays principal x rate / periods per year. The value is
 /// the principal and the simple interest since the last payment. The interest of a last, shorter period is paid at maturity.</item>
 /// </list>
@@ -41,14 +42,15 @@ public static class GicCalculator
 
         var (earned, paidOut) = InterestTo(terms, at, atMaturity: at == terms.MaturityDate);
         var (total, totalPaidBefore) = InterestTo(terms, terms.MaturityDate, atMaturity: true);
+        // Each amount is rounded once, and the values are made of the rounded amounts: so they always add up.
         return new GicAmounts(
             status,
             termDays,
             status == GicStatus.Matured ? 0 : terms.MaturityDate.DayNumber - (day < terms.StartDate ? terms.StartDate : day).DayNumber,
-            Cents(terms.Principal + earned - paidOut),
+            terms.Principal + Cents(earned) - Cents(paidOut),
             Cents(earned),
             Cents(paidOut),
-            Cents(terms.Principal + total - totalPaidBefore),
+            terms.Principal + Cents(total) - Cents(totalPaidBefore),
             Cents(total),
             decimal.Round(AnnualYield(terms), 3, MidpointRounding.AwayFromZero));
     }
@@ -74,7 +76,9 @@ public static class GicCalculator
             complete++;
         }
         var periodStart = terms.StartDate.AddMonths(months * complete);
-        var partOfYear = (day.DayNumber - periodStart.DayNumber) / DaysInYear;
+        // A half year of 184 days is more than half of 365: without the limit, the interest of the last days of
+        // a period would be more than the interest of the whole period, and the value would fall when it ends.
+        var partOfYear = Math.Min((day.DayNumber - periodStart.DayNumber) / DaysInYear, 1m / periods);
 
         if (IsPaidOut(terms.Interest))
         {

@@ -337,7 +337,7 @@ The rate is the annual rate. A part of a year counts by its days over 365 (`GicC
 | `interest` | Rule |
 | --- | --- |
 | `Simple` | principal x rate x days / 365, paid with the principal at maturity. |
-| `CompoundAnnually`, `CompoundSemiAnnually`, `CompoundMonthly` | At the end of each period (a year, six months, a month, counted from the start date), the interest of the period joins the value. Inside a period, the interest is simple on the value at its start. |
+| `CompoundAnnually`, `CompoundSemiAnnually`, `CompoundMonthly` | At the end of each period (a year, six months, a month, counted from the start date), the interest of the period joins the value. Inside a period, the interest is simple on the value at its start, at most the interest of the whole period (so the value never falls when a period of 184 days ends). |
 | `PaidMonthly`, `PaidAnnually` | At the end of each period the issuer pays principal x rate / periods per year. The value is the principal and the simple interest since the last payment. The interest of the last period comes with the principal. |
 
 `annualYield` is the effective annual yield: above the rate only when the interest compounds more than once a year.
