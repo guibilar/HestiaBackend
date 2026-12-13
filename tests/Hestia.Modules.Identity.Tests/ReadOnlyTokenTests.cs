@@ -77,7 +77,7 @@ public class ReadOnlyTokenTests
             .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/'))
             .Order(StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(["/api/Budget/Filter", "/api/CategoryRules/Preview", "/api/Reports/breakdown", "/api/Reports/merchants",
+        Assert.Equal(["/api/Budget/Filter", "/api/CategoryRules/Preview", "/api/Gics/ladder-preview", "/api/Reports/breakdown", "/api/Reports/merchants",
             "/api/Transaction/Filter", "/api/documents/by-link/counts"], queries);
 
         foreach (var endpoint in endpoints)

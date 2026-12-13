@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
+        services.AddScoped<IGicRepository, GicRepository>();
         services.AddScoped<IStatementParser, CibcCsvParser>();
         services.AddScoped<IStatementParser, NeoCsvParser>();
         services.AddScoped<IStatementParser, WealthsimplePdfParser>();

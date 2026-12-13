@@ -30,7 +30,9 @@ DECLARE
     'Accounts', 'Categories', 'Tags', 'Budgets', 'BudgetCategory', 'CategoryRules', 'FlowRules', 'SeedMarkers',
     'Transactions', 'TransactionTags', 'AccountBalances'];
   -- Tables of the new schema that have no old table.
-  new_only constant text[] := ARRAY['__EFMigrationsHistory', 'EventOutbox', 'EventInbox'];
+  new_only constant text[] := ARRAY['__EFMigrationsHistory', 'EventOutbox', 'EventInbox', 'Gics'];
+  -- New tables with a foreign key to a moved table: they are emptied with it (they have no rows before the move).
+  new_with_keys constant text[] := ARRAY['Gics'];
   -- Old tables that are not moved.
   old_only constant text[] := ARRAY[
     'AspNetRoleClaims', 'AspNetUserClaims', 'AspNetUserLogins', 'AspNetUserRoles', 'AspNetUserTokens', 'AspNetRoles',
@@ -76,7 +78,7 @@ BEGIN
   END LOOP;
 
   -- The default rows and the initial rules of the new schema go: the old data has its own.
-  EXECUTE (SELECT 'TRUNCATE ' || string_agg(format('finance.%I', t), ', ') FROM unnest(finance_tables) AS t);
+  EXECUTE (SELECT 'TRUNCATE ' || string_agg(format('finance.%I', t), ', ') FROM unnest(finance_tables || new_with_keys) AS t);
 
   FOREACH name IN ARRAY finance_tables LOOP
     SELECT string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) INTO columns

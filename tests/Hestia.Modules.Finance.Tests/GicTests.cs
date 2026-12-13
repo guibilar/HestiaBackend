@@ -1,0 +1,213 @@
+using System.Net;
+using System.Net.Http.Json;
+using Hestia.Modules.Finance.Contracts;
+using Hestia.Testing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Hestia.Modules.Finance.Tests;
+
+/// <summary>GICs through the API: the stored terms, the amounts of the day, the ladder, and the ladder preview.</summary>
+public class GicTests
+{
+    private const string Gics = "/api/Gics";
+
+    /// <summary>Today is October 15th, 2026 in the reporting time zone.</summary>
+    private static FinanceApiFactory FactoryOnOctober15() => new(services =>
+        services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FixedTimeProvider(DateTimeOffset.Parse("2026-10-15T16:00:00Z")))));
+
+    private static async Task<AccountOutputDto> AddAccountAsync(HttpClient client, string name, AccountType type = AccountType.Investment,
+        RegisteredPlan plan = RegisteredPlan.None)
+    {
+        var response = await client.PostAsJsonAsync("/api/Accounts", new { name, type, format = StatementFormat.Manual, plan }, FinanceApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return await response.ReadAsync<AccountOutputDto>();
+    }
+
+    private static object Gic(Guid accountId, string issuer, decimal principal, decimal rate, string start, string maturity,
+        GicInterest? interest = null, bool cashable = false, string? note = null) =>
+        new { accountId, issuer, principal, rate, startDate = start, maturityDate = maturity, interest, cashable, note };
+
+    private static async Task<GicOutputDto> AddAsync(HttpClient client, object gic)
+    {
+        var response = await client.PostAsJsonAsync(Gics, gic, FinanceApiFactory.Json);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return await response.ReadAsync<GicOutputDto>();
+    }
+
+    private static async Task<string> RefusalAsync(HttpResponseMessage response, string field)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.ReadAsync<HttpValidationProblemDetails>();
+        Assert.True(problem.Errors.ContainsKey(field), $"No error for {field}: {string.Join(", ", problem.Errors.Keys)}");
+        return Assert.Single(problem.Errors[field]);
+    }
+
+    [Fact]
+    public async Task AGic_IsStored_WithItsAmountsToday_AndThePlanOfItsAccount()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var tfsa = await AddAccountAsync(client, "EQ TFSA", plan: RegisteredPlan.Tfsa);
+
+        var added = await AddAsync(client, Gic(tfsa.Id, "  EQ Bank ", 10_000m, 5m, "2026-01-01", "2029-01-01", note: " 3-year rung "));
+
+        Assert.Equal(("EQ Bank", "EQ TFSA", RegisteredPlan.Tfsa, GicInterest.CompoundAnnually, "3-year rung"),
+            (added.Issuer, added.AccountName, added.Plan, added.Interest, added.Note));
+        Assert.Equal((new DateOnly(2026, 1, 1), new DateOnly(2029, 1, 1), GicStatus.Active), (added.StartDate, added.MaturityDate, added.Status));
+        // 287 days of the first year: 10,000 x 5% x 287 / 365 = 393.15.
+        Assert.Equal((10_393.15m, 393.15m, 11_576.25m, 1_576.25m), (added.Value, added.InterestEarned, added.MaturityValue, added.TotalInterest));
+        Assert.Equal((1096, 809), (added.TermDays, added.DaysToMaturity));
+
+        var listed = Assert.Single(await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>());
+        Assert.Equal((added.Id, added.Value), (listed.Id, listed.Value));
+    }
+
+    [Fact]
+    public async Task AGic_CanChange_AndBeDeleted_AndAnUnknownOneIs404()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "Brokerage");
+        var savings = await AddAccountAsync(client, "HISA", AccountType.Savings);
+        var gic = await AddAsync(client, Gic(account.Id, "Tangerine", 5_000m, 4m, "2026-06-01", "2027-06-01"));
+
+        var response = await client.PutAsJsonAsync($"{Gics}/{gic.Id}",
+            Gic(savings.Id, "Oaken", 6_000m, 4.5m, "2026-06-01", "2028-06-01", GicInterest.PaidAnnually, cashable: true), FinanceApiFactory.Json);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = await response.ReadAsync<GicOutputDto>();
+        Assert.Equal((gic.Id, "Oaken", "HISA", 6_000m, 4.5m, GicInterest.PaidAnnually, true, (string?)null),
+            (updated.Id, updated.Issuer, updated.AccountName, updated.Principal, updated.Rate, updated.Interest, updated.Cashable, updated.Note));
+        // Two payments of 270; the second comes with the principal.
+        Assert.Equal((6_270m, 540m), (updated.MaturityValue, updated.TotalInterest));
+
+        var unknown = $"{Gics}/{Guid.NewGuid()}";
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync(unknown, Gic(savings.Id, "X", 1m, 1m, "2026-01-01", "2027-01-01"), FinanceApiFactory.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(unknown)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Gics}/{gic.Id}")).StatusCode);
+        Assert.Empty(await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>());
+    }
+
+    [Fact]
+    public async Task TermsThatCannotBe_AreRefused()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "Brokerage");
+        var chequing = await AddAccountAsync(client, "Bank", AccountType.Chequing);
+        Task<HttpResponseMessage> Post(object gic) => client.PostAsJsonAsync(Gics, gic, FinanceApiFactory.Json);
+
+        Assert.Contains("after the start", await RefusalAsync(await Post(Gic(account.Id, "EQ", 100m, 4m, "2026-01-01", "2026-01-01")), "MaturityDate"));
+        Assert.Contains("10 years", await RefusalAsync(await Post(Gic(account.Id, "EQ", 100m, 4m, "2026-01-01", "2036-01-02")), "MaturityDate"));
+        Assert.Contains("3 decimal places", await RefusalAsync(await Post(Gic(account.Id, "EQ", 100m, 4.1234m, "2026-01-01", "2027-01-01")), "Rate"));
+        Assert.Contains("2 decimal places", await RefusalAsync(await Post(Gic(account.Id, "EQ", 100.001m, 4m, "2026-01-01", "2027-01-01")), "Principal"));
+        await RefusalAsync(await Post(Gic(account.Id, "EQ", 0m, 4m, "2026-01-01", "2027-01-01")), "Principal");
+        await RefusalAsync(await Post(Gic(account.Id, "EQ", 100m, 31m, "2026-01-01", "2027-01-01")), "Rate");
+        await RefusalAsync(await Post(Gic(account.Id, "", 100m, 4m, "2026-01-01", "2027-01-01")), "Issuer");
+        await RefusalAsync(await Post(new { issuer = "EQ", principal = 100m, rate = 4m, startDate = "2026-01-01", maturityDate = "2027-01-01" }), "AccountId");
+        Assert.Contains("savings or investment", await RefusalAsync(await Post(Gic(chequing.Id, "EQ", 100m, 4m, "2026-01-01", "2027-01-01")), "accountId"));
+        Assert.Contains("does not exist", await RefusalAsync(await Post(Gic(Guid.NewGuid(), "EQ", 100m, 4m, "2026-01-01", "2027-01-01")), "accountId"));
+        Assert.Empty(await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>());
+    }
+
+    [Fact]
+    public async Task AnAccountThatHoldsAGic_CannotBeDeleted()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "Brokerage");
+        var gic = await AddAsync(client, Gic(account.Id, "EQ", 100m, 4m, "2026-01-01", "2027-01-01"));
+
+        var refused = await client.DeleteAsync($"/api/Accounts/{account.Id}");
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("holds 1 GIC", await refused.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Gics}/{gic.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/Accounts/{account.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task TheLadder_HasTheGicsThatAreNotMatured_ByMaturity_WithEachYear()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var account = await AddAccountAsync(client, "Brokerage");
+        var long5 = await AddAsync(client, Gic(account.Id, "Oaken", 3_000m, 5m, "2026-01-01", "2030-01-01"));
+        var short1 = await AddAsync(client, Gic(account.Id, "EQ", 1_000m, 3m, "2026-01-01", "2027-01-01", GicInterest.Simple));
+        var upcoming = await AddAsync(client, Gic(account.Id, "Tangerine", 2_000m, 4m, "2026-11-01", "2027-11-01", GicInterest.Simple));
+        await AddAsync(client, Gic(account.Id, "Old", 9_000m, 2m, "2025-01-01", "2026-01-01"));   // matured: not a rung
+
+        var ladder = await (await client.GetAsync("/api/Reports/gic-ladder")).ReadAsync<GicLadderReport>();
+
+        Assert.Equal((new DateOnly(2026, 10, 15), 3, 6_000m), (ladder.AsOf, ladder.Count, ladder.TotalPrincipal));
+        Assert.Equal([short1.Id, upcoming.Id, long5.Id], ladder.Rungs.Select(r => r.Id));
+        Assert.Equal(short1.Id, ladder.NextMaturity!.Id);
+        // (3,000 x 5 + 1,000 x 3 + 2,000 x 4) / 6,000 = 4.333.
+        Assert.Equal(4.333m, ladder.AverageRate);
+        // (3,000 x 1,174 + 1,000 x 78 + 2,000 x 365) / 6,000 = 721.67.
+        Assert.Equal(722, ladder.AverageDaysToMaturity);
+        // 1,030 + 2,080 + 3,000 x 1.05^4 (3,646.52).
+        Assert.Equal((6_756.52m, 756.52m), (ladder.TotalMaturityValue, ladder.TotalInterest));
+        Assert.Equal(ladder.Rungs.Sum(r => r.Value), ladder.TotalValue);
+        Assert.Equal(GicStatus.Upcoming, ladder.Rungs[1].Status);
+        // 2028 and 2029 have no maturity: the gap of the ladder shows.
+        Assert.Equal([(2027, 2, 3_000m, 3_110m), (2028, 0, 0m, 0m), (2029, 0, 0m, 0m), (2030, 1, 3_000m, 3_646.52m)],
+            ladder.Years.Select(y => (y.Year, y.Count, y.Principal, y.MaturityValue)));
+    }
+
+    [Fact]
+    public async Task WithoutGics_TheLadderIsEmpty()
+    {
+        await using var factory = FactoryOnOctober15();
+
+        var ladder = await (await factory.CreateClient().GetAsync("/api/Reports/gic-ladder")).ReadAsync<GicLadderReport>();
+
+        Assert.Equal((0, 0m, (decimal?)null, (int?)null), (ladder.Count, ladder.TotalPrincipal, ladder.AverageRate, ladder.AverageDaysToMaturity));
+        Assert.Null(ladder.NextMaturity);
+        Assert.Empty(ladder.Rungs);
+        Assert.Empty(ladder.Years);
+    }
+
+    [Fact]
+    public async Task ThePreview_SplitsTheAmountEqually_AndStoresNothing_AlsoForAReadOnlyUser()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add(TestSignIn.ReadOnlyHeader, "yes");
+
+        var response = await client.PostAsJsonAsync($"{Gics}/ladder-preview", new
+        {
+            amount = 10_000m,
+            rungs = new[] { new { years = 3, rate = 4.5m }, new { years = 1, rate = 4m }, new { years = 2, rate = 4.25m } }
+        }, FinanceApiFactory.Json);
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var preview = await response.ReadAsync<GicLadderPreview>();
+        Assert.Equal((new DateOnly(2026, 10, 15), GicInterest.CompoundAnnually, 10_000m), (preview.StartDate, preview.Interest, preview.Amount));
+        // By maturity; the last rung of the request (2 years) got the cent that was left.
+        Assert.Equal([(1, 3_333.33m, new DateOnly(2027, 10, 15)), (2, 3_333.34m, new DateOnly(2028, 10, 15)), (3, 3_333.33m, new DateOnly(2029, 10, 15))],
+            preview.Rungs.Select(r => (r.Years, r.Principal, r.MaturityDate)));
+        // 3,333.33 x 1.04 = 3,466.66; 3,333.34 x 1.0425^2 = 3,622.69; 3,333.33 x 1.045^3 = 3,803.88.
+        Assert.Equal([3_466.66m, 3_622.69m, 3_803.88m], preview.Rungs.Select(r => r.MaturityValue));
+        Assert.Equal((10_893.23m, 893.23m, 4.25m), (preview.TotalMaturityValue, preview.TotalInterest, preview.AverageRate));
+        Assert.Equal([2027, 2028, 2029], preview.Years.Select(y => y.Year));
+        Assert.Empty(await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>());
+
+        // A read-only user cannot add a GIC.
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(Gics, Gic(Guid.NewGuid(), "EQ", 100m, 4m, "2026-01-01", "2027-01-01"), FinanceApiFactory.Json)).StatusCode);
+    }
+
+    [Fact]
+    public async Task APreviewThatCannotBe_IsRefused()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        Task<HttpResponseMessage> Post(object ladder) => client.PostAsJsonAsync($"{Gics}/ladder-preview", ladder, FinanceApiFactory.Json);
+
+        await RefusalAsync(await Post(new { amount = 1_000m, rungs = Array.Empty<object>() }), "Rungs");
+        await RefusalAsync(await Post(new { rungs = new[] { new { years = 1, rate = 4m } } }), "Amount");
+        Assert.Contains("too small", await RefusalAsync(await Post(new { amount = 0.01m, rungs = new[] { new { years = 1, rate = 4m }, new { years = 2, rate = 4m } } }), "amount"));
+    }
+}

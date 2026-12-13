@@ -31,6 +31,9 @@ public interface IAccountRepository : IBaseRepository<Account>
     Task<AccountBalance> SetBalanceAsync(Guid accountId, DateTime date, decimal amount, CancellationToken cancellationToken = default);
     Task RemoveBalanceAsync(AccountBalance balance, CancellationToken cancellationToken = default);
 
+    /// <summary>The GICs that the account holds.</summary>
+    Task<int> CountGicsAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>Deleted ones included: they are kept so re-importing doesn't bring them back.</summary>
     Task<int> CountTransactionsAsync(Guid id, CancellationToken cancellationToken = default);
 }

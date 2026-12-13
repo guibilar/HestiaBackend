@@ -19,6 +19,7 @@ public static class FinanceEndpoints
         CategoryEndpoints.Map(finance);
         CategoryRuleEndpoints.Map(finance);
         FlowRuleEndpoints.Map(finance);
+        GicEndpoints.Map(finance);
         ReportEndpoints.Map(finance);
         TagEndpoints.Map(finance);
         TransactionEndpoints.Map(finance);
