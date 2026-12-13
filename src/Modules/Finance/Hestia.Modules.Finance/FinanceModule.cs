@@ -1,4 +1,5 @@
 using Hestia.Modules.Finance.Application;
+using Hestia.Modules.Finance.Application.Investments;
 using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Finance.Endpoints;
@@ -51,6 +52,9 @@ public static class FinanceModuleExtensions
             .AddInfrastructure(ImportRules(configuration));
         // The initial rules, when the host starts (after the migrations).
         services.AddHostedService<RuleSeedStartup>();
+        // The rows of the GIC payments whose day has come.
+        services.AddOptions<GicCashOptions>().Bind(configuration.GetSection(GicCashOptions.SectionName));
+        services.AddHostedService<GicCashWorker>();
 
         // What the other modules read (D13).
         services.AddSingleton<IFinanceQueries, FinanceQueries>();

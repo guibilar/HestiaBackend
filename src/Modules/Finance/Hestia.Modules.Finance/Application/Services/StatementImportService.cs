@@ -1,6 +1,7 @@
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Events;
 using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Investments;
 using Hestia.Modules.Finance.Application.Services.Interfaces;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Finance.Domain.Entities;
@@ -22,6 +23,7 @@ public class StatementImportService(
     IEnumerable<IStatementParser> statementParsers,
     TransactionRules rules,
     FinanceChanges changes,
+    GicCash gicCash,
     TimeProvider timeProvider) : IStatementImportService
 {
     // A statement is taken for another account's when at least this many of its rows, and half of them, are stored there.
@@ -69,6 +71,9 @@ public class StatementImportService(
         return await changes.RunAsync(ChangeEffect.Spending, async ct =>
         {
             var added = await transactionRepository.AddMissingAsync(account.Id, parsed, ct);
+            // A new row that is the payment of a GIC (its purchase, interest or maturity) is hidden: the GIC has its row.
+            var newIds = added.Select(t => t.Id).ToHashSet();
+            var gicPayments = (await gicCash.SyncAsync(cancellationToken: ct)).Hidden.Count(t => newIds.Contains(t.Id));
 
             // Where a chequing statement brings a month's real rent payment, the rent generated there before goes away,
             // so the month counts rent once. Hidden, not deleted: it can be restored. (Other accounts never had it; a
@@ -100,8 +105,9 @@ public class StatementImportService(
             await RaiseImportedAsync(account, parsed, added, statementRows.ClosingBalance, ct);
             await accountRepository.SaveChangesAsync(ct);
 
-            logger.LogInformation("Imported {Account} statement: {Read} read, {Added} added", account.Name, parsed.Count, added.Count);
-            return new ImportResult(parsed.Count, added.Count, parsed.Count - added.Count, statementRows.ClosingBalance);
+            logger.LogInformation("Imported {Account} statement: {Read} read, {Added} added, {GicPayments} GIC payments", account.Name,
+                parsed.Count, added.Count, gicPayments);
+            return new ImportResult(parsed.Count, added.Count, parsed.Count - added.Count, statementRows.ClosingBalance, gicPayments);
         }, cancellationToken);
     }
 

@@ -1,4 +1,5 @@
 using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Application.Investments;
 using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Application.Services;
 using Hestia.Modules.Finance.Application.Services.Interfaces;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<INetWorthService, NetWorthService>();
         services.AddScoped<IGicService, GicService>();
+        services.AddScoped<GicCash>();
         services.AddSingleton<ReportingCalendar>();
         // The finance events (T04): the finance DbContext raises them as module events in each save.
         services.AddScoped<FinanceEventCollector>();

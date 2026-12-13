@@ -10,6 +10,7 @@ public class GicRepository(FinanceDbContext dbContext) : BaseRepository<Gic>(dbC
     public Task<List<Gic>> GetAllAsync(CancellationToken cancellationToken = default) =>
         DbContext.Gics.AsNoTracking()
             .Include(g => g.Account)
+            .Include(g => g.CashAccount)
             .OrderBy(g => g.MaturityDate).ThenBy(g => g.Issuer).ThenBy(g => g.Id)
             .ToListAsync(cancellationToken);
 
