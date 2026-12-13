@@ -4,7 +4,7 @@ using Hestia.Modules.Today.Contracts;
 namespace Hestia.Modules.Today.Application.Finance;
 
 /// <summary>
-/// The four finance tiles of Today, from the finance reports. The rules are the same as the web dashboard
+/// The finance tiles of Today, from the finance reports: four that always show, and the GICs when there is one. The rules are the same as the web dashboard
 /// (<c>FinanceTilesComponent</c>, <c>dashboard-stats.ts</c>). A report that did not load is null.
 /// The finance "Needs attention" items are alerts now (T15): the Alerts module has their rules, and Today reads them
 /// through <c>IAlertQueries</c>.
@@ -18,6 +18,7 @@ public static class FinanceCards
 
     public const string BudgetsLink = "/money/budgets";
     public const string NetWorthLink = "/money/net-worth";
+    public const string InvestmentsLink = "/money/investments";
 
     /// <summary>Everything that the finance tiles read. Null: that report did not load.</summary>
     public sealed record Inputs(
@@ -25,16 +26,25 @@ public static class FinanceCards
         CategorizedReport? Year,
         CashFlowReport? CashFlow,
         NetWorthReport? NetWorth,
-        BudgetPage? Budgets);
+        BudgetPage? Budgets,
+        GicLadder? Gics = null);
 
-    /// <summary>The four tiles.</summary>
-    public static IReadOnlyList<TodayCard> Make(Inputs inputs, DateOnly today) =>
-    [
-        SpentTile(inputs.Month, inputs.Year, today),
-        LeftOverTile(inputs.CashFlow, today),
-        NetWorthTile(inputs.NetWorth),
-        BudgetsTile(inputs.Budgets)
-    ];
+    /// <summary>The four tiles, and the GICs tile when there is a GIC.</summary>
+    public static IReadOnlyList<TodayCard> Make(Inputs inputs, DateOnly today)
+    {
+        List<TodayCard> tiles =
+        [
+            SpentTile(inputs.Month, inputs.Year, today),
+            LeftOverTile(inputs.CashFlow, today),
+            NetWorthTile(inputs.NetWorth),
+            BudgetsTile(inputs.Budgets)
+        ];
+        if (GicsTile(inputs.Gics) is { } gics)
+        {
+            tiles.Add(gics);
+        }
+        return tiles;
+    }
 
     // ---- Tiles ----------------------------------------------------------------------------------------------------
 
@@ -192,6 +202,29 @@ public static class FinanceCards
     }
 
     private static bool IsOver(Budget budget) => budget.PercentageUsed >= 100;
+
+    /// <summary>
+    /// What the GICs are worth today, and the next one that matures. Null without a GIC, and when the ladder did not
+    /// load: most people have no GIC, so a tile that says "could not load" would be noise.
+    /// </summary>
+    public static TodayCard? GicsTile(GicLadder? ladder)
+    {
+        if (ladder is not { Count: > 0 })
+        {
+            return null;
+        }
+        var hint = ladder.Next is null
+            ? null
+            : new Hint(
+                "Next: {issuer} on {date}",
+                TodaySeverity.Neutral,
+                new Dictionary<string, TodayValue>
+                {
+                    ["issuer"] = TodayValue.Plain(ladder.Next.Issuer),
+                    ["date"] = TodayValue.Day(ladder.Next.MaturityDate)
+                });
+        return Tile("gics", "gics", "GICs", TodayValue.Money(ladder.TotalValue), hint, InvestmentsLink);
+    }
 
     // ---- Helpers --------------------------------------------------------------------------------------------------
 

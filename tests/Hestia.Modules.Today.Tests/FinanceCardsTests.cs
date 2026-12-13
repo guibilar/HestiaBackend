@@ -142,4 +142,20 @@ public sealed class FinanceCardsTests
         var fine = FinanceCards.BudgetsTile(new BudgetPage { Items = [new Budget(Guid.NewGuid(), "A", 10m)] });
         Assert.Equal(("All within limits", TodaySeverity.Good), (fine.Text, fine.Severity));
     }
+
+    [Fact]
+    public void GicsTile_ShowsTheValueToday_AndTheNextMaturity_OnlyWhenThereIsAGic()
+    {
+        var tile = FinanceCards.GicsTile(new GicLadder(2, 15_393.15m, new GicMaturity("EQ Bank", new DateOnly(2027, 7, 1), 5_200m)))!;
+        Assert.Equal(("money.gics", "gics", "GICs", FinanceCards.InvestmentsLink), (tile.Id, tile.Kind, tile.Title, tile.Link));
+        Assert.Equal((TodayValue.Money(15_393.15m), "Next: {issuer} on {date}", TodaySeverity.Neutral), (tile.Value, tile.Text, tile.Severity));
+        Assert.Equal((TodayValue.Plain("EQ Bank"), TodayValue.Day(new DateOnly(2027, 7, 1))), (tile.Values["issuer"], tile.Values["date"]));
+
+        Assert.Null(FinanceCards.GicsTile(new GicLadder(0, 0m, null)));
+        Assert.Null(FinanceCards.GicsTile(null));
+
+        var inputs = new FinanceCards.Inputs(null, null, null, null, null);
+        Assert.Equal(4, FinanceCards.Make(inputs, new DateOnly(2026, 9, 5)).Count);
+        Assert.Equal("money.gics", FinanceCards.Make(inputs with { Gics = new GicLadder(1, 100m, null) }, new DateOnly(2026, 9, 5))[^1].Id);
+    }
 }

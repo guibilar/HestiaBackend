@@ -44,4 +44,7 @@ public interface IFinanceQueries
 
     /// <summary><c>GET /api/Reports/net-worth</c>.</summary>
     Task<NetWorthReport> GetNetWorthAsync(CancellationToken cancellationToken = default);
+
+    /// <summary><c>GET /api/Reports/gic-ladder</c>.</summary>
+    Task<GicLadderReport> GetGicLadderAsync(CancellationToken cancellationToken = default);
 }

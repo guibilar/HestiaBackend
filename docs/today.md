@@ -14,16 +14,18 @@ logic is in one place, here, and not in the web and Android clients.
   of this day in earlier years (`IJournalQueries.OnThisDayAsync`). Both run in their own DI scope: their queries use the
   DbContexts of the modules that the tile providers use at the same time, and one DbContext cannot run two queries at once.
 - **Finance (Money) comes first** (D11). Its tile provider is in the Today module.
-  It reads five finance reports with `IFinanceQueries`, and never reads the finance
+  It reads six finance reports with `IFinanceQueries`, and never reads the finance
   database. The four tiles: spent this month (against a usual month by now, or against last month so far in January),
   left over this month, net worth and its change since last month, and budgets over their limit. The rules are the same
-  as the web dashboard (`dashboard-stats.ts`).
+  as the web dashboard (`dashboard-stats.ts`). A fifth tile, the GICs (their value today, and the next one that
+  matures), shows only when there is a GIC that is not paid out.
 - **Links.** Each card can have a `link`, a client route (D11). The clients keep the query string and the fragment.
 
   | Card | Link |
   | --- | --- |
   | Net worth tile | `/money/net-worth` |
   | Budgets tile, budget over its limit | `/money/budgets` |
+  | GICs tile | `/money/investments` |
   | No recent import | `/money/transactions#import` (Transactions, with the import open; T57) |
   | Statement to import (one account) | `/money/transactions?importAccount=<accountId>#import` (the import open, with that account selected; T63) |
   | Price change | `/money/subscriptions` |

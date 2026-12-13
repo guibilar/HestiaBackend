@@ -29,13 +29,15 @@ public sealed class FinanceTodayCards(IFinanceQueries finance, ILogger<FinanceTo
                 .Items.Select(b => new Budget(b.Id, b.Name, b.PercentageUsed)).ToList()
         });
 
-        await Task.WhenAll(month, year, cashFlow, netWorth, budgets);
+        var gics = Load(async () => Gics(await finance.GetGicLadderAsync(cancellationToken)));
 
-        var inputs = new FinanceCards.Inputs(month.Result, year.Result, cashFlow.Result, netWorth.Result, budgets.Result);
-        object?[] all = [inputs.Month, inputs.Year, inputs.CashFlow, inputs.NetWorth, inputs.Budgets];
+        await Task.WhenAll(month, year, cashFlow, netWorth, budgets, gics);
+
+        var inputs = new FinanceCards.Inputs(month.Result, year.Result, cashFlow.Result, netWorth.Result, budgets.Result, gics.Result);
+        object?[] all = [inputs.Month, inputs.Year, inputs.CashFlow, inputs.NetWorth, inputs.Budgets, inputs.Gics];
         if (all.All(part => part is null))
         {
-            // No finance report loaded: the whole module failed, not four empty tiles.
+            // No finance report loaded: the whole module failed, not empty tiles.
             throw new InvalidOperationException("Finance gave none of the reports for the Today tiles.");
         }
         return new TodayModuleCards(FinanceCards.Make(inputs, context.Date), Complete: all.All(part => part is not null));
@@ -75,4 +77,9 @@ public sealed class FinanceTodayCards(IFinanceQueries finance, ILogger<FinanceTo
         NetWorth = report.NetWorth,
         Months = report.Months.Select(m => new NetWorthMonth(m.Month, m.NetWorth, m.AccountsCounted)).ToList()
     };
+
+    private static GicLadder Gics(GicLadderReport report) => new(
+        report.Count,
+        report.TotalValue,
+        report.NextMaturity is { } next ? new GicMaturity(next.Issuer, next.MaturityDate, next.MaturityValue) : null);
 }

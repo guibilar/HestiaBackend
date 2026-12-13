@@ -243,4 +243,46 @@ public class GicTests
             await client.PostAsJsonAsync($"{Gics}/ladder-preview", new { amount = 100m, startDate = start, rungs = new[] { new { years = 10, rate = 4m } } }, FinanceApiFactory.Json),
             "StartDate"));
     }
+
+    [Fact]
+    public async Task NetWorth_CountsEachGic_AtItsValueOfTheDay_AndNotTwiceInAnInvestmentBalance()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var savings = await AddAccountAsync(client, "HISA", AccountType.Savings);
+        var broker = await AddAccountAsync(client, "Broker");
+        var ladder = await AddAccountAsync(client, "Ladder");
+        var done = await AddAccountAsync(client, "Done");
+        await client.PostAsJsonAsync($"/api/Accounts/{savings.Id}/Balances", new { date = "2026-09-30", amount = 2000m });
+        await client.PostAsJsonAsync($"/api/Accounts/{broker.Id}/Balances", new { date = "2026-09-30", amount = 20_000m });
+        await AddAsync(client, Gic(savings.Id, "EQ Bank", 10_000m, 5m, "2026-01-01", "2029-01-01"));
+        await AddAsync(client, Gic(broker.Id, "Tangerine", 5_000m, 4m, "2026-07-01", "2027-07-01", GicInterest.Simple));
+        await AddAsync(client, Gic(ladder.Id, "Oaken", 1_000m, 3m, "2026-10-01", "2027-10-01", GicInterest.Simple));
+        // Paid out already, and not bought yet: neither is held today.
+        await AddAsync(client, Gic(done.Id, "Old", 3_000m, 3m, "2025-01-01", "2026-01-01"));
+        await AddAsync(client, Gic(done.Id, "Later", 4_000m, 3m, "2026-12-01", "2027-12-01"));
+
+        var report = await (await client.GetAsync("/api/Reports/net-worth")).ReadAsync<NetWorthReport>();
+
+        var byName = report.Accounts.ToDictionary(a => a.Name);
+        // A savings balance is cash: the GIC is added. 10,000 x 5% x 287 / 365 = 393.15.
+        Assert.Equal((12_393.15m, 10_393.15m, false), (byName["HISA"].Balance, byName["HISA"].Gics, byName["HISA"].GicsInBalance));
+        // An investment balance has the GIC in it. 5,000 x 4% x 106 / 365 = 58.08.
+        Assert.Equal((20_000m, 5_058.08m, true), (byName["Broker"].Balance, byName["Broker"].Gics, byName["Broker"].GicsInBalance));
+        // No balance: the GIC is all that is known. 1,000 x 3% x 14 / 365 = 1.15.
+        Assert.Equal((1_001.15m, 1_001.15m, false, null), (byName["Ladder"].Balance, byName["Ladder"].Gics, byName["Ladder"].GicsInBalance, byName["Ladder"].BalanceDate));
+        Assert.Equal((null, null, false), (byName["Done"].Balance, byName["Done"].Gics, byName["Done"].GicsInBalance));
+        Assert.Equal((33_394.30m, 0m, 33_394.30m, 16_452.38m), (report.Assets, report.Liabilities, report.NetWorth, report.Gics));
+
+        var months = report.Months.ToDictionary(m => m.Month, m => (m.Assets, m.AccountsCounted));
+        // December 2025: the GIC of "Done" was held then: its last day. 3,000 x 3% x 364 / 365 = 89.75.
+        Assert.Equal((3_089.75m, 1), months["Dec 2025"]);
+        // January: "Done" is paid out, and the first GIC is 30 days old (41.10).
+        Assert.Equal((10_041.10m, 1), months["Jan 2026"]);
+        // August: no balance yet, so the GIC of the broker counts on its own (61 days: 33.42); the other is 242 days old (331.51).
+        Assert.Equal((15_364.93m, 2), months["Aug 2026"]);
+        // September: the balances are known. 2,000 + 10,372.60 (272 days) + 20,000.
+        Assert.Equal((32_372.60m, 2), months["Sep 2026"]);
+        Assert.Equal((33_394.30m, 3), months["Oct 2026"]);
+    }
 }

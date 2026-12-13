@@ -3,7 +3,8 @@ namespace Hestia.Modules.Finance.Contracts;
 
 /// <summary>
 /// What everything is worth: each account's balance today and at the end of each of the last twelve months, from the
-/// balances entered and the transactions since (or, for a bank account or card, before) them.
+/// balances entered and the transactions since (or, for a bank account or card, before) them. A GIC counts at its
+/// value of the day, from its start date to the day before its maturity date.
 /// </summary>
 public class NetWorthReport
 {
@@ -13,6 +14,9 @@ public class NetWorthReport
     public decimal Liabilities { get; set; }
 
     public decimal NetWorth { get; set; }
+
+    /// <summary>The value of the GICs held today. It is a part of <see cref="Assets"/>, not an addition to it.</summary>
+    public decimal Gics { get; set; }
 
     /// <summary>Every account, by kind then name; one without a balance entered has no <see cref="NetWorthAccount.Balance"/>.</summary>
     public List<NetWorthAccount> Accounts { get; set; } = [];
@@ -28,7 +32,10 @@ public class NetWorthAccount
     public AccountType Type { get; set; }
     public RegisteredPlan Plan { get; set; }
 
-    /// <summary>Today's balance (for a card, what it owes); null until a balance is entered.</summary>
+    /// <summary>
+    /// Today's value (for a card, what it owes), with the GICs held in the account; null until a balance is entered
+    /// or a GIC is held.
+    /// </summary>
     public decimal? Balance { get; set; }
 
     /// <summary>The day of the latest balance entered.</summary>
@@ -36,6 +43,15 @@ public class NetWorthAccount
 
     /// <summary>Transactions since <see cref="BalanceDate"/> moved it: an investment's market value since isn't in it.</summary>
     public bool MovedSince { get; set; }
+
+    /// <summary>The value today of the GICs held in the account; null when it holds none today.</summary>
+    public decimal? Gics { get; set; }
+
+    /// <summary>
+    /// True when the entered balance has the <see cref="Gics"/> in it already (an investment account with a balance):
+    /// they are then not added to <see cref="Balance"/>. False: <see cref="Balance"/> is the cash and the GICs.
+    /// </summary>
+    public bool GicsInBalance { get; set; }
 
     /// <summary>A credit card: its balance is owed.</summary>
     public bool IsLiability { get; set; }

@@ -9454,6 +9454,18 @@
           "movedSince": {
             "type": "boolean"
           },
+          "gics": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gicsInBalance": {
+            "type": "boolean"
+          },
           "isLiability": {
             "type": "boolean"
           }
@@ -9526,6 +9538,14 @@
             "format": "double"
           },
           "netWorth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gics": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "number",

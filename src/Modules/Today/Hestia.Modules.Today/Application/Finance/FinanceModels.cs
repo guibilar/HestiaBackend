@@ -39,6 +39,14 @@ public sealed record NetWorthReport
 
 public sealed record NetWorthMonth(string Month, decimal NetWorth, int AccountsCounted);
 
+/// <summary><c>GET /api/Reports/gic-ladder</c>: the GICs that are not paid out yet.</summary>
+/// <param name="Count">How many GICs.</param>
+/// <param name="TotalValue">Their value today.</param>
+/// <param name="Next">The one that matures first; null without a GIC.</param>
+public sealed record GicLadder(int Count, decimal TotalValue, GicMaturity? Next);
+
+public sealed record GicMaturity(string Issuer, DateOnly MaturityDate, decimal MaturityValue);
+
 /// <summary><c>POST /api/Budget/Filter</c> (a finance read-only query).</summary>
 public sealed record BudgetPage
 {
