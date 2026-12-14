@@ -27,7 +27,7 @@ investment movements are transfers by default, keep their category, and make the
   nothing new), for the reminders to import.
 - `POST /api/Accounts` `{name, type, format?, plan?, contributionRoom?, contributionRoomYear?}`, `PUT /api/Accounts/{id}`
   (the same without `type`): names are trimmed, up to 100 characters, and unique ignoring case (409 otherwise).
-  `format` is the layout of the bank's statement files, `Cibc` (the default), `Neo`, `Wealthsimple` or `Manual` (no statement files:
+  `format` is the layout of the bank's statement files, `Cibc` (the default), `Neo`, `Wealthsimple`, `EqBank` or `Manual` (no statement files:
   transactions are added by hand, and importing into it is refused); it can be corrected later, the kind can't. Fields
   left out of a `PUT` stay as they are.
 - `DELETE /api/Accounts/{id}`: 409 while it has transactions; its balances go with it.
@@ -120,6 +120,17 @@ its own and the last to the closing balance, starting from the summary's opening
 statement is refused (400, naming the row) and nothing is imported. As with CSV files, rows already imported are
 skipped, so overlapping months add nothing twice. Paying the Neo card from Everyday ("Payment to Credit") is a
 transfer.
+
+### EQ Bank
+
+EQ Bank exports CSV from an account's Details page (the file is named after the account number, "123456789
+Details.csv"). It starts with a header line, `Transfer date,Description,Amount,Balance`, then one row per movement,
+newest first, with one signed amount written with "$" ("-$400.00" is money out) and the balance after the row. Columns
+are found by name. Every row is imported; transfers between EQ accounts and from linked banks follow the flow rules
+(transfers, for a savings account). When every row's balance is the previous one's plus its amount, the newest row's
+balance becomes the account's balance on that day, as a PDF statement's closing balance does (the import's response
+says it); when they don't chain (a row missing), the rows still import, without a balance. An EQ file imported into a
+`Cibc` account is refused with a message naming the format, instead of its balance being read as money in.
 
 ### Wealthsimple
 

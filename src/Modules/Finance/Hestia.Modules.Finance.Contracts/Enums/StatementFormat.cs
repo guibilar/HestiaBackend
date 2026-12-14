@@ -16,5 +16,11 @@ public enum StatementFormat
     /// Wealthsimple's monthly PDF statements (TFSA, RRSP, FHSA, non-registered): the cash activity, each row with a
     /// statement code (CONT, BUY, DIV, …), and the portfolio's market value at the end of the month.
     /// </summary>
-    Wealthsimple
+    Wealthsimple,
+
+    /// <summary>
+    /// EQ Bank: a header line (Transfer date, Description, Amount, Balance), one signed amount with "$" (negative is
+    /// money out), and the balance after each row.
+    /// </summary>
+    EqBank
 }

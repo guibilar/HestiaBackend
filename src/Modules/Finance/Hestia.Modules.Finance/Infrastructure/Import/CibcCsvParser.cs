@@ -50,6 +50,13 @@ public partial class CibcCsvParser : IStatementParser
                     "This file has a header line, as Neo Financial exports do, but this account reads CIBC files. " +
                     "Set the account's statement format to Neo, or choose another account.");
             }
+            // An EQ Bank file would read its signed amount as money out and its balance as money in.
+            if (string.Equals(csv.GetField(DateColumn)?.Trim(), "Transfer date", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidStatementException(
+                    "This file has a header line, as EQ Bank exports do, but this account reads CIBC files. " +
+                    "Set the account's statement format to EqBank, or choose another account.");
+            }
             var description = csv.GetField(DescriptionColumn);
             if (string.IsNullOrEmpty(description) || !StatementText.TryParseDay(csv.GetField(DateColumn), out var date))
             {
