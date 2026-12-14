@@ -8,7 +8,7 @@ namespace Hestia.Modules.Documents.Application;
 
 /// <summary>
 /// The things that a document can link to (<see cref="DocumentLinkKinds"/>), and the check that one exists: a finance
-/// transaction through <see cref="IFinanceQueries"/> (D13), and a home item through
+/// transaction or a GIC through <see cref="IFinanceQueries"/> (D13), and a home item through
 /// <see cref="IHomeQueries"/> (T22), and a person through <see cref="IPeopleQueries"/> (T93). The module never reads the finance database or the tables of another module.
 /// </summary>
 public sealed class LinkTargets(IFinanceQueries finance, IHomeQueries home, IPeopleQueries people)
@@ -30,6 +30,7 @@ public sealed class LinkTargets(IFinanceQueries finance, IHomeQueries home, IPeo
             {
                 DocumentLinkKinds.HomeItem => "A home item id is a GUID.",
                 DocumentLinkKinds.PeoplePerson => "A person id is a GUID.",
+                DocumentLinkKinds.MoneyGic => "A GIC id is a GUID.",
                 _ => "A finance transaction id is a GUID."
             });
         }
@@ -54,6 +55,14 @@ public sealed class LinkTargets(IFinanceQueries finance, IHomeQueries home, IPeo
             if (await people.FindPersonAsync(Guid.Parse(target), cancellationToken) is null)
             {
                 throw new InvalidInputException("targetId", "No person has this id.");
+            }
+            return (linkKind, target);
+        }
+        if (linkKind == DocumentLinkKinds.MoneyGic)
+        {
+            if (!await finance.GicExistsAsync(Guid.Parse(target), cancellationToken))
+            {
+                throw new InvalidInputException("targetId", "Finance has no GIC with this id.");
             }
             return (linkKind, target);
         }

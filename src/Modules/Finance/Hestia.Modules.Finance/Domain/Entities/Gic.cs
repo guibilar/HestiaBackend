@@ -22,6 +22,15 @@ public class Gic : BaseEntity
     public DateOnly MaturityDate { get; set; }
     public GicInterest Interest { get; set; }
     public bool Cashable { get; set; }
+
+    /// <summary>A GIC, a term deposit, or a bond. Only the deposits count against the CDIC limit.</summary>
+    public GicKind Kind { get; set; }
+
+    /// <summary>
+    /// The day that a cashable GIC was cashed before its maturity, or null. From that day on it is paid out: its amounts
+    /// are the ones of a term that ends on that day (<c>GicTerms.Of</c>). The maturity date stays as it was bought.
+    /// </summary>
+    public DateOnly? CashedOn { get; set; }
     public string? Note { get; set; }
 
     /// <summary>

@@ -29,7 +29,7 @@ every value is null; when the finance query fails, `transactionsComplete` is fal
 | `GET /{id}/files/{fileId}` | The file, as a download. `?inline=true` shows it in the browser. |
 | `GET /{id}/files/{fileId}/thumbnail` | A JPEG preview, at most 480 pixels on its longest side (T61): the first page of a PDF (`pdftoppm`), or the photo the right way up (SkiaSharp; HEIC through `heif-convert`). Made at the first request and kept in `thumbs/` on the documents volume; `documents-clean-files` removes the thumbnails of unused files. 404 when no preview can be made. |
 | `POST /{id}/ocr` | Runs the OCR again (202, `ocrStatus` `Pending`). |
-| `POST /{id}/links`, `DELETE /{id}/links/{linkId}` | A link, `{ "kind": "Money.Transaction", "targetId": "<transaction id>" }`, `Home.Item` (T22), or `People.Person` (T93). |
+| `POST /{id}/links`, `DELETE /{id}/links/{linkId}` | A link, `{ "kind": "Money.Transaction", "targetId": "<transaction id>" }`, `Home.Item` (T22), `People.Person` (T93), or `Money.Gic`. |
 | `POST /by-link/counts` | `{ kind, targetIds }` (at most 200): how many documents link to each (0 included), for an icon on transaction rows (T72). A read-only query: the read-only user can call it. |
 | `GET /by-link?kind=Money.Transaction&id=<transaction id>` | The documents of one thing (for T14). |
 
@@ -68,7 +68,9 @@ The first kind is `Money.Transaction`: the host asks the Finance module whether 
 (`IFinanceQueries.TransactionExistsAsync`). It never reads the finance schema. The second kind is `Home.Item` (T22): the host checks the item with the Home module
 (`IHomeQueries`). When an item is deleted, `DocumentItemLinksConsumer` removes its links (with the inbox), and sends
 `DocumentUnlinked` for each one; the documents stay. The third kind is `People.Person` (T93), checked with the People
-module (`IPeopleQueries`); `DocumentPersonLinksConsumer` removes the links when the person is deleted.
+module (`IPeopleQueries`); `DocumentPersonLinksConsumer` removes the links when the person is deleted. The fourth kind
+is `Money.Gic`: a GIC of the Finance module, for example its certificate (`IFinanceQueries.GicExistsAsync`). Like a
+transaction, a deleted GIC leaves its links; the documents stay.
 
 **Events (durable, T38).** `DocumentAdded`, `DocumentChanged` (`Change`: `Details` or `OcrText`), `DocumentDeleted`,
 `DocumentLinked`, and `DocumentUnlinked`, in `Hestia.Modules.Documents.Contracts`. A delete sends `DocumentUnlinked`

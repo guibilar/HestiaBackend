@@ -239,6 +239,68 @@ public class TimelineTests
     }
 
     [Fact]
+    public async Task TheGicsWithoutACashAccount_HaveTheirPurchaseAndPayments_AndSayTheirLatestDay()
+    {
+        static GicOutputDto Gic(string issuer, DateOnly start, Guid? cashAccountId = null, GicKind kind = GicKind.Gic, DateOnly? cashedOn = null,
+            Guid? renewedFromId = null) => new()
+            {
+                Id = Guid.NewGuid(), Issuer = issuer, AccountName = "Brokerage", Kind = kind, Rate = 4.5m, Principal = 5_000m, StartDate = start,
+                MaturityDate = start.AddYears(1), CashedOn = cashedOn, CashAccountId = cashAccountId, RenewedFromId = renewedFromId,
+            };
+        static GicEvent Payment(GicOutputDto gic, DateOnly date, GicEventKind kind, decimal amount) => new()
+        {
+            GicId = gic.Id, Issuer = gic.Issuer, AccountName = gic.AccountName, Date = date, Kind = kind, Amount = amount,
+        };
+        var bought = Gic("EQ Bank", new DateOnly(2026, 10, 5));
+        var renewal = Gic("Oaken", new DateOnly(2026, 10, 6), kind: GicKind.TermDeposit, renewedFromId: Guid.NewGuid());
+        var bond = Gic("Canada", new DateOnly(2025, 9, 1), kind: GicKind.Bond, cashedOn: new DateOnly(2026, 10, 9));
+        var monthly = Gic("Home Trust", new DateOnly(2026, 6, 8));
+        // A GIC with a cash account has its rows in the transactions: no entries of its own.
+        var withCash = Gic("Tangerine", new DateOnly(2026, 10, 7), cashAccountId: Guid.NewGuid());
+        await using var host = Start(fake =>
+        {
+            fake.Transactions = [];
+            fake.Gics = [bought, renewal, bond, monthly, withCash];
+            fake.GicEvents =
+            [
+                Payment(monthly, new DateOnly(2026, 9, 8), GicEventKind.InterestPayment, 18.75m),
+                Payment(monthly, new DateOnly(2026, 10, 8), GicEventKind.InterestPayment, 18.75m),
+                Payment(bond, new DateOnly(2026, 10, 9), GicEventKind.Maturity, 5_250m),
+                Payment(withCash, new DateOnly(2026, 10, 8), GicEventKind.InterestPayment, 20m),
+            ];
+        });
+
+        var page = await host.TimelineAsync("?module=money&days=7");
+
+        Assert.Equal(
+            [
+                ("money.gic-maturity." + bond.Id.ToString("D") + ".20261009", "gic-maturity", "Bond cashed early · Canada", "Brokerage", 5_250m),
+                ("money.gic-interest." + monthly.Id.ToString("D") + ".20261008", "gic-interest", "GIC interest · Home Trust", "Brokerage", 18.75m),
+                ("money.gic-purchase." + renewal.Id.ToString("D"), "gic-purchase", "Renewed a term deposit · Oaken", "4.5% · Brokerage", -5_000m),
+                ("money.gic-purchase." + bought.Id.ToString("D"), "gic-purchase", "Bought a GIC · EQ Bank", "4.5% · Brokerage", -5_000m),
+            ],
+            page.Days.SelectMany(d => d.Entries).Select(e => (e.Id, e.Kind, e.Title, e.Text, e.Amount!.Value)));
+        Assert.Equal($"/money/investments?gic={bought.Id:D}", page.Days.SelectMany(d => d.Entries).Last().Link);
+        Assert.Equal(TimelineModuleStatus.Complete, Assert.Single(page.Modules).Status);
+
+        // Before the page: the review of September, on Oct 1. Before Sep 24: the interest of Sep 8.
+        Assert.Equal((true, new DateOnly(2026, 10, 2)), (page.HasEarlier, page.Earlier));
+        var september = await host.TimelineAsync("?module=money&before=2026-10-01&days=7");
+        Assert.Equal((true, new DateOnly(2026, 9, 9)), (september.HasEarlier, september.Earlier));
+    }
+
+    [Fact]
+    public async Task TheGicsThatDoNotLoad_MakeMoneyPartial()
+    {
+        await using var host = Start(fake => fake.Failing[FinanceQuery.GetGics] = true);
+
+        var page = await host.TimelineAsync("?module=money&days=7");
+
+        Assert.Equal(TimelineModuleStatus.Partial, Assert.Single(page.Modules).Status);
+        Assert.Contains(page.Days.SelectMany(d => d.Entries), e => e.Title == "COSTCO");
+    }
+
+    [Fact]
     public async Task OneModule_AndAPageAfterToday_EndsToday()
     {
         await using var host = Start();

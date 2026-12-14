@@ -329,6 +329,9 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.Property<bool>("Cashable")
                         .HasColumnType("boolean");
 
+                    b.Property<DateOnly?>("CashedOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Interest")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -338,6 +341,11 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<DateOnly>("MaturityDate")
                         .HasColumnType("date");

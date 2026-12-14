@@ -20,6 +20,16 @@ public class GicOutputDto
     public DateOnly MaturityDate { get; set; }
     public GicInterest Interest { get; set; }
     public bool Cashable { get; set; }
+
+    /// <summary>A GIC, a term deposit, or a bond.</summary>
+    public GicKind Kind { get; set; }
+
+    /// <summary>
+    /// The day that it was cashed before its maturity, or null. Its amounts (status, value, maturity value, interest) are
+    /// then the ones of a term that ends on that day; <see cref="MaturityDate"/> stays the one it was bought with.
+    /// </summary>
+    public DateOnly? CashedOn { get; set; }
+
     public string? Note { get; set; }
 
     /// <summary>The GIC that this one renews, or null for a GIC bought with new money.</summary>

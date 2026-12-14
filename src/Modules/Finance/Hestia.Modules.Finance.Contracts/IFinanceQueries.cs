@@ -21,6 +21,9 @@ public interface IFinanceQueries
     /// <summary><c>GET /api/Reports/gic-insurance</c>: the GICs that are not matured, by issuer and plan, against the CDIC limit.</summary>
     Task<GicInsuranceReport> GetGicInsuranceAsync(CancellationToken cancellationToken = default);
 
+    /// <summary><c>GET /api/Gics</c>: all GICs, matured ones included, by maturity date, with their amounts today.</summary>
+    Task<List<GicOutputDto>> GetGicsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>True when a GIC has this id.</summary>
     Task<bool> GicExistsAsync(Guid id, CancellationToken cancellationToken = default);
 

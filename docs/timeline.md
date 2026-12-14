@@ -6,7 +6,7 @@ its own tables, so a deleted thing goes from the Timeline at once, and old data 
 
 | Module | Entries (kind) |
 | --- | --- |
-| Money | Each transaction (`transaction`, the category and the account; a day without a time), and "&lt;Month&gt; in review" on the first day of each month (`month-review`, T82: the purchases, the days without spending, and the spending as the amount). Read from finance as the signed-in user. |
+| Money | Each transaction (`transaction`, the category and the account; a day without a time), and "&lt;Month&gt; in review" on the first day of each month (`month-review`, T82: the purchases, the days without spending, and the spending as the amount). Each GIC without a cash account: its purchase on the start day (`gic-purchase`, minus the principal) and its payments (`gic-interest`, `gic-maturity`, also "cashed early"), linked to `/money/investments?gic=<id>`; a GIC with a cash account has its rows in the transactions. Read from finance as the signed-in user. |
 | Documents | Each document added (`document-added`, its kind). |
 | Tasks | Each time a task was done (`task-done`). |
 | Home | Each item added (`item-added`, its room). |

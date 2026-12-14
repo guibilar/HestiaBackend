@@ -218,7 +218,7 @@ public class GicCash(
     }
 
     private static readonly string[] Labels =
-        ["GIC purchase", "GIC interest", "GIC maturity", "GIC renewal top-up", "GIC renewal cash out"];
+        ["GIC purchase", "GIC interest", "GIC maturity", "GIC cashed early", "GIC renewal top-up", "GIC renewal cash out"];
 
     private static bool IsGenerated(string description) =>
         Labels.Any(label => description.StartsWith(label + " · ", StringComparison.Ordinal));
@@ -242,7 +242,7 @@ public class GicCash(
     {
         var accountId = gic.CashAccountId!.Value;
         var accountType = gic.CashAccount?.Type ?? AccountType.Chequing;
-        var terms = new GicTerms(gic.Principal, gic.Rate, gic.StartDate, gic.MaturityDate, gic.Interest);
+        var terms = GicTerms.Of(gic);
         var start = gic.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         PlannedRow Row(string @event, string payment, DateTime date, decimal signed, Flow flow, string description) =>
             new(gic.Id, @event, payment, accountId, accountType, date, signed, flow, $"{description} · {gic.Issuer}");
@@ -250,8 +250,8 @@ public class GicCash(
         if (gic.RenewedFromId is { } renewedId && byId.TryGetValue(renewedId, out var renewed))
         {
             // The money of the renewed GIC pays for this one: only the difference goes through the cash account.
-            var renewedTerms = new GicTerms(renewed.Principal, renewed.Rate, renewed.StartDate, renewed.MaturityDate, renewed.Interest);
-            var difference = gic.Principal - GicCalculator.Calculate(renewedTerms, renewed.MaturityDate).MaturityValue;
+            var renewedTerms = GicTerms.Of(renewed);
+            var difference = gic.Principal - GicCalculator.Calculate(renewedTerms, renewedTerms.MaturityDate).MaturityValue;
             if (difference > 0m)
             {
                 yield return Row("renewal", "renewal", start, -difference, Flow.Transfer, "GIC renewal top-up");
@@ -281,7 +281,8 @@ public class GicCash(
                 // The money stays in GICs: the renewal has the difference.
                 continue;
             }
-            yield return Row("maturity", "maturity", date, gic.Principal, Flow.Transfer, "GIC maturity");
+            yield return Row("maturity", "maturity", date, gic.Principal, Flow.Transfer,
+                gic.CashedOn is null ? "GIC maturity" : "GIC cashed early");
             var interest = payment.Amount - gic.Principal;
             if (interest > 0m)
             {

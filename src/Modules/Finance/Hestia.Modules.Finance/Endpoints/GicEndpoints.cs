@@ -37,6 +37,21 @@ public static class GicEndpoints
                 "The body is the new GIC. It starts on the maturity date of the renewed GIC, or later. A GIC has at most one " +
                 "renewal (409).");
 
+        gics.MapPost("/{id:guid}/cash-out", (Guid id, GicCashOutInputDto cashOut, IGicService service, CancellationToken cancellationToken) =>
+                service.CashOutAsync(id, cashOut, cancellationToken))
+            .WithName("CashOutGic")
+            .WithSummary("Records that a cashable GIC was cashed before its maturity (default: today).")
+            .WithDescription(
+                "The day is after the start, before the maturity date, and not after today. From that day on the GIC is paid " +
+                "out: its amounts are the ones of a term that ends on that day, and its cash account gets the money on that " +
+                "day. 409 for a GIC that is not cashable, was cashed already, or has a renewal.");
+
+        gics.MapDelete("/{id:guid}/cash-out", (Guid id, IGicService service, CancellationToken cancellationToken) =>
+                service.UndoCashOutAsync(id, cancellationToken))
+            .WithName("UndoGicCashOut")
+            .WithSummary("Takes back the cash out of a GIC: it runs to its maturity date again.")
+            .WithDescription("409 when its renewal starts before the maturity date.");
+
         gics.MapDelete("/{id:guid}", async Task<NoContent> (Guid id, IGicService service, CancellationToken cancellationToken) =>
             {
                 await service.RemoveAsync(id, cancellationToken);

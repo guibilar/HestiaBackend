@@ -33,6 +33,9 @@ public class GicInputDto : IValidatableObject
     /// <summary>True when it can be cashed before maturity.</summary>
     public bool Cashable { get; set; }
 
+    /// <summary>A GIC, a term deposit, or a bond; <see cref="GicKind.Gic"/> when left out.</summary>
+    public GicKind? Kind { get; set; }
+
     [StringLength(TextLimits.GicNote)]
     public string? Note { get; set; }
 
@@ -64,6 +67,13 @@ public class GicInputDto : IValidatableObject
             yield return new ValidationResult("The rate can have at most 3 decimal places.", [nameof(Rate)]);
         }
     }
+}
+
+/// <summary>The cash out of a cashable GIC before its maturity.</summary>
+public class GicCashOutInputDto
+{
+    /// <summary>The day it was cashed; today when left out.</summary>
+    public DateOnly? Date { get; set; }
 }
 
 /// <summary>A ladder to try before buying: one amount split equally over GICs of different terms. Nothing is stored.</summary>

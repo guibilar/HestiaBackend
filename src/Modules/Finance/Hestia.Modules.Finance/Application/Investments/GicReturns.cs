@@ -41,7 +41,7 @@ public static class GicReturns
         var terms = Terms(gic);
         var amounts = new List<(DateOnly Date, decimal Amount)> { (gic.StartDate, -gic.Principal) };
         amounts.AddRange(GicCalculator.Payments(terms).Where(p => p.Date <= today).Select(p => (p.Date, p.Amount)));
-        if (today < gic.MaturityDate)
+        if (today < terms.MaturityDate)
         {
             amounts.Add((today, GicCalculator.Calculate(terms, today).Value));
         }
@@ -75,5 +75,5 @@ public static class GicReturns
         }
     }
 
-    private static GicTerms Terms(Gic gic) => new(gic.Principal, gic.Rate, gic.StartDate, gic.MaturityDate, gic.Interest);
+    private static GicTerms Terms(Gic gic) => GicTerms.Of(gic);
 }

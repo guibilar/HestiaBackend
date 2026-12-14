@@ -1831,6 +1831,80 @@
         }
       }
     },
+    "/api/Gics/{id}/cash-out": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "Records that a cashable GIC was cashed before its maturity (default: today).",
+        "description": "The day is after the start, before the maturity date, and not after today. From that day on the GIC is paid out: its amounts are the ones of a term that ends on that day, and its cash account gets the money on that day. 409 for a GIC that is not cashable, was cashed already, or has a renewal.",
+        "operationId": "CashOutGic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GicCashOutInputDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GicOutputDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "Takes back the cash out of a GIC: it runs to its maturity date again.",
+        "description": "409 when its renewal starts before the maturity date.",
+        "operationId": "UndoGicCashOut",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GicOutputDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Gics/ladder-preview": {
       "post": {
         "tags": [
@@ -7847,6 +7921,18 @@
           }
         }
       },
+      "GicCashOutInputDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "GicEvent": {
         "required": [
           "issuer",
@@ -7963,6 +8049,16 @@
           "cashable": {
             "type": "boolean"
           },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GicKind"
+              }
+            ]
+          },
           "note": {
             "maxLength": 500,
             "minLength": 0,
@@ -8060,6 +8156,13 @@
           "CompoundMonthly",
           "PaidMonthly",
           "PaidAnnually"
+        ]
+      },
+      "GicKind": {
+        "enum": [
+          "Gic",
+          "TermDeposit",
+          "Bond"
         ]
       },
       "GicLadderPreview": {
@@ -8426,6 +8529,16 @@
           },
           "cashable": {
             "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GicKind"
+          },
+          "cashedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           },
           "note": {
             "type": [

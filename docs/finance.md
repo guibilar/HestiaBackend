@@ -318,11 +318,23 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
   `plan` of its account, and its amounts today: `status` (`Upcoming`, `Active`, `Matured`), `termDays`,
   `daysToMaturity`, `value`, `interestEarned`, `interestPaidOut`, `maturityValue`, `totalInterest`, `annualYield`.
 - `POST /api/Gics` and `PUT /api/Gics/{id}` `{accountId, issuer, principal, rate, startDate, maturityDate, interest?,
-  cashable?, note?, cashAccountId?}`: `rate` is the annual rate in percent (4.25), with at most 3 decimal places, from
+  cashable?, note?, cashAccountId?, kind?}`: `rate` is the annual rate in percent (4.25), with at most 3 decimal places, from
   0 to 30. The maturity date is after the start date, at most 10 years later. The account is a savings or investment
   account (400 otherwise). `interest` is `CompoundAnnually` when left out. `cashAccountId` is the chequing or savings
   account that the money comes from and goes back to (400 on `cashAccountId` for another type or the holding account);
-  see "The money in the cash account" below. Each GIC has `cashAccountId` and `cashAccountName`.
+  see "The money in the cash account" below. Each GIC has `cashAccountId` and `cashAccountName`. `kind` is `Gic`
+  (default), `TermDeposit`, or `Bond`: other fixed-income products with the same terms (a principal at a fixed rate
+  to a maturity date) and the same rules. Only the kind is different: the screens name it, and a bond is not a
+  deposit, so it is not in the CDIC report.
+- `POST /api/Gics/{id}/cash-out` `{date?}`: a cashable GIC was cashed before its maturity (default: today). The day is
+  after the start, before the maturity date, and not after today (400 on `date`). 409 for a GIC that is not cashable,
+  that was cashed already, or that has a renewal (cash out first, then renew). The GIC keeps its `maturityDate`, and
+  `cashedOn` is the day. From that day on, its term ends on `cashedOn`: its amounts, its status (`Matured`), its
+  payments (the `Maturity` event is on that day, with the interest at the GIC rate up to it), its cash account rows
+  ("GIC cashed early"), the net worth, the returns, the tax report, and its renewal (from `cashedOn` or later). An
+  issuer can pay less interest for a cash out: change the rate if so. While it is cashed, the GIC stays cashable and
+  `cashedOn` stays inside its term (400). `DELETE /api/Gics/{id}/cash-out` takes the cash out back (409 when its
+  renewal starts before the maturity date).
 - `DELETE /api/Gics/{id}`. An account that holds a GIC cannot be deleted (409).
 - `POST /api/Gics/{id}/renew` with the body of a new GIC: adds the GIC that renews this one (the money goes into the
   new GIC at maturity). The new GIC starts on the maturity date of the renewed GIC or later (400 on `startDate`
@@ -331,7 +343,10 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
   two is changed (400). When one of the two is deleted, the other stays without the link. A GIC with a renewal raises
   no "matures soon" alert: the decision is made.
 - A task can link to a GIC (`Money.Gic`, see [tasks](tasks.md)), for example a reminder to renew or cash out a week
-  before the maturity.
+  before the maturity. A document can link to a GIC too (`Money.Gic`, see [documents](documents.md)): the
+  certificate, the confirmation, or the renewal letter.
+- The [search](search.md) finds GICs by issuer, note, or account name, and the [timeline](timeline.md) has the
+  purchase and payments of each GIC without a cash account (a GIC with one has its rows in the transactions).
 - `GET /api/Reports/gic-ladder`: the GICs that are not matured, as a ladder: `rungs` by maturity date, `count`,
   `totalPrincipal`, `totalValue`, `totalMaturityValue`, `totalInterest`, `averageRate` and `averageDaysToMaturity`
   (both weighted by principal), `nextMaturity`, and `years`: what matures in each calendar year from the first
@@ -348,7 +363,7 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
   slips of the issuers show); `shelteredInterest` is the interest in a TFSA, RRSP or FHSA. `gics` lists each GIC with
   interest in the year, taxable ones first. The year is from 1900 to 2210 (400 otherwise). This is an estimate: an
   issuer can count days in another way.
-- `GET /api/Reports/gic-insurance`: the GICs that are not matured, by issuer and registered plan, against the CDIC limit
+- `GET /api/Reports/gic-insurance`: the GICs and term deposits that are not matured (no bonds), by issuer and registered plan, against the CDIC limit
   of 100,000 dollars for each depositor, institution and category (`limit`). Each group has `issuer`, `plan`, `count`,
   `value` today, `maturityValue` (the most that it holds), `overLimit` (the part above the limit, 0 within it), and
   `gicIds`. Issuer names that differ only in case or spaces are one issuer, named as the largest GIC of the group spells it. The module does not know other deposits at
