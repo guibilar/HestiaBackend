@@ -63,15 +63,7 @@ public class EqBankCsvParser : IStatementParser
             }
             datedRows++;
 
-            // "$8,000.00" not in quotes splits into two fields: the row would import as $8, with "000.00" as its balance.
-            // (A trailing comma, an empty field past the last column, is harmless.)
-            if (Enumerable.Range(csv.HeaderRecord!.Length, Math.Max(0, csv.Parser.Count - csv.HeaderRecord.Length))
-                .Any(i => !string.IsNullOrWhiteSpace(csv.Parser[i])))
-            {
-                throw new InvalidStatementException(
-                    $"The row of {date:yyyy-MM-dd} (“{description.Trim()}”) has more columns than the header line: an amount " +
-                    "with a comma not in quotes? Was the file edited by hand or in a spreadsheet? Download it again and import that.");
-            }
+            StatementText.RefuseExtraFields(csv, csv.HeaderRecord!.Length, date, description);
 
             if (!StatementText.TryParseAmount(csv.GetField(AmountHeader), out var amount) || amount == 0)
             {

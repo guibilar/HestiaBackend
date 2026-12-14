@@ -61,6 +61,7 @@ public partial class NeoCsvParser : IStatementParser
                 continue;
             }
             datedRows++;
+            StatementText.RefuseExtraFields(csv, csv.HeaderRecord!.Length, date, description);
 
             // A pending row shows up again once it posts, possibly worded differently, so only posted rows count.
             if (csv.TryGetField<string>(StatusHeader, out var status) &&

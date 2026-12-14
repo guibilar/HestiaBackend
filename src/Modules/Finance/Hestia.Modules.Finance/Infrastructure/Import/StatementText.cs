@@ -42,8 +42,9 @@ internal static partial class StatementText
     }
 
     /// <summary>
-    /// A row's amount, as the banks write it: "1,234.50" or "-10.70", with or without "$". Another way (a spreadsheet's
-    /// accounting format, "(12.00)") is refused rather than the row dropped: the file would import without it.
+    /// A row's amount, as the banks write it: "1234.50", "1,234.50" or "-10.70", with or without "$". Another way (a
+    /// spreadsheet's accounting format, "(12.00)", or commas that aren't thousands, "1,2.00") is refused rather than the
+    /// row dropped or read as another number: the file would import without it, or with the wrong amount.
     /// </summary>
     /// <returns>False for a blank field (no amount on that side of the row).</returns>
     /// <exception cref="InvalidStatementException">An amount that isn't a number.</exception>
@@ -52,11 +53,34 @@ internal static partial class StatementText
         amount = 0;
         var trimmed = text?.Replace("$", "").Replace(" ", "").Trim();
         if (string.IsNullOrEmpty(trimmed)) return false;
-        if (decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.InvariantCulture, out amount)) return true;
+        // decimal.TryParse alone takes commas anywhere ("1,2.00" is 12) and a sign after the number.
+        if (BankAmount().IsMatch(trimmed)
+            && decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.InvariantCulture, out amount)) return true;
         throw new InvalidStatementException(
             $"The amount “{text!.Trim()}” isn't written as the bank writes it (1234.50, or -1234.50 for money out). Was the " +
             "file opened and saved again in a spreadsheet? Download it again and import that.");
     }
+
+    /// <summary>
+    /// Refuses a row with a filled field past the file's <paramref name="columns"/>: "$8,000.00" not in quotes splits
+    /// into "$8" and "000.00", and the row would import as $8 with the rest read as the next column. A trailing comma (an
+    /// empty field) is harmless.
+    /// </summary>
+    /// <exception cref="InvalidStatementException">A filled field past the last column.</exception>
+    public static void RefuseExtraFields(CsvHelper.IReader csv, int columns, DateTime date, string description)
+    {
+        for (var i = columns; i < csv.Parser.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(csv.Parser[i])) continue;
+            throw new InvalidStatementException(
+                $"The row of {date:yyyy-MM-dd} (“{description.Trim()}”) has more columns than the file should: an amount " +
+                "with a comma not in quotes? Was the file edited by hand or in a spreadsheet? Download it again and import that.");
+        }
+    }
+
+    // "-1,234.50", "1234.5", "+12": an optional sign first, then digits grouped by threes or not at all.
+    [GeneratedRegex(@"^[-+]?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$")]
+    private static partial Regex BankAmount();
 
     // "05/01/2026", "5.1.26", "2026/01/05": a date, but not in the bank's layout.
     [GeneratedRegex(@"^\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}( \d{1,2}:\d{2}(:\d{2})?)?$")]

@@ -63,11 +63,23 @@ public partial class CibcCsvParser : IStatementParser
                 continue;
             }
             datedRows++;
-            if (MaskedCardNumber().IsMatch(csv.GetField(CardNumberColumn) ?? "")) cardRows++;
+
+            // "1,234.50" not in quotes splits into "1" and "234.50": as money out and money in, or as money in and a
+            // last column of "234.50". A CIBC row has one of the two amounts, then the card number, a note or nothing.
+            var card = csv.GetField(CardNumberColumn)?.Trim() ?? "";
+            if (SplitAmountRest().IsMatch(card)) StatementText.RefuseExtraFields(csv, CardNumberColumn, date, description);
+            if (MaskedCardNumber().IsMatch(card)) cardRows++;
+
+            var moneyOut = Amount(csv.GetField(MoneyOutColumn), date, description);
+            var moneyIn = Amount(csv.GetField(MoneyInColumn), date, description);
+            if (moneyOut != 0 && moneyIn != 0)
+            {
+                StatementText.RefuseExtraFields(csv, MoneyInColumn, date, description);
+            }
 
             // Every movement is kept; the flow rules decide later what counts as spending, income or neither.
-            AddIfAmount(transactions, csv.GetField(MoneyOutColumn), date, description, TransactionType.Debit);
-            AddIfAmount(transactions, csv.GetField(MoneyInColumn), date, description, TransactionType.Credit);
+            Add(transactions, moneyOut, date, description, TransactionType.Debit);
+            Add(transactions, moneyIn, date, description, TransactionType.Credit);
         }
 
         // Not a single dated row: another bank's export, a spreadsheet, or not a CSV at all. Saying "0 imported"
@@ -81,10 +93,26 @@ public partial class CibcCsvParser : IStatementParser
         return new ParsedStatement(transactions, IsCreditCardExport: cardRows > 0);
     }
 
-    private static void AddIfAmount(List<Transaction> transactions, string? amountField, DateTime date, string description,
-        TransactionType type)
+    /// <summary>
+    /// A column's amount, 0 when blank. CIBC writes both columns positive: the column says the direction. A negative one
+    /// is refused rather than stored as a negative amount, which would count backwards in every total.
+    /// </summary>
+    private static decimal Amount(string? field, DateTime date, string description)
     {
-        if (!StatementText.TryParseAmount(amountField, out var amount) || amount == 0)
+        if (!StatementText.TryParseAmount(field, out var amount)) return 0;
+        if (amount < 0)
+        {
+            throw new InvalidStatementException(
+                $"The row of {date:yyyy-MM-dd} (“{description.Trim()}”) has a negative amount, {field!.Trim()}: CIBC writes " +
+                "money out and money in in their own columns, both positive. Was the file edited by hand or in a spreadsheet? " +
+                "Download it again and import that.");
+        }
+        return amount;
+    }
+
+    private static void Add(List<Transaction> transactions, decimal amount, DateTime date, string description, TransactionType type)
+    {
+        if (amount == 0)
         {
             return;
         }
@@ -97,6 +125,10 @@ public partial class CibcCsvParser : IStatementParser
             TransactionType = type
         });
     }
+
+    // "234.50": what is left of "1,234.50" after the comma.
+    [GeneratedRegex(@"^\d{3}(\.\d{1,2})?$")]
+    private static partial Regex SplitAmountRest();
 
     // "4500********1234", as in the last column of a CIBC card export.
     [GeneratedRegex(@"^\d{4}\*+\d{3,4}$")]
