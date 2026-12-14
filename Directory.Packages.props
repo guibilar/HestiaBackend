@@ -45,7 +45,7 @@
 
   <!-- The Finance module: the statement parsers (CSV, PDF). -->
   <ItemGroup Label="Finance">
-    <PackageVersion Include="CsvHelper" Version="33.1.0" />
+    <PackageVersion Include="CsvHelper" Version="34.1.0" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 
