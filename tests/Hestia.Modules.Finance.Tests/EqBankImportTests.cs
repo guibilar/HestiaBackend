@@ -65,12 +65,30 @@ public class EqBankImportTests
         Assert.Equal(new StatementBalance(new DateTime(2026, 12, 1), 765.25m), parsed.ClosingBalance);
     }
 
+    [Fact]
+    public void Parser_FindsTheOrderFromTheBalances_WhenEveryRowIsOnOneDay()
+    {
+        // Oldest first, all on one day: the dates can't tell which row is the newest, the balances can.
+        var parsed = Parse("""
+            Transfer date,Description,Amount,Balance
+            2026-12-08,Interac e-Transfer received,$500.00,$500.00
+            2026-12-08,Transfer out,-$400.00,$100.00
+            """);
+
+        Assert.Equal(new StatementBalance(new DateTime(2026, 12, 8), 100m), parsed.ClosingBalance);
+    }
+
     [Theory]
     [InlineData("""
         Transfer date,Description,Amount,Balance
         2026-12-09,Transfer in,$8000.00,$8100.00
         2026-12-08,Transfer out,-$400.00,$50.00
         """)]                                                       // balances that don't chain: a row left out
+    [InlineData("""
+        Transfer date,Description,Amount,Balance
+        2026-12-08,Transfer in,$8000.00,$8100.00
+        2026-12-09,Transfer out,-$400.00,$100.00
+        """)]                                                       // they chain only with the dates running backwards
     [InlineData("Transfer date,Description,Amount\n2026-12-09,Transfer in,$8000.00")] // no balance column
     public void Parser_BalancesThatDontAddUp_StillImportTheRows_WithoutABalance(string csv)
     {

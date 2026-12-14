@@ -89,20 +89,34 @@ public class EqBankCsvParser : IStatementParser
 
     /// <summary>
     /// The balance after the newest row, when every row's balance is the previous one's plus its amount. EQ writes the
-    /// newest row first; a file in the other order (sorted in a spreadsheet) is read from its end.
+    /// newest row first; a file in the other order (sorted in a spreadsheet) is read from its end. The order is the one
+    /// the balances chain in, not the dates': rows of a single day say nothing about it.
     /// </summary>
     private static StatementBalance? ClosingBalance(List<Row> rows)
     {
         if (rows.Count == 0 || rows.Any(r => r.Balance is null)) return null;
 
-        var oldestFirst = rows[0].Transaction.Date < rows[^1].Transaction.Date ? rows : Enumerable.Reverse(rows).ToList();
-        for (var i = 1; i < oldestFirst.Count; i++)
-        {
-            if (oldestFirst[i - 1].Balance + oldestFirst[i].Amount != oldestFirst[i].Balance) return null;
-        }
+        var newestFirst = Enumerable.Reverse(rows).ToList();
+        var oldestFirst = Chains(newestFirst) ? newestFirst : Chains(rows) ? rows : null;
+        if (oldestFirst is null) return null;
 
         var newest = oldestFirst[^1];
+        // Read oldest first, the dates can't run backwards: a file whose balances only happen to add up is not trusted.
+        for (var i = 1; i < oldestFirst.Count; i++)
+        {
+            if (oldestFirst[i].Transaction.Date < oldestFirst[i - 1].Transaction.Date) return null;
+        }
         return new StatementBalance(newest.Transaction.Date, newest.Balance!.Value);
+    }
+
+    /// <summary>Each row, read oldest first, takes the previous row's balance to its own.</summary>
+    private static bool Chains(List<Row> oldestFirst)
+    {
+        for (var i = 1; i < oldestFirst.Count; i++)
+        {
+            if (oldestFirst[i - 1].Balance + oldestFirst[i].Amount != oldestFirst[i].Balance) return false;
+        }
+        return true;
     }
 
     // CsvHelper hands back the header line as written; columns are looked up by their lower-cased names.
