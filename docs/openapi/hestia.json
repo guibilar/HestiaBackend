@@ -1836,7 +1836,7 @@
         "tags": [
           "Finance"
         ],
-        "summary": "Records that a cashable GIC was cashed before its maturity (default: today).",
+        "summary": "Records that a cashable GIC was cashed before its maturity (default, or without a body: today).",
         "description": "The day is after the start, before the maturity date, and not after today. From that day on the GIC is paid out: its amounts are the ones of a term that ends on that day, and its cash account gets the money on that day. 409 for a GIC that is not cashable, was cashed already, or has a renewal.",
         "operationId": "CashOutGic",
         "parameters": [
@@ -1854,11 +1854,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GicCashOutInputDto"
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GicCashOutInputDto"
+                  }
+                ]
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {

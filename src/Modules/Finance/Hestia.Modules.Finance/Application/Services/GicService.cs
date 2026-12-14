@@ -79,7 +79,8 @@ public class GicService(
         var account = await HoldingAccountAsync(input.AccountId!.Value, cancellationToken);
         var cashAccount = await CashAccountAsync(input, cancellationToken);
         var renewal = await gics.GetRenewalOfAsync(id, cancellationToken);
-        if (renewal is not null && input.MaturityDate!.Value > renewal.StartDate)
+        // A cashed GIC ends on the day it was cashed (checked below to stay inside the term).
+        if (renewal is not null && gic.CashedOn is null && input.MaturityDate!.Value > renewal.StartDate)
         {
             throw new InvalidInputException("maturityDate",
                 $"The renewal of this GIC starts on {renewal.StartDate:yyyy-MM-dd}. The maturity date must not be after that day.");

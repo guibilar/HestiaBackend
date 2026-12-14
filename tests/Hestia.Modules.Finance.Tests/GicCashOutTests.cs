@@ -91,8 +91,11 @@ public class GicCashOutTests
                 ("maturity-interest", "2026-07-01", 297.53m, "GIC interest · EQ Bank"),
             ],
             await RowsAsync(factory));
+        // The list is by the day each GIC ends: the cashed GIC comes before one that matures in 2027.
+        var later = await AddAsync(client, Gic(gic.AccountId, maturity: "2027-01-01", issuer: "Oaken"));
         var all = await (await client.GetAsync(Gics)).ReadAsync<List<GicOutputDto>>();
-        Assert.Equal(new DateOnly(2026, 7, 1), Assert.Single(all).CashedOn);
+        Assert.Equal([(gic.Id, (DateOnly?)new DateOnly(2026, 7, 1)), (later.Id, null)], all.Select(g => (g.Id, g.CashedOn)));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Gics}/{later.Id}")).StatusCode);
 
         // The undo: the GIC runs to 2028 again, and the money of July is not back yet.
         var undone = await (await client.DeleteAsync($"{Gics}/{gic.Id}/cash-out")).ReadAsync<GicOutputDto>();
@@ -117,7 +120,8 @@ public class GicCashOutTests
             await RefusalAsync(await CashOutAsync(client, gic.Id, "2026-10-16"), "date"));
         Assert.Equal(HttpStatusCode.NotFound, (await CashOutAsync(client, Guid.NewGuid())).StatusCode);
 
-        var today = await (await CashOutAsync(client, gic.Id)).ReadAsync<GicOutputDto>();
+        // Without a body: today.
+        var today = await (await client.PostAsync($"{Gics}/{gic.Id}/cash-out", null)).ReadAsync<GicOutputDto>();
         Assert.Equal(new DateOnly(2026, 10, 15), today.CashedOn);
         Assert.Equal("This GIC was cashed on 2026-10-15 already.", await ConflictAsync(await CashOutAsync(client, gic.Id, "2026-09-01")));
 
@@ -163,6 +167,9 @@ public class GicCashOutTests
                 FinanceApiFactory.Json), "startDate"));
         var renewal = await AddAsync(client, Gic(holding, start: "2026-07-01", maturity: "2027-07-01", principal: 10_297.53m), renewUrl);
         Assert.Equal(gic.Id, renewal.RenewedFromId);
+        // The cashed GIC can still be changed: its maturity date of 2028 is after the renewal start, its cash day is not.
+        var edited = await client.PutAsJsonAsync($"{Gics}/{gic.Id}", Gic(holding, issuer: "EQ Bank (cashed)"), FinanceApiFactory.Json);
+        Assert.True(edited.IsSuccessStatusCode, await edited.Content.ReadAsStringAsync());
 
         // The renewal holds the money from July 1st: the original maturity date cannot come back.
         Assert.Equal("The renewal of this GIC starts on 2026-07-01, before its maturity. Change or delete the renewal first.",

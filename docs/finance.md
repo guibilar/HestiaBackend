@@ -314,7 +314,7 @@ The dashboard's current month and year follow `Hestia:TimeZone` in `appsettings.
 A GIC (guaranteed investment certificate) is a principal at a fixed annual rate, from a start date to a maturity date.
 Its terms are fixed, so the module calculates its value on each day. You do not enter balances for it.
 
-- `GET /api/Gics`: all GICs, matured ones included, by maturity date. Each has its terms, the `accountName` and the
+- `GET /api/Gics`: all GICs, matured ones included, by maturity date (or the day a GIC was cashed). Each has its terms, the `accountName` and the
   `plan` of its account, and its amounts today: `status` (`Upcoming`, `Active`, `Matured`), `termDays`,
   `daysToMaturity`, `value`, `interestEarned`, `interestPaidOut`, `maturityValue`, `totalInterest`, `annualYield`.
 - `POST /api/Gics` and `PUT /api/Gics/{id}` `{accountId, issuer, principal, rate, startDate, maturityDate, interest?,
