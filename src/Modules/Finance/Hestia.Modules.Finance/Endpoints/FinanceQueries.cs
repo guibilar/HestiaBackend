@@ -78,6 +78,9 @@ public sealed class FinanceQueries(IServiceScopeFactory scopes) : IFinanceQuerie
     public Task<GicInsuranceReport> GetGicInsuranceAsync(CancellationToken cancellationToken = default) =>
         InScope(services => services.GetRequiredService<IGicService>().GetInsuranceAsync(cancellationToken));
 
+    public Task<List<GicOutputDto>> GetGicsAsync(CancellationToken cancellationToken = default) =>
+        InScope(services => services.GetRequiredService<IGicService>().GetAllAsync(cancellationToken));
+
     public Task<bool> GicExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
         InScope(services => services.GetRequiredService<IGicService>().ExistsAsync(id, cancellationToken));
 

@@ -39,7 +39,7 @@ public class NetWorthService(
             .ToLookup(t => t.AccountId);
 
         var gics = (await gicRepository.GetAllAsync(cancellationToken))
-            .ToLookup(g => g.AccountId, g => new GicTerms(g.Principal, g.Rate, g.StartDate, g.MaturityDate, g.Interest));
+            .ToLookup(g => g.AccountId, GicTerms.Of);
 
         var histories = accounts
             .Select(a => new History(

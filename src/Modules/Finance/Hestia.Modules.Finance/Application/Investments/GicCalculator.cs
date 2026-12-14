@@ -3,7 +3,15 @@ using Hestia.Modules.Finance.Contracts;
 namespace Hestia.Modules.Finance.Application.Investments;
 
 /// <summary>The fixed terms of a GIC: all that its amounts depend on.</summary>
-public readonly record struct GicTerms(decimal Principal, decimal Rate, DateOnly StartDate, DateOnly MaturityDate, GicInterest Interest);
+public readonly record struct GicTerms(decimal Principal, decimal Rate, DateOnly StartDate, DateOnly MaturityDate, GicInterest Interest)
+{
+    /// <summary>
+    /// The terms of a stored GIC. A GIC that was cashed early ends on the day it was cashed: the interest of the last,
+    /// shorter period comes with the principal on that day.
+    /// </summary>
+    public static GicTerms Of(Domain.Entities.Gic gic) =>
+        new(gic.Principal, gic.Rate, gic.StartDate, gic.CashedOn ?? gic.MaturityDate, gic.Interest);
+}
 
 /// <summary>The amounts of a GIC on a day, in cents.</summary>
 public readonly record struct GicAmounts(

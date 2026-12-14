@@ -113,6 +113,42 @@ public class SearchTests
     }
 
     [Fact]
+    public async Task Money_FindsTheGicsByIssuerNoteOrAccount_BeforeTheTransactions()
+    {
+        static GicOutputDto Gic(string issuer, string account, string? note = null, GicKind kind = GicKind.Gic, DateOnly? cashedOn = null,
+            GicStatus status = GicStatus.Active) => new()
+            {
+                Id = Guid.NewGuid(), Issuer = issuer, AccountName = account, Note = note, Kind = kind, Rate = 4.25m, Principal = 10_000m,
+                StartDate = new DateOnly(2025, 10, 1), MaturityDate = new DateOnly(2027, 10, 1), CashedOn = cashedOn, Status = status,
+            };
+        var issuer = Gic("EQ Bank", "Brokerage");
+        var note = Gic("Oaken", "TFSA", note: "eq rung 2", kind: GicKind.TermDeposit);
+        var account = Gic("Canada", "EQ Savings", kind: GicKind.Bond, cashedOn: new DateOnly(2026, 3, 2), status: GicStatus.Matured);
+        await using var host = Start(fake => fake.Gics = [issuer, note, account, Gic("Home Trust", "Brokerage")]);
+
+        var result = await host.SearchAsync("?q=EQ&module=money");
+
+        var money = Assert.Single(result.Modules);
+        Assert.Equal(3 + 3, money.Total);
+        Assert.Equal(
+            [
+                ($"money.gic.{issuer.Id:D}", "gic", "EQ Bank GIC · 4.25%", "Brokerage · matures Oct 1, 2027", new DateOnly(2027, 10, 1),
+                    $"/money/investments?gic={issuer.Id:D}"),
+                ($"money.gic.{note.Id:D}", "gic", "Oaken term deposit · 4.25%", "TFSA · matures Oct 1, 2027", new DateOnly(2027, 10, 1),
+                    $"/money/investments?gic={note.Id:D}"),
+                ($"money.gic.{account.Id:D}", "gic", "Canada bond · 4.25%", "EQ Savings · cashed Mar 2, 2026", new DateOnly(2026, 3, 2),
+                    $"/money/investments?gic={account.Id:D}"),
+            ],
+            money.Hits.Take(3).Select(h => (h.Id, h.Kind, h.Title, h.Text, h.Day!.Value, h.Link)));
+        Assert.Equal(10_000m, money.Hits[0].Amount);
+        Assert.Equal("transaction", money.Hits[3].Kind);
+
+        // The limit counts the GICs first.
+        var two = await host.SearchAsync("?q=EQ&module=money&limit=2");
+        Assert.Equal(["gic", "gic"], Assert.Single(two.Modules).Hits.Select(h => h.Kind));
+    }
+
+    [Fact]
     public async Task OneModule_GetsMoreHits()
     {
         await using var host = Start();

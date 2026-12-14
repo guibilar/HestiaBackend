@@ -78,6 +78,7 @@ public class FinanceDbContext : ModuleDbContext
         configurationBuilder.Properties<Flow>().HaveConversion<string>();
         configurationBuilder.Properties<StatementFormat>().HaveConversion<string>();
         configurationBuilder.Properties<GicInterest>().HaveConversion<string>();
+        configurationBuilder.Properties<GicKind>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -169,6 +170,7 @@ public class FinanceDbContext : ModuleDbContext
             entity.HasKey(g => g.Id);
             entity.Property(g => g.Issuer).IsRequired().HasMaxLength(TextLimits.GicIssuer);
             entity.Property(g => g.Interest).HasMaxLength(24);
+            entity.Property(g => g.Kind).HasMaxLength(16);
             entity.Property(g => g.Note).HasMaxLength(TextLimits.GicNote);
             // The ladder reads them by maturity.
             entity.HasIndex(g => g.MaturityDate);

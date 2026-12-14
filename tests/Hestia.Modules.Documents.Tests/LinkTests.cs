@@ -113,6 +113,31 @@ public class LinkTests
     }
 
     [Fact]
+    public async Task ALink_ToAGic_IsCheckedWithFinance_AndListedByLink()
+    {
+        var (host, finance) = Start();
+        await using var _ = host;
+        await using var __ = finance;
+        var gicId = Guid.NewGuid();
+        finance.KnownGics[gicId] = true;
+        var document = await host.UploadOkAsync();
+        var links = $"{Documents}/{document.Id}/links";
+
+        Assert.Equal("Finance has no GIC with this id.", (await UploadTests.AssertBadRequestAsync(
+            await host.Client.PostAsJsonAsync(links, new CreateDocumentLinkRequest("money.gic", Guid.NewGuid().ToString())), "targetId")).Errors["targetId"][0]);
+        Assert.Equal("A GIC id is a GUID.", (await UploadTests.AssertBadRequestAsync(
+            await host.Client.PostAsJsonAsync(links, new CreateDocumentLinkRequest(DocumentLinkKinds.MoneyGic, "rung-1")), "targetId")).Errors["targetId"][0]);
+        var response = await host.Client.PostAsJsonAsync(links, new CreateDocumentLinkRequest("money.gic", gicId.ToString("D").ToUpperInvariant()));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var link = await response.ReadAsync<DocumentLinkDto>();
+        Assert.Equal((DocumentLinkKinds.MoneyGic, gicId.ToString("D")), (link.Kind, link.TargetId));
+        Assert.Equal(new FinanceCall(FinanceQuery.GicExists, gicId), finance.Calls.Last());
+        var listed = await (await host.Client.GetAsync($"{Documents}/by-link?kind=Money.Gic&id={gicId}")).ReadAsync<List<DocumentSummaryDto>>();
+        Assert.Equal(document.Id, Assert.Single(listed).Id);
+    }
+
+    [Fact]
     public async Task Counts_GivesTheDocumentsOfEachTransaction_ZeroIncluded()
     {
         var (host, finance) = Start();

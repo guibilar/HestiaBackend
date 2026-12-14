@@ -22,6 +22,17 @@ public interface IGicService
     /// <exception cref="ConflictException">The GIC has a renewal already.</exception>
     Task<GicOutputDto> RenewAsync(Guid id, GicInputDto input, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Records that a cashable GIC was cashed on a day (default: today) after its start, before its maturity, and not
+    /// after today. From that day on its amounts are the ones of a term that ends on that day.
+    /// </summary>
+    /// <exception cref="ConflictException">The GIC is not cashable, or was cashed already.</exception>
+    Task<GicOutputDto> CashOutAsync(Guid id, GicCashOutInputDto input, CancellationToken cancellationToken = default);
+
+    /// <summary>Takes back a cash out: the GIC runs to its maturity again.</summary>
+    /// <exception cref="ConflictException">Its renewal starts before the maturity date.</exception>
+    Task<GicOutputDto> UndoCashOutAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>The GICs that are not matured, as a ladder.</summary>
     Task<GicLadderReport> GetLadderAsync(CancellationToken cancellationToken = default);
 
