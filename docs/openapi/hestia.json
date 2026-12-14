@@ -12269,7 +12269,8 @@
           "Cibc",
           "Neo",
           "Manual",
-          "Wealthsimple"
+          "Wealthsimple",
+          "EqBank"
         ]
       },
       "Status": {

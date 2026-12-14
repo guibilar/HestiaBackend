@@ -28,8 +28,13 @@ public interface ITransactionRepository : IBaseRepository<Transaction>
     /// <summary>The stored transaction with this hash on the account, hidden or not; null when there is none.</summary>
     Task<Transaction?> FindByHashAsync(Guid accountId, string hash, CancellationToken cancellationToken = default);
 
-    /// <summary>How many of these hashes each account already has stored (hidden ones included); accounts with none are left out.</summary>
-    Task<Dictionary<Guid, int>> CountHashesByAccountAsync(IReadOnlyCollection<string> hashes, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// How many of these rows each account already has stored (hidden ones included), by hash and direction: the other
+    /// side of a transfer between two accounts of one bank can have the same day, amount and description, and so the
+    /// same hash, but moves the money the other way. Accounts with none are left out.
+    /// </summary>
+    Task<Dictionary<Guid, int>> CountHashesByAccountAsync(IReadOnlyCollection<string> debitHashes,
+        IReadOnlyCollection<string> creditHashes, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stores the transactions whose hash is not yet stored for the account, all or nothing, and returns the ones

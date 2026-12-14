@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IStatementParser, CibcCsvParser>();
         services.AddScoped<IStatementParser, NeoCsvParser>();
         services.AddScoped<IStatementParser, WealthsimplePdfParser>();
+        services.AddScoped<IStatementParser, EqBankCsvParser>();
         return services;
     }
 }

@@ -77,10 +77,12 @@ public class TransactionRepository(FinanceDbContext dbContext)
             .FirstOrDefaultAsync(t => t.AccountId == accountId && t.Hash == hash, cancellationToken);
     }
 
-    public Task<Dictionary<Guid, int>> CountHashesByAccountAsync(IReadOnlyCollection<string> hashes, CancellationToken cancellationToken = default)
+    public Task<Dictionary<Guid, int>> CountHashesByAccountAsync(IReadOnlyCollection<string> debitHashes,
+        IReadOnlyCollection<string> creditHashes, CancellationToken cancellationToken = default)
     {
         return DbContext.Transactions.IgnoreQueryFilters()
-            .Where(t => hashes.Contains(t.Hash))
+            .Where(t => (t.TransactionType == TransactionType.Debit && debitHashes.Contains(t.Hash))
+                        || (t.TransactionType == TransactionType.Credit && creditHashes.Contains(t.Hash)))
             .GroupBy(t => t.AccountId)
             .Select(g => new { AccountId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.AccountId, x => x.Count, cancellationToken);
