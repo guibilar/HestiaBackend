@@ -141,7 +141,10 @@ public class StatementImportService(
         }
 
         var hashes = statement.Transactions.Select(t => t.Hash).ToList();
-        var stored = await transactionRepository.CountHashesByAccountAsync(hashes, cancellationToken);
+        var stored = await transactionRepository.CountHashesByAccountAsync(
+            statement.Transactions.Where(t => t.TransactionType == TransactionType.Debit).Select(t => t.Hash).ToList(),
+            statement.Transactions.Where(t => t.TransactionType == TransactionType.Credit).Select(t => t.Hash).ToList(),
+            cancellationToken);
         var here = stored.GetValueOrDefault(account.Id);
         var (otherId, elsewhere) = stored.Where(s => s.Key != account.Id)
             .Select(s => (s.Key, s.Value))

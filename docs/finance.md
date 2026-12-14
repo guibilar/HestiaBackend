@@ -131,6 +131,10 @@ are found by name. Every row is imported; transfers between EQ accounts and from
 balance becomes the account's balance on that day, as a PDF statement's closing balance does (the import's response
 says it); when they don't chain (a row missing), the rows still import, without a balance. An EQ file imported into a
 `Cibc` account is refused with a message naming the format, instead of its balance being read as money in.
+A row with more filled columns than the header (an amount like `$8,000.00` left out of quotes, by an edit) is refused
+rather than imported as $8. EQ words a transfer between two of its accounts the same on both sides, so a sub-account
+fed by the main one isn't taken for the main account's file: the check for a file picked into the wrong account matches
+rows by their direction too.
 
 ### Wealthsimple
 

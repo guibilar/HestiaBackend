@@ -26,10 +26,10 @@ public class EqBankImportTests
     private static ParsedStatement Parse(string csv) =>
         new EqBankCsvParser().Parse(new MemoryStream(Encoding.UTF8.GetBytes(csv)));
 
-    private static async Task<Guid> AddAccountAsync(HttpClient client)
+    private static async Task<Guid> AddAccountAsync(HttpClient client, string name = "EQ savings")
     {
         var response = await client.PostAsJsonAsync("/api/Accounts",
-            new { name = "EQ savings", type = AccountType.Savings, format = StatementFormat.EqBank }, FinanceApiFactory.Json);
+            new { name, type = AccountType.Savings, format = StatementFormat.EqBank }, FinanceApiFactory.Json);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.ReadAsync<AccountOutputDto>()).Id;
     }
@@ -127,6 +127,19 @@ public class EqBankImportTests
     }
 
     [Fact]
+    public void Parser_RefusesAThousandsCommaOutsideQuotes_RatherThanImportingEightDollars()
+    {
+        var ex = Assert.Throws<InvalidStatementException>(() => Parse("""
+            Transfer date,Description,Amount,Balance
+            2026-12-09,Transfer in,$8,000.00,$8,100.00
+            """));
+
+        Assert.Contains("more columns than the header", ex.Message);
+        // An empty field after the last column is only a trailing comma.
+        Assert.Single(Parse("Transfer date,Description,Amount,Balance\n2026-12-09,Transfer in,$8000.00,$8100.00,\n").Transactions);
+    }
+
+    [Fact]
     public void CibcParser_RejectsAnEqFile_InsteadOfReadingItsBalanceAsMoneyIn()
     {
         var ex = Assert.Throws<InvalidStatementException>(() =>
@@ -154,6 +167,39 @@ public class EqBankImportTests
         Assert.Equal((8100m, new DateTime(2026, 12, 9)), (first.Balance, first.BalanceDate));
         var balance = await factory.QueryAsync(db => db.AccountBalances.SingleAsync());
         Assert.Equal((accountId, new DateTime(2026, 12, 9), 8100m), (balance.AccountId, balance.Date, balance.Amount));
+    }
+
+    [Fact]
+    public async Task Import_ASubAccountFedByTheMainOne_IsntTakenForTheMainAccountsFile()
+    {
+        await using var factory = new FinanceApiFactory();
+        var client = factory.CreateClient();
+        var mainId = await AddAccountAsync(client);
+        var goalId = await AddAccountAsync(client, "EQ trip goal");
+        // EQ words a transfer between its accounts the same on both sides: same day, amount and description, so the
+        // same hash. Only the direction tells the main account's row from the goal account's.
+        const string main = """
+            Transfer date,Description,Amount,Balance
+            2026-12-03,Transfer from 100000001 to 100000002,-$50.00,$850.00
+            2026-12-02,Transfer from 100000001 to 100000002,-$50.00,$900.00
+            2026-12-01,Transfer from 100000001 to 100000002,-$50.00,$950.00
+            """;
+        const string goal = """
+            Transfer date,Description,Amount,Balance
+            2026-12-03,Transfer from 100000001 to 100000002,$50.00,$150.00
+            2026-12-02,Transfer from 100000001 to 100000002,$50.00,$100.00
+            2026-12-01,Transfer from 100000001 to 100000002,$50.00,$50.00
+            """;
+        await client.PostAsync("/api/Transaction/Import", ImportTests.Statement(main, mainId.ToString()));
+
+        var response = await client.PostAsync("/api/Transaction/Import", ImportTests.Statement(goal, goalId.ToString()));
+        var wrongAccount = await client.PostAsync("/api/Transaction/Import", ImportTests.Statement(main, goalId.ToString()));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((3, 3), ((await response.ReadAsync<ImportResultDto>()).Read, (await factory.QueryAsync(db =>
+            db.Transactions.CountAsync(t => t.AccountId == goalId)))));
+        // The main account's own file, picked into the goal account by mistake, is still caught.
+        Assert.Equal(HttpStatusCode.Conflict, wrongAccount.StatusCode);
     }
 
     [Fact]
