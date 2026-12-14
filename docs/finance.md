@@ -86,7 +86,10 @@ hides that month's "Monthly Rent" row, so rent counts once; it can be restored f
 
 Statements are read as UTF-8, or as Windows-1252 when the file isn't valid UTF-8 (e.g. re-saved in Excel).
 A date or an amount that a spreadsheet rewrote (`05/01/2026`, `(12.00)`) refuses the file with 400 rather than being
-guessed or its row dropped: download the statement again and import that.
+guessed or its row dropped: download the statement again and import that. The same goes for edits that would import
+the wrong amount: an amount whose comma was left out of quotes (`1,234.50` splits into `1` and `234.50`, which would
+import as $1), commas that aren't thousands (`1,2.00`), and a negative amount in a CIBC file (CIBC writes money out
+and money in in their own columns, both positive).
 Transactions are duplicates only within the same account.
 
 ### Adding transactions by hand
@@ -131,8 +134,7 @@ are found by name. Every row is imported; transfers between EQ accounts and from
 balance becomes the account's balance on that day, as a PDF statement's closing balance does (the import's response
 says it); when they don't chain (a row missing), the rows still import, without a balance. An EQ file imported into a
 `Cibc` account is refused with a message naming the format, instead of its balance being read as money in.
-A row with more filled columns than the header (an amount like `$8,000.00` left out of quotes, by an edit) is refused
-rather than imported as $8. EQ words a transfer between two of its accounts the same on both sides, so a sub-account
+EQ words a transfer between two of its accounts the same on both sides, so a sub-account
 fed by the main one isn't taken for the main account's file: the check for a file picked into the wrong account matches
 rows by their direction too.
 

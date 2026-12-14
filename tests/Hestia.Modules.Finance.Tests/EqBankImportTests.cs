@@ -134,7 +134,7 @@ public class EqBankImportTests
             2026-12-09,Transfer in,$8,000.00,$8,100.00
             """));
 
-        Assert.Contains("more columns than the header", ex.Message);
+        Assert.Contains("more columns than the file should", ex.Message);
         // An empty field after the last column is only a trailing comma.
         Assert.Single(Parse("Transfer date,Description,Amount,Balance\n2026-12-09,Transfer in,$8000.00,$8100.00,\n").Transactions);
     }
