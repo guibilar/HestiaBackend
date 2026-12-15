@@ -92,7 +92,7 @@ public sealed class SubscriptionService(IFinanceQueries finance, SubscriptionsDb
         var p = entry.Payment;
         return new SubscriptionDto(entry.Id, p.Name, entry.Name, p.Cadence.ToString(), p.Amount, p.VariableAmount,
             DateOnly.FromDateTime(p.LastDate), DateOnly.FromDateTime(p.NextDate), p.MonthlyCost, p.YearlyCost, p.Status.ToString(),
-            p.Category?.Name,
+            p.Category is { } category ? new SubscriptionCategoryDto(category.Id, category.Name, category.Color) : null,
             p.PriceChange is { } change ? new SubscriptionPriceChangeDto(change.From, change.To, DateOnly.FromDateTime(change.Since)) : null,
             entry.Decision, entry.Choice?.RemindDaysBefore, entry.Choice?.Notes);
     }

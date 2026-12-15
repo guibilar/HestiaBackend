@@ -12401,6 +12401,26 @@
           "Inactive"
         ]
       },
+      "SubscriptionCategoryDto": {
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
       "SubscriptionDecision": {
         "enum": [
           "New",
@@ -12480,9 +12500,13 @@
             "type": "string"
           },
           "category": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubscriptionCategoryDto"
+              }
             ]
           },
           "priceChange": {

@@ -36,7 +36,7 @@ Neutral, so it does not.
 
 | Endpoint | Description |
 | --- | --- |
-| `GET /` | `{ items, trackedMonthly, trackedYearly, newCount }`. The New ones first, then the Tracked ones, then the Ignored ones; the stopped ones last in each group; then the most expensive a year first. Each item has the fields of the Finance payment (`merchant`, `cadence`, `amount`, `variableAmount`, `lastDate`, `nextDate`, `monthlyCost`, `yearlyCost`, `paymentStatus`, `category`, `priceChange`) and the decision (`decision`, `name`, `remindDaysBefore`, `notes`). |
+| `GET /` | `{ items, trackedMonthly, trackedYearly, newCount }`. The New ones first, then the Tracked ones, then the Ignored ones; the stopped ones last in each group; then the most expensive a year first. Each item has the fields of the Finance payment (`merchant`, `cadence`, `amount`, `variableAmount`, `lastDate`, `nextDate`, `monthlyCost`, `yearlyCost`, `paymentStatus`, `category` with `id`, `name` and `color`, `priceChange`) and the decision (`decision`, `name`, `remindDaysBefore`, `notes`). |
 | `PUT /{id}` | `{ "decision": "Tracked", "name": "Netflix", "remindDaysBefore": 3, "notes": "..." }`. `decision` is `Tracked` or `Ignored`; `remindDaysBefore` 0 to 60 or null; `name` at most 100 characters; `notes` at most 1000. 404 when Finance does not find the payment now. |
 | `DELETE /{id}` | Removes the decision: the payment is New again. 204, also when there was no decision. |
 

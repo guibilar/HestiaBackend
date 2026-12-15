@@ -34,11 +34,15 @@ public sealed record SubscriptionDto(
     decimal MonthlyCost,
     decimal YearlyCost,
     string PaymentStatus,
-    string? Category,
+    SubscriptionCategoryDto? Category,
     SubscriptionPriceChangeDto? PriceChange,
     SubscriptionDecision Decision,
     int? RemindDaysBefore,
     string? Notes);
+
+/// <summary>The category of the latest charge.</summary>
+/// <param name="Color">"#RRGGBB".</param>
+public sealed record SubscriptionCategoryDto(Guid Id, string Name, string Color);
 
 /// <summary>A fixed price that changed with the latest charge.</summary>
 public sealed record SubscriptionPriceChangeDto(decimal From, decimal To, DateOnly Since);
