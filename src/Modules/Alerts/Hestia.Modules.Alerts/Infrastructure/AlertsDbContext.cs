@@ -35,6 +35,8 @@ public class AlertsDbContext(DbContextOptions<AlertsDbContext> options) : Module
             alert.HasIndex(a => a.Key).IsUnique().HasFilter("\"ResolvedAt\" IS NULL");
             // A check reads the open alerts of its source.
             alert.HasIndex(a => new { a.Source, a.ResolvedAt });
+            // The push notifier reads the open alerts not sent yet.
+            alert.HasIndex(a => new { a.NotifiedAt, a.ResolvedAt });
         });
 
         // The inbox of the consumers that change alerts (T36): the table "EventInbox" in this schema.

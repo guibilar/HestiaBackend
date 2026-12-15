@@ -44,6 +44,20 @@
         }
       }
     },
+    "/api/alerts/push/test": {
+      "post": {
+        "tags": [
+          "Alerts"
+        ],
+        "summary": "Sends one test push notification (Alerts:Push). 400 when push is off or the server refuses it.",
+        "operationId": "TestPushNotification",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/sample/activity": {
       "get": {
         "tags": [
@@ -128,6 +142,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CalendarDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/feed.ics": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "The Calendar as an iCalendar feed, for a calendar app to subscribe to.",
+        "description": "The items of all modules from 30 days before today to 365 days after it (Calendar:Feed), one VEVENT each, without the tasks that are done. A calendar app reads it with ?token=<Identity:FeedToken> (it cannot send a cookie or a header); the session cookie and the read-only token work too.",
+        "operationId": "GetCalendarFeed",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -4938,6 +4974,92 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/subscriptions": {
+      "get": {
+        "tags": [
+          "Subscriptions"
+        ],
+        "summary": "The recurring payments that Finance found, each with the decision of the user (New, Tracked, or Ignored).",
+        "description": "The new ones first, then the tracked ones, then the ignored ones; the stopped ones last in each group; then the most expensive a year first. trackedMonthly and trackedYearly add the tracked ones that are not stopped.",
+        "operationId": "ListSubscriptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subscriptions/{id}": {
+      "put": {
+        "tags": [
+          "Subscriptions"
+        ],
+        "summary": "Tracks or ignores a recurring payment, with an optional name, reminder, and notes.",
+        "description": "404 when Finance does not find the payment now. remindDaysBefore (0 to 60) makes an alert that many days before each charge.",
+        "operationId": "SetSubscription",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Subscriptions"
+        ],
+        "summary": "Removes the decision about a recurring payment: it is New again.",
+        "operationId": "ResetSubscription",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -12279,6 +12401,223 @@
           "Inactive"
         ]
       },
+      "SubscriptionDecision": {
+        "enum": [
+          "New",
+          "Tracked",
+          "Ignored"
+        ]
+      },
+      "SubscriptionDto": {
+        "required": [
+          "id",
+          "merchant",
+          "name",
+          "cadence",
+          "amount",
+          "variableAmount",
+          "lastDate",
+          "nextDate",
+          "monthlyCost",
+          "yearlyCost",
+          "paymentStatus",
+          "category",
+          "priceChange",
+          "decision",
+          "remindDaysBefore",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "merchant": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cadence": {
+            "type": "string"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "variableAmount": {
+            "type": "boolean"
+          },
+          "lastDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "monthlyCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "yearlyCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "paymentStatus": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceChange": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubscriptionPriceChangeDto"
+              }
+            ]
+          },
+          "decision": {
+            "$ref": "#/components/schemas/SubscriptionDecision"
+          },
+          "remindDaysBefore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SubscriptionListDto": {
+        "required": [
+          "items",
+          "trackedMonthly",
+          "trackedYearly",
+          "newCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionDto"
+            }
+          },
+          "trackedMonthly": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "trackedYearly": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "newCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SubscriptionPriceChangeDto": {
+        "required": [
+          "from",
+          "to",
+          "since"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "to": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "since": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "SubscriptionRequest": {
+        "required": [
+          "decision"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/SubscriptionDecision"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "remindDaysBefore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TagCountDto": {
         "required": [
           "name",
@@ -14279,6 +14618,9 @@
     },
     {
       "name": "Search"
+    },
+    {
+      "name": "Subscriptions"
     },
     {
       "name": "Tasks"

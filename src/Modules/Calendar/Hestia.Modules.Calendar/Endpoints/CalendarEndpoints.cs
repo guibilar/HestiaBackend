@@ -1,5 +1,6 @@
 using Hestia.Modules.Calendar.Application;
 using Hestia.Modules.Calendar.Contracts;
+using Hestia.Platform.Auth;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -23,6 +24,19 @@ public static class CalendarEndpoints
             .WithDescription("from: default today; to: default from + 30 days; at most 400 days. Items: events (with each " +
                 "occurrence of a repeated event), tasks due, birthdays, reach-out days, loans due, documents that expire, " +
                 "and warranties that end. On each day, the things of the whole day come first, then by time.");
+
+        calendar.MapGet("/feed.ics", async (CalendarFeed feed, HttpContext context, CancellationToken cancellationToken) =>
+            {
+                context.Response.Headers.CacheControl = "private, no-cache";
+                return Results.Text(await feed.GetAsync(cancellationToken), CalendarFeed.ContentType);
+            })
+            .AllowFeedToken()
+            .Produces<string>(StatusCodes.Status200OK, "text/calendar")
+            .WithName("GetCalendarFeed")
+            .WithSummary("The Calendar as an iCalendar feed, for a calendar app to subscribe to.")
+            .WithDescription("The items of all modules from 30 days before today to 365 days after it (Calendar:Feed), one " +
+                "VEVENT each, without the tasks that are done. A calendar app reads it with ?token=<Identity:FeedToken> " +
+                "(it cannot send a cookie or a header); the session cookie and the read-only token work too.");
 
         calendar.MapPost("/events", async Task<Created<CalendarEventDto>> (CalendarEventRequest request, CalendarService service,
                 CancellationToken cancellationToken) =>

@@ -43,3 +43,33 @@ module rules (IAlertSource) ──check──> alert store (raise, update, resol
 | `CheckInterval` | `00:15:00` | How often the host checks all rules without a request. |
 | `RefreshWait` | `00:00:10` | How long a request for fresh alerts waits for the check. Keep it under `Today:ProviderTimeout`. |
 | `KeepResolvedDays` | `30` | How long a resolved alert stays in the table. |
+
+## Push notifications (ntfy)
+
+The host can send each new alert to a phone through [ntfy](https://ntfy.sh) (a server that you run, or ntfy.sh). The
+phone gets the alert in the ntfy app, also when no Hestia client is open. Off by default.
+
+- `PushWorker` looks every `Alerts:Push:Interval` (1 minute) for open alerts that it did not send yet, at
+  `MinSeverity` or more (default `Warning`: `Warning` and `Bad`), raised in the last `MaxAge` (1 day). It sends at most
+  20 in one pass, and marks each one sent (`notifiedAt`). An alert is sent once: an update does not send it again; when
+  it comes back after a resolve, it is a new alert, so it is sent again.
+- The message has the alert title and text. Amounts show as `•••` unless `ShowAmounts` is `true`: the text goes
+  through the ntfy server and the phone's lock screen. A tap opens `AppUrl` + the alert link, when `AppUrl` is set.
+- When ntfy does not answer, the alert stays unsent, and the next pass tries again (until `MaxAge`).
+- The alerts that were open before the first start with push are marked sent, so the first start sends nothing old.
+- `POST /api/alerts/push/test` sends a test message: 204 when ntfy took it, 400 when push is off or ntfy refused it.
+
+Set a topic that nobody can guess (anyone who knows a topic on ntfy.sh can read it), or use a server with an access
+token (`Token`), then subscribe to the topic in the ntfy app.
+
+| Setting (`Alerts:Push` section) | Docker (`.env`) | Default | Description |
+| --- | --- | --- | --- |
+| `Enabled` | `ALERTS_PUSH_ENABLED` | `false` | `true` sends the alerts. |
+| `Server` | `ALERTS_PUSH_SERVER` | (Docker: `https://ntfy.sh`) | The ntfy server (https, or http on a private network). |
+| `Topic` | `ALERTS_PUSH_TOPIC` | | 1 to 64 letters, digits, `-`, or `_`. Required when push is on. |
+| `Token` | `ALERTS_PUSH_TOKEN` | | Optional. An ntfy access token (`Authorization: Bearer`). |
+| `MinSeverity` | `ALERTS_PUSH_MIN_SEVERITY` | `Warning` | `Warning` or `Bad`. |
+| `ShowAmounts` | `ALERTS_PUSH_SHOW_AMOUNTS` | `false` | `true` puts the amounts in the message. |
+| `AppUrl` | `ALERTS_PUSH_APP_URL` | | Optional. The web app address, for the tap action (for example `https://hestia.example`). |
+| `Interval` | | `00:01:00` | How often the worker looks for alerts to send. |
+| `MaxAge` | | `1.00:00:00` | An alert older than this is not sent (for example after a long stop of the host). |

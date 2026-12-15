@@ -33,4 +33,24 @@ the other events still show. `dryRun: true` only says what would change.
 | `GET /?from=&to=` | The items from one day to another (both included; default today and 30 days later; at most 400 days): by first day, then the whole-day items, then by time. Each item has `module`, `kind`, `title`, `text`, the days and times, `link`, and for an event its `eventId`. |
 | `POST /events`, `GET /events/{id}`, `PUT /events/{id}`, `DELETE /events/{id}` | An event. `PUT` replaces all values of all occurrences; the skipped days stay. |
 | `POST /events/{id}/skip` | `{ "date": "2026-10-27" }`: that occurrence of a repeated event does not happen. |
+| `GET /feed.ics?token=` | The calendar feed (see below): an `.ics` file that a calendar app subscribes to. |
 | `POST /import` | Imports an `.ics` text (see above). The answer has the counts and each event with its action (`Add`, `Update`, `Same`, `Delete`, `Skip`). |
+
+**Calendar feed.** `GET /api/calendar/feed.ics` gives the items of all modules (events, tasks, birthdays, documents,
+subscription charges) as one iCalendar file, from `Calendar:Feed:PastDays` (30) before today to
+`Calendar:Feed:FutureDays` (365) after. Each item is a VEVENT with a stable UID (`<item id>@hestia`), so a new read
+updates the items in place. Whole-day items are whole-day events; done items are left out. No amount is in the feed.
+A calendar app (Google Calendar, Apple Calendar, Outlook, Thunderbird) cannot send a cookie or a header, so set
+`Identity:FeedToken` (Docker: `HESTIA_FEED_TOKEN`, see [Sign-in](sign-in.md)) and subscribe to:
+
+```text
+https://<your host>/api/calendar/feed.ics?token=<feed token>
+```
+
+The app reads it again about every hour (`REFRESH-INTERVAL`); Google Calendar can take longer.
+
+| Setting (`Calendar:Feed` section) | Default | Description |
+| --- | --- | --- |
+| `PastDays` | `30` | The days before today in the feed. |
+| `FutureDays` | `365` | The days after today in the feed. `PastDays + FutureDays + 1` must be 400 or less. |
+| `Name` | `Hestia` | The name of the calendar in the app (`X-WR-CALNAME`). |

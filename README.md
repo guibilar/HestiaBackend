@@ -30,6 +30,7 @@ src/
     Inbox/                          quick notes to sort later
     Calendar/                       events from calendar files (ICS)
     People/                         people: contacts, reach-out reminders, birthdays, gift ideas, loans, links (T20)
+    Subscriptions/                  the recurring payments that Finance finds: track or ignore, renewal reminders
     Identity/                       sign-in: users, sessions, the read-only token, /api/Auth (T03)
     Tasks/                          to-dos and repeated home tasks: due dates, completions, links, alerts (T19)
     Today/                          the Today screen: /api/today, the cards of all modules (T08)
@@ -167,6 +168,7 @@ The details are in `docs/`. Each file describes one topic.
 | Search | [docs/search.md](docs/search.md) |
 | Inbox | [docs/inbox.md](docs/inbox.md) |
 | Calendar | [docs/calendar.md](docs/calendar.md) |
+| Subscriptions | [docs/subscriptions.md](docs/subscriptions.md) |
 
 ## Test
 

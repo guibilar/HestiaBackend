@@ -50,7 +50,8 @@ public static class IdentityModuleExtensions
         services.AddOptions<IdentityModuleOptions>()
             .Bind(configuration.GetSection(IdentityModuleOptions.SectionName))
             .Validate(options => options.IsValid(),
-                $"{IdentityModuleOptions.SectionName}:ReadOnlyToken must be at least {IdentityModuleOptions.MinimumTokenLength} characters.")
+                $"{IdentityModuleOptions.SectionName}:ReadOnlyToken and FeedToken must be at least {IdentityModuleOptions.MinimumTokenLength} " +
+                "characters, and not the same.")
             .ValidateOnStart();
 
         services.AddSignInGuard();
@@ -60,8 +61,11 @@ public static class IdentityModuleExtensions
         var authentication = services.AddAuthentication(SessionOrTokenScheme);
         authentication.AddIdentityCookies();
         authentication.AddScheme<AuthenticationSchemeOptions, ReadOnlyTokenHandler>(ReadOnlyTokenHandler.SchemeName, _ => { });
+        authentication.AddScheme<AuthenticationSchemeOptions, FeedTokenHandler>(FeedTokenHandler.SchemeName, _ => { });
         authentication.AddPolicyScheme(SessionOrTokenScheme, null, options => options.ForwardDefaultSelector = context =>
-            ReadOnlyTokenHandler.HasBearerToken(context.Request) ? ReadOnlyTokenHandler.SchemeName : IdentityConstants.ApplicationScheme);
+            ReadOnlyTokenHandler.HasBearerToken(context.Request) ? ReadOnlyTokenHandler.SchemeName
+            : FeedTokenHandler.HasFeedToken(context) ? FeedTokenHandler.SchemeName
+            : IdentityConstants.ApplicationScheme);
 
         services.AddIdentityCore<IdentityUser>(options =>
             {

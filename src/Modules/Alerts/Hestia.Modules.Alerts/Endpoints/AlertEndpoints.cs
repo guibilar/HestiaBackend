@@ -1,9 +1,11 @@
+using Hestia.Modules.Alerts.Application.Push;
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Platform.Exceptions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.Alerts.Endpoints;
 
@@ -26,6 +28,30 @@ public static class AlertEndpoints
                 "each module's rules, T74). Each alert has the fields of a Today attention card, and raisedAt. " +
                 "The host checks the rules in the background; refresh=true checks them first (at most Alerts:RefreshWait).");
     }
+
+    /// <summary>Maps <c>POST /api/alerts/push/test</c>: one test notification, to check the push settings.</summary>
+    public static void MapPushTest(IEndpointRouteBuilder endpoints) =>
+        endpoints.MapPost($"{Prefix}/push/test", async Task<NoContent> (IPushSender sender, IOptionsMonitor<PushOptions> options,
+                CancellationToken cancellationToken) =>
+            {
+                if (!options.CurrentValue.Enabled)
+                {
+                    throw new InvalidInputException("push", "Push notifications are off: set Alerts:Push:Enabled, Server, and Topic.");
+                }
+                try
+                {
+                    await sender.SendAsync(new PushMessage("Hestia", "Push notifications work.", AlertSeverity.Warning,
+                        string.IsNullOrWhiteSpace(options.CurrentValue.AppUrl) ? null : options.CurrentValue.AppUrl), cancellationToken);
+                }
+                catch (HttpRequestException exception)
+                {
+                    throw new InvalidInputException("push", $"The ntfy server did not take the notification: {exception.Message}");
+                }
+                return TypedResults.NoContent();
+            })
+            .WithName("TestPushNotification")
+            .WithTags("Alerts")
+            .WithSummary("Sends one test push notification (Alerts:Push). 400 when push is off or the server refuses it.");
 
     /// <summary><c>severity</c> (or nothing) or <c>module</c> (T74).</summary>
     /// <exception cref="InvalidInputException">Another value.</exception>

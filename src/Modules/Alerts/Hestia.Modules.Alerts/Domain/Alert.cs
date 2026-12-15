@@ -46,4 +46,7 @@ public class Alert : BaseEntity
 
     /// <summary>Null while the condition holds.</summary>
     public DateTimeOffset? ResolvedAt { get; set; }
+
+    /// <summary>When a push notification of it was sent (Alerts:Push), or null.</summary>
+    public DateTimeOffset? NotifiedAt { get; set; }
 }

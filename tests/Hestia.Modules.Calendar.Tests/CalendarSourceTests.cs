@@ -68,7 +68,7 @@ public class CalendarSourceTests
         Assert.False(others.Single(i => i.Kind == "task-due").Done);
         Assert.All(others, i => Assert.True(i.AllDay));
         Assert.All(view.Modules, m => Assert.Equal(CalendarModuleStatus.Complete, m.Status));
-        Assert.Equal(["Calendar", "Documents", "Home", "Money", "People", "Tasks"], view.Modules.Select(m => m.Module));
+        Assert.Equal(["Calendar", "Documents", "Home", "Money", "People", "Subscriptions", "Tasks"], view.Modules.Select(m => m.Module));
         // In date order.
         Assert.Equal(view.Items.Select(i => i.StartDate).Order(), view.Items.Select(i => i.StartDate));
     }

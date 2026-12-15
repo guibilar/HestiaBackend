@@ -16,6 +16,10 @@ whole host. It took over the sign-in code of the old finance service. The client
 - **Read-only token** (`Identity:ReadOnlyToken`, at least 32 characters): `Authorization: Bearer <token>` reads
   everything and changes nothing. It can call every GET, and the POST endpoints that only read (`[ReadOnlyQuery]` in Finance, `.ReadOnlyQuery()` in a module).
   Other requests get 403.
+- **Feed token** (`Identity:FeedToken`, at least 32 characters, not the read-only token): for a calendar app that cannot
+  send a header. `?token=<feed token>` signs in only a GET to an endpoint that allows it (`.AllowFeedToken()`, today only
+  `GET /api/calendar/feed.ics`), with the read-only scope. Everywhere else the token does nothing. The token is in the
+  URL, so it can be in the logs of a proxy: keep it apart from the read-only token, and change it if the URL leaks.
 - **The scope of the user** (T60): `GET /api/Auth/me` and `POST /api/Auth/login` answer
   `{ "username": "...", "scope": "full" }`. The scope is `full` for a cookie user, and `read-only` for the read-only
   token. It comes from the same rule as the authorization (`HestiaUser.ScopeOf`). The clients read it after the
@@ -33,6 +37,7 @@ Settings (section `Identity`):
 | `InitialUser:Username`, `InitialUser:Password` | `HESTIA_USERNAME`, `HESTIA_PASSWORD` | Optional. The host makes this account when it starts, if it does not exist. The password needs 12 characters or more. |
 | `InitialUser:ResetPassword` | `HESTIA_RESET_PASSWORD` | `true` sets the password again (and ends a lockout) at the next start. Remove it after use. |
 | `ReadOnlyToken` | `HESTIA_READONLY_TOKEN` | Optional. Empty turns the read-only token off. |
+| `FeedToken` | `HESTIA_FEED_TOKEN` | Optional. Empty turns the calendar feed off (it then needs a cookie or the read-only token). |
 | `AlwaysSecureCookie` | `HESTIA_SECURE_COOKIE` (default `true`) | `true`: the session cookie is always `Secure`, even when a proxy drops `X-Forwarded-Proto`. The default outside Docker is `false` (development over plain HTTP). |
 
 ## Move the account from the old finance database (one time)

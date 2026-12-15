@@ -33,6 +33,8 @@ services:
       Identity__InitialUser__ResetPassword: "${HESTIA_RESET_PASSWORD:-false}"
       # T03: optional. A bearer token that reads but changes nothing (scripts, an assistant). Empty turns it off.
       Identity__ReadOnlyToken: "${HESTIA_READONLY_TOKEN:-}"
+      # Optional. The ?token= of the calendar feed (/api/calendar/feed.ics) for a calendar app. Empty turns it off.
+      Identity__FeedToken: "${HESTIA_FEED_TOKEN:-}"
       # The session cookie is always Secure (sent only over HTTPS), even if a proxy drops X-Forwarded-Proto.
       # false only for a test of the stack over plain HTTP from another machine.
       Identity__AlwaysSecureCookie: "${HESTIA_SECURE_COOKIE:-true}"
@@ -53,6 +55,14 @@ services:
       Inbox__Mail__RequireAuthentication: ${INBOX_MAIL_REQUIRE_AUTHENTICATION:-true}
       Inbox__Mail__AuthenticationServer: ${INBOX_MAIL_AUTHENTICATION_SERVER:-}
       Inbox__Mail__MaxMessageSizeMb: ${INBOX_MAIL_MAX_MESSAGE_SIZE_MB:-40}
+      # Push notifications of the alerts through ntfy (docs/alerts.md). Off by default.
+      Alerts__Push__Enabled: ${ALERTS_PUSH_ENABLED:-false}
+      Alerts__Push__Server: ${ALERTS_PUSH_SERVER:-https://ntfy.sh}
+      Alerts__Push__Topic: ${ALERTS_PUSH_TOPIC:-}
+      Alerts__Push__Token: ${ALERTS_PUSH_TOKEN:-}
+      Alerts__Push__MinSeverity: ${ALERTS_PUSH_MIN_SEVERITY:-Warning}
+      Alerts__Push__ShowAmounts: ${ALERTS_PUSH_SHOW_AMOUNTS:-false}
+      Alerts__Push__AppUrl: ${ALERTS_PUSH_APP_URL:-}
     volumes:
       - hestia_documents:/data/documents
       # T99: the status of the Hestia backups (backup.sh writes it). The dumps hold the Finance data too.
