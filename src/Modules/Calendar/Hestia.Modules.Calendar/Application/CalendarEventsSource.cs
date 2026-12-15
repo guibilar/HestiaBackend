@@ -2,11 +2,12 @@ using Hestia.Modules.Calendar.Contracts;
 using Hestia.Modules.Calendar.Domain;
 using Hestia.Modules.Calendar.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hestia.Modules.Calendar.Application;
 
 /// <summary>The events of the Calendar module itself, with each occurrence of a repeated event (T103).</summary>
-public sealed class CalendarEventsSource(CalendarDbContext db) : ICalendarSource
+public sealed class CalendarEventsSource(CalendarDbContext db, ILogger<CalendarEventsSource> logger) : ICalendarSource
 {
     public const string ModuleName = "Calendar";
 
@@ -29,7 +30,19 @@ public sealed class CalendarEventsSource(CalendarDbContext db) : ICalendarSource
         var items = new List<CalendarItem>();
         foreach (var calendarEvent in events)
         {
-            foreach (var occurrence in Occurrences.In(calendarEvent, range))
+            IReadOnlyList<Occurrence> occurrences;
+            try
+            {
+                occurrences = Occurrences.In(calendarEvent, range);
+            }
+            catch (Exception exception) when (exception is not (OutOfMemoryException or OperationCanceledException))
+            {
+                // One event that cannot repeat (a rule saved before the check of Occurrences.CheckRepeat) is left out;
+                // the other events still show.
+                logger.LogWarning(exception, "Calendar: the occurrences of the event {EventId} cannot be computed; it is left out", calendarEvent.Id);
+                continue;
+            }
+            foreach (var occurrence in occurrences)
             {
                 items.Add(Item(calendarEvent, occurrence, range.TimeZone));
             }

@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.EntityFrameworkCore;
@@ -257,6 +258,60 @@ public class AuthTests
         otherClient.Headers.Add("X-Forwarded-For", "100.64.0.2");
 
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(otherClient)).StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> LoginFromAsync(HttpClient client, string clientAddress, string password)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/login")
+        {
+            Content = JsonContent.Create(new { username = Username, password })
+        };
+        request.Headers.Add("X-Forwarded-For", clientAddress);
+        return client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task WrongPasswords_FromAnotherAddress_DoNotLockOutTheOwner()
+    {
+        await using var factory = await WithAccountAsync(services: services =>
+            services.AddSingleton<IStartupFilter>(new FromAddress(IPAddress.Parse("172.18.0.5"))));
+        var client = factory.CreateClient();
+
+        for (var i = 0; i < SignInGuard.MaxFailedAttempts; i++)
+        {
+            await LoginFromAsync(client, "100.64.0.66", "a stranger's guess");
+        }
+
+        // The stranger's address is locked out, even with the right password; the owner's is not.
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginFromAsync(client, "100.64.0.66", Password)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await LoginFromAsync(client, "100.64.0.1", Password)).StatusCode);
+    }
+
+    [Fact]
+    public async Task WrongPasswords_FromManyAddresses_LockTheAccount()
+    {
+        await using var factory = await WithAccountAsync(services: services =>
+            services.AddSingleton<IStartupFilter>(new FromAddress(IPAddress.Parse("172.18.0.5"))));
+        var client = factory.CreateClient();
+
+        for (var i = 0; i < SignInGuard.MaxFailedAttemptsPerAccount; i++)
+        {
+            await LoginFromAsync(client, $"100.64.1.{i / (SignInGuard.MaxFailedAttempts - 1)}", "a guess");
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginFromAsync(client, "100.64.2.1", Password)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SessionCookie_IsAlwaysSecure_WhenTheSettingSaysSo()
+    {
+        await using var factory = await WithAccountAsync(new Dictionary<string, string?> { ["Identity:AlwaysSecureCookie"] = "true" });
+
+        var response = await LoginAsync(factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false }));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var cookie = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("finance_session=")).ToLowerInvariant();
+        Assert.Contains("; secure", cookie);
     }
 
     [Theory]

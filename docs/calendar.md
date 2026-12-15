@@ -22,7 +22,9 @@ Other modules read the view with `ICalendarQueries` (Today, T106).
 VEVENT: time zones (IANA, or Windows names from Outlook; a time without a zone is in the host's zone), RRULE, and EXDATE.
 A new import of the same UID updates the event, so the same invitation twice gives one event. `STATUS:CANCELLED` or
 `METHOD:CANCEL` deletes it. A changed occurrence (RECURRENCE-ID) is its own event, and the repeated event skips that
-day. A repeat faster than daily is skipped, with the reason. `dryRun: true` only says what would change.
+day. A repeat faster than daily, or a rule that gives no date (`FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30`), is skipped, with
+the reason; the API refuses such a rule too. An event whose occurrences cannot be computed is left out of the view, and
+the other events still show. `dryRun: true` only says what would change.
 
 **Endpoints** (prefix `/api/calendar`; a read-only user can call the GET endpoints only):
 

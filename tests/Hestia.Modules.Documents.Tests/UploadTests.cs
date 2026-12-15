@@ -141,6 +141,39 @@ public class UploadTests
     }
 
     [Fact]
+    public async Task AnImageOverThePixelLimit_IsABadRequest_AndNothingIsStored()
+    {
+        await using var host = DocumentsHost.Start(new Dictionary<string, string?> { ["Documents:MaxImageMegapixels"] = "1" });
+        using var bitmap = new SkiaSharp.SKBitmap(1200, 1000);
+        bitmap.Erase(SkiaSharp.SKColors.White);
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        using var png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        var large = new SampleFile("large.png", png.ToArray(), FileTypes.Png);
+
+        var response = await host.UploadAsync(DocumentsHost.Form("Large", files: [large]));
+
+        var problem = await AssertBadRequestAsync(response, "files");
+        Assert.Contains("1.2 megapixels", problem.Errors["files"][0]);
+        Assert.Empty(host.StoredFiles());
+    }
+
+    [Fact]
+    public void TheSizeOfAHeicImage_IsReadFromItsIspeBoxes()
+    {
+        // Two ispe boxes (a tile and the whole image): the larger counts.
+        byte[] Ispe(uint width, uint height) =>
+        [
+            0, 0, 0, 20, .. "ispe"u8, 0, 0, 0, 0,
+            (byte)(width >> 24), (byte)(width >> 16), (byte)(width >> 8), (byte)width,
+            (byte)(height >> 24), (byte)(height >> 16), (byte)(height >> 8), (byte)height
+        ];
+        byte[] content = [.. "....ftypheic"u8, .. Ispe(512, 512), .. new byte[7], .. Ispe(50_000, 40_000)];
+
+        Assert.Equal(2_000_000_000L, ImageSize.HeifPixels(content));
+        Assert.Null(ImageSize.HeifPixels("....ftypheic"u8));
+    }
+
+    [Fact]
     public async Task TooManyFiles_IsABadRequest()
     {
         await using var host = DocumentsHost.Start(new Dictionary<string, string?> { ["Documents:MaxFilesPerDocument"] = "2" });

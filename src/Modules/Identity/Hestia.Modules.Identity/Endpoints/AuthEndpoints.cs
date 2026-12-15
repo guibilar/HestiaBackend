@@ -49,7 +49,7 @@ public static class AuthEndpoints
 
     private static async Task<IResult> LoginAsync(
         LoginRequest login, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn, UnknownUsernames unknownUsernames,
-        DbTicketStore sessions, HttpContext context)
+        AddressLockout addressLockout, DbTicketStore sessions, HttpContext context)
     {
         if (string.IsNullOrEmpty(login.Username) || string.IsNullOrEmpty(login.Password))
         {
@@ -57,16 +57,26 @@ public static class AuthEndpoints
                 (nameof(LoginRequest.Username), login.Username), (nameof(LoginRequest.Password), login.Password)));
         }
 
+        // This address tried this name too often: no password check, whether the name has an account or not.
+        var name = users.NormalizeName(login.Username) ?? login.Username;
+        var address = context.Connection.RemoteIpAddress;
+        if (addressLockout.IsLocked(name, address))
+        {
+            return LockedOut();
+        }
+
         var user = await users.FindByNameAsync(login.Username);
         if (user is null)
         {
             // The same answer as a wrong password, as slow, and a lockout after as many tries: no answer tells which
             // user names exist.
-            return unknownUsernames.Fail(users, login.Username, login.Password) ? LockedOut() : SignInFailed();
+            var unknownLocked = unknownUsernames.Fail(users, login.Username, login.Password);
+            return addressLockout.Fail(name, address) || unknownLocked ? LockedOut() : SignInFailed();
         }
         var result = await signIn.PasswordSignInAsync(user, login.Password, login.RememberMe, lockoutOnFailure: true);
         if (result.Succeeded)
         {
+            addressLockout.Reset(name, address);
             // The session that the request came with (another user, or this one earlier) ends: its cookie stops working.
             // A failed sign-in leaves it as it was.
             await sessions.EndPreviousSessionAsync(context);
@@ -74,12 +84,14 @@ public static class AuthEndpoints
             // A password sign-in (the cookie) always has the full scope.
             return Results.Ok(new CurrentUserDto(user.UserName!, HestiaUser.FullScope));
         }
-        return result.IsLockedOut ? LockedOut() : SignInFailed();
+        // A right password during the account's lockout does not count against this address.
+        var addressLocked = !result.IsLockedOut && addressLockout.Fail(name, address);
+        return result.IsLockedOut || addressLocked ? LockedOut() : SignInFailed();
     }
 
     private static async Task<IResult> ChangePasswordAsync(
         ChangePasswordRequest change, ClaimsPrincipal principal, UserManager<IdentityUser> users,
-        SignInManager<IdentityUser> signIn, DbTicketStore sessions)
+        SignInManager<IdentityUser> signIn, AddressLockout addressLockout, DbTicketStore sessions, HttpContext context)
     {
         if (string.IsNullOrEmpty(change.CurrentPassword) || string.IsNullOrEmpty(change.NewPassword))
         {
@@ -96,7 +108,15 @@ public static class AuthEndpoints
 
         // A wrong current password counts towards the lockout, as at sign-in. Else a session that stays open on a
         // device would let somebody guess the password without a limit.
-        var check = await signIn.CheckPasswordSignInAsync(user, change.CurrentPassword, lockoutOnFailure: true);
+        var name = user.NormalizedUserName ?? users.NormalizeName(user.UserName) ?? string.Empty;
+        var address = context.Connection.RemoteIpAddress;
+        var check = addressLockout.IsLocked(name, address)
+            ? SignInResult.LockedOut
+            : await signIn.CheckPasswordSignInAsync(user, change.CurrentPassword, lockoutOnFailure: true);
+        if (!check.Succeeded && !check.IsLockedOut && addressLockout.Fail(name, address))
+        {
+            check = SignInResult.LockedOut;
+        }
         if (!check.Succeeded)
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>

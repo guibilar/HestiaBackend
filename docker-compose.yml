@@ -33,6 +33,9 @@ services:
       Identity__InitialUser__ResetPassword: "${HESTIA_RESET_PASSWORD:-false}"
       # T03: optional. A bearer token that reads but changes nothing (scripts, an assistant). Empty turns it off.
       Identity__ReadOnlyToken: "${HESTIA_READONLY_TOKEN:-}"
+      # The session cookie is always Secure (sent only over HTTPS), even if a proxy drops X-Forwarded-Proto.
+      # false only for a test of the stack over plain HTTP from another machine.
+      Identity__AlwaysSecureCookie: "${HESTIA_SECURE_COOKIE:-true}"
       # T11: the files of the Documents module, on the volume "hestia_documents" (D9).
       Documents__StoragePath: /data/documents
       # T11: the Tesseract language(s) of the OCR. The image has English (eng) only.
@@ -46,6 +49,10 @@ services:
       Inbox__Mail__Username: ${INBOX_MAIL_USERNAME:-}
       Inbox__Mail__Password: ${INBOX_MAIL_PASSWORD:-}
       Inbox__Mail__AllowedSenders: ${INBOX_MAIL_ALLOWED_SENDERS:-}
+      # An email counts only with a DMARC or DKIM pass for the sender's domain (anyone can write any From address).
+      Inbox__Mail__RequireAuthentication: ${INBOX_MAIL_REQUIRE_AUTHENTICATION:-true}
+      Inbox__Mail__AuthenticationServer: ${INBOX_MAIL_AUTHENTICATION_SERVER:-}
+      Inbox__Mail__MaxMessageSizeMb: ${INBOX_MAIL_MAX_MESSAGE_SIZE_MB:-40}
     volumes:
       - hestia_documents:/data/documents
       # T99: the status of the Hestia backups (backup.sh writes it). The dumps hold the Finance data too.

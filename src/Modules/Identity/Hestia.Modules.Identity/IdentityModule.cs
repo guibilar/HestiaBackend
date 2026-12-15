@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.Identity;
 
@@ -70,7 +71,7 @@ public static class IdentityModuleExtensions
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
-                options.Lockout.MaxFailedAccessAttempts = SignInGuard.MaxFailedAttempts;
+                options.Lockout.MaxFailedAccessAttempts = SignInGuard.MaxFailedAttemptsPerAccount;
                 options.Lockout.DefaultLockoutTimeSpan = SignInGuard.LockoutTime;
             })
             .AddEntityFrameworkStores<IdentityDbContext>()
@@ -108,7 +109,15 @@ public static class IdentityModuleExtensions
         // The cookie carries only the session key.
         services.AddSingleton<DbTicketStore>();
         services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
-            .Configure<DbTicketStore>((options, store) => options.SessionStore = store);
+            .Configure<DbTicketStore>((options, store) => options.SessionStore = store)
+            // A post-configure, so it wins over the SameAsRequest of ConfigureApplicationCookie.
+            .PostConfigure<IOptions<IdentityModuleOptions>>((options, identity) =>
+            {
+                if (identity.Value.AlwaysSecureCookie)
+                {
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                }
+            });
 
         services.AddDataProtection()
             .SetApplicationName(DataProtectionApplicationName)

@@ -4,11 +4,14 @@ Decision D5, built in T03. The **Identity** module (`src/Modules/Identity/`, sch
 whole host. It took over the sign-in code of the old finance service. The clients do not change: the same
 `/api/Auth/*` endpoints, the same answers, and the same `finance_session` cookie.
 
-- **Session cookie** `finance_session`: HttpOnly, SameSite=Strict, `Secure` behind HTTPS. The cookie carries only a
+- **Session cookie** `finance_session`: HttpOnly, SameSite=Strict, `Secure` behind HTTPS, and always `Secure` with
+  `AlwaysSecureCookie` (the Docker stack sets it). The cookie carries only a
   session key. The sessions are in the table `identity.UserSessions`, so sign-out, a password change, and "sign out
   other devices" end them on the server. A session lasts 14 days of inactivity ("remember me"), or until the browser
   closes.
-- **Lockout**: 5 wrong passwords lock the account for 15 minutes. A user name that does not exist gets the same answers.
+- **Lockout**: 5 wrong passwords for a user name from one client address lock out that address, for that name, for 15
+  minutes; other addresses can still sign in, so a stranger cannot lock out the owner. 20 wrong passwords from all
+  addresses together lock the account itself for 15 minutes. A user name that does not exist gets the same answers.
 - **Rate limit**: 10 password tries per minute per client address (the address from nginx, see `ReverseProxy`).
 - **Read-only token** (`Identity:ReadOnlyToken`, at least 32 characters): `Authorization: Bearer <token>` reads
   everything and changes nothing. It can call every GET, and the POST endpoints that only read (`[ReadOnlyQuery]` in Finance, `.ReadOnlyQuery()` in a module).
@@ -30,6 +33,7 @@ Settings (section `Identity`):
 | `InitialUser:Username`, `InitialUser:Password` | `HESTIA_USERNAME`, `HESTIA_PASSWORD` | Optional. The host makes this account when it starts, if it does not exist. The password needs 12 characters or more. |
 | `InitialUser:ResetPassword` | `HESTIA_RESET_PASSWORD` | `true` sets the password again (and ends a lockout) at the next start. Remove it after use. |
 | `ReadOnlyToken` | `HESTIA_READONLY_TOKEN` | Optional. Empty turns the read-only token off. |
+| `AlwaysSecureCookie` | `HESTIA_SECURE_COOKIE` (default `true`) | `true`: the session cookie is always `Secure`, even when a proxy drops `X-Forwarded-Proto`. The default outside Docker is `false` (development over plain HTTP). |
 
 ## Move the account from the old finance database (one time)
 

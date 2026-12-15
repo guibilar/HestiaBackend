@@ -59,9 +59,10 @@ public sealed class InboxMailReader(
             {
                 // No NUL characters: PostgreSQL refuses them, and the email would fail at each read.
                 var mail = WithoutNul(received);
-                if (!settings.Allows(mail.FromAddress))
+                var refused = mail.Refused ?? (settings.Allows(mail.FromAddress) ? null : "not an allowed sender");
+                if (refused is not null)
                 {
-                    logger.LogWarning("Inbox: an email from {Sender} is not from an allowed sender; it is left alone", mail.FromAddress);
+                    logger.LogWarning("Inbox: an email from {Sender} is left alone: {Reason}", mail.FromAddress, refused);
                     ignored++;
                     done.Add(mail.Uid);
                     continue;
@@ -75,7 +76,7 @@ public sealed class InboxMailReader(
                 }
 
                 var ids = new List<Guid>();
-                var refused = new List<string>();
+                var notAdded = new List<string>();
                 foreach (var attachment in mail.Attachments.Where(a => a.Content.Length > 0))
                 {
                     try
@@ -88,7 +89,7 @@ public sealed class InboxMailReader(
                     catch (InvalidInputException exception)
                     {
                         // For example a .docx or a calendar invitation: the note says so.
-                        refused.Add($"{attachment.FileName} ({exception.Message})");
+                        notAdded.Add($"{attachment.FileName} ({exception.Message})");
                     }
                     catch
                     {
@@ -102,7 +103,7 @@ public sealed class InboxMailReader(
                 db.Items.Add(new InboxItem
                 {
                     Id = Guid.CreateVersion7(),
-                    Text = NoteText(mail, refused),
+                    Text = NoteText(mail, notAdded),
                     CreatedAt = now,
                     UpdatedAt = now,
                     Source = InboxSource.Email,

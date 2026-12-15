@@ -1,5 +1,6 @@
 using Hestia.Modules.Documents.Application.Ocr;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using SkiaSharp;
 
 namespace Hestia.Modules.Documents.Application;
@@ -19,7 +20,7 @@ public sealed class ThumbnailUnavailableException(string message) : Exception(me
 /// its file (<see cref="DocumentStorage.ThumbnailPathOf"/>). The content of a key never changes, so a kept thumbnail is
 /// always right. <c>documents-clean-files</c> removes the thumbnails of unused files.
 /// </summary>
-public sealed class DocumentThumbnails(DocumentStorage storage, ILogger<DocumentThumbnails> logger)
+public sealed class DocumentThumbnails(DocumentStorage storage, IOptions<DocumentsOptions> options, ILogger<DocumentThumbnails> logger)
 {
     /// <summary>The longest side of a thumbnail, in pixels: enough for a list row on a phone with a dense screen.</summary>
     public const int Size = 480;
@@ -41,6 +42,13 @@ public sealed class DocumentThumbnails(DocumentStorage storage, ILogger<Document
         }
 
         var source = storage.PathOf(key);
+        var maxPixels = options.Value.MaxImagePixels;
+        // A file stored before the limit (or a HEIC file with a huge image) is not decoded.
+        if (ImageSize.IsTooLarge(source, contentType, maxPixels))
+        {
+            logger.LogWarning("Documents: no thumbnail for the file {StorageKey}: the image is larger than the limit", key);
+            throw new ThumbnailUnavailableException("The image is larger than Documents:MaxImageMegapixels.");
+        }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var work = Path.Combine(storage.Root, DocumentStorage.TempFolder, $"thumb-{Guid.NewGuid():N}");
         Directory.CreateDirectory(work);
@@ -49,8 +57,8 @@ public sealed class DocumentThumbnails(DocumentStorage storage, ILogger<Document
             var made = contentType switch
             {
                 FileTypes.Pdf => await FromPdfAsync(source, work, cancellationToken),
-                FileTypes.Heic => FromImage(await HeicToPngAsync(source, work, cancellationToken), work),
-                FileTypes.Jpeg or FileTypes.Png or FileTypes.Webp => FromImage(source, work),
+                FileTypes.Heic => FromImage(await HeicToPngAsync(source, work, cancellationToken), work, maxPixels),
+                FileTypes.Jpeg or FileTypes.Png or FileTypes.Webp => FromImage(source, work, maxPixels),
                 _ => throw new ThumbnailUnavailableException($"No thumbnail for the type {contentType}.")
             };
             // Two requests at the same time make the same thumbnail: the last move wins, and both are right.
@@ -106,10 +114,14 @@ public sealed class DocumentThumbnails(DocumentStorage storage, ILogger<Document
     }
 
     /// <summary>A photo scaled to <see cref="Size"/>, the right way up, as a JPEG file in <paramref name="work"/>.</summary>
-    internal static string FromImage(string source, string work)
+    public static string FromImage(string source, string work, long maxPixels)
     {
         using var codec = SKCodec.Create(source) ?? throw new ThumbnailUnavailableException("The image cannot be read.");
         var info = codec.Info;
+        if ((long)info.Width * info.Height > maxPixels)
+        {
+            throw new ThumbnailUnavailableException("The image is larger than Documents:MaxImageMegapixels.");
+        }
         // Decode at a smaller size when the codec can (JPEG: 1/8 to 8/8), which saves memory for a large photo. Take
         // the smallest size that is still at least the thumbnail size; the scale below makes the exact size.
         var decodeSize = info.Size;

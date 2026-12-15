@@ -35,6 +35,24 @@ public sealed class InboxMailOptions
     /// </summary>
     public string? AllowedSenders { get; set; }
 
+    /// <summary>
+    /// True (the default): an email counts only when the mail provider's <c>Authentication-Results</c> header shows a
+    /// DMARC pass, or a DKIM pass of the sender's domain (<see cref="InboxMailCheck"/>). Anyone can write any
+    /// <c>From</c> address. Turn it off only for a mail server that adds no such header.
+    /// </summary>
+    public bool RequireAuthentication { get; set; } = true;
+
+    /// <summary>
+    /// The authserv-id of the mail provider in its <c>Authentication-Results</c> header, for example <c>mx.google.com</c>.
+    /// Empty: the first such header counts (the receiving server adds its own on top).
+    /// </summary>
+    public string? AuthenticationServer { get; set; }
+
+    /// <summary>The largest email that Hestia reads, in MB (the whole message, attachments in it). A larger one is left alone.</summary>
+    public int MaxMessageSizeMb { get; set; } = 40;
+
+    public long MaxMessageSize => MaxMessageSizeMb * 1024L * 1024L;
+
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>The alert "Cannot read the Inbox mailbox" comes after the reads failed for this long.</summary>
@@ -53,8 +71,9 @@ public sealed class InboxMailOptions
 
     public bool IsValid() =>
         !Enabled || (!string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrWhiteSpace(Password)
-            && Senders.Count > 0 && Port is > 0 and < 65536 && PollInterval >= TimeSpan.FromSeconds(10));
+            && Senders.Count > 0 && MaxMessageSizeMb > 0 && Port is > 0 and < 65536 && PollInterval >= TimeSpan.FromSeconds(10));
 
     public const string ValidationMessage =
-        "Inbox:Mail: with Enabled=true, set Host, Username, Password, and AllowedSenders (the addresses whose emails Hestia takes).";
+        "Inbox:Mail: with Enabled=true, set Host, Username, Password, and AllowedSenders (the addresses whose emails Hestia takes). " +
+        "MaxMessageSizeMb is more than zero.";
 }

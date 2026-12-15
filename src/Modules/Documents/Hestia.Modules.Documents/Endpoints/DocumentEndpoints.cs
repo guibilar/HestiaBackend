@@ -91,7 +91,7 @@ public static class DocumentEndpoints
                 HttpContext context, DocumentService service, CancellationToken cancellationToken, bool inline = false) =>
             {
                 var file = await service.GetFileAsync(id, fileId, cancellationToken);
-                context.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
+                FileHeaders(context.Response, file.ContentType);
                 context.Response.Headers[HeaderNames.CacheControl] = "private, max-age=3600";
                 if (inline)
                 {
@@ -110,7 +110,7 @@ public static class DocumentEndpoints
                 HttpContext context, DocumentService service, CancellationToken cancellationToken) =>
             {
                 var path = await service.GetThumbnailAsync(id, fileId, cancellationToken);
-                context.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
+                FileHeaders(context.Response, DocumentThumbnails.ContentType);
                 // The content of a file never changes, so its thumbnail does not either.
                 context.Response.Headers[HeaderNames.CacheControl] = "private, max-age=2592000, immutable";
                 return TypedResults.PhysicalFile(path, DocumentThumbnails.ContentType);
@@ -148,6 +148,19 @@ public static class DocumentEndpoints
     /// Reads the upload form. Not with form binding: the minimal API form binding asks for an antiforgery token, and
     /// these endpoints use the session cookie with SameSite=Strict instead (D5).
     /// </summary>
+    /// <summary>
+    /// The headers of a served file: no type sniffing, framed only by the app itself, and an image in a sandbox without
+    /// scripts. (A PDF gets no sandbox: the PDF viewers of the browsers do not open a sandboxed PDF.)
+    /// </summary>
+    internal static void FileHeaders(HttpResponse response, string contentType)
+    {
+        response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
+        response.Headers[HeaderNames.XFrameOptions] = "SAMEORIGIN";
+        response.Headers[HeaderNames.ContentSecurityPolicy] = contentType == FileTypes.Pdf
+            ? "frame-ancestors 'self'"
+            : "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'";
+    }
+
     private static async Task<DocumentUpload> ReadUploadAsync(HttpRequest request, DocumentsOptions options,
         CancellationToken cancellationToken)
     {

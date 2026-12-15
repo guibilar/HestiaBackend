@@ -87,6 +87,47 @@ public class ThumbnailTests
     }
 
     [Fact]
+    public void AnImageOverThePixelLimit_GetsNoThumbnail()
+    {
+        var work = Directory.CreateTempSubdirectory("hestia-thumb-test-").FullName;
+        try
+        {
+            var source = Path.Combine(work, "photo.jpg");
+            File.WriteAllBytes(source, Jpeg(1200, 800, SKColors.SteelBlue));
+
+            Assert.Throws<ThumbnailUnavailableException>(() => DocumentThumbnails.FromImage(source, work, maxPixels: 900_000));
+            Assert.True(File.Exists(DocumentThumbnails.FromImage(source, work, maxPixels: 1_000_000)));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task FilesAndThumbnails_AreServed_InASandbox_ThatOnlyTheAppCanFrame()
+    {
+        await using var host = DocumentsHost.Start();
+        var document = await host.UploadOkAsync("Receipts", "Receipt", files: [SampleFile.Png]);
+        var file = document.Files[0];
+
+        foreach (var url in new[]
+                 {
+                     $"{DocumentsHost.Documents}/{document.Id}/files/{file.Id}?inline=true",
+                     $"{DocumentsHost.Documents}/{document.Id}/files/{file.Id}/thumbnail"
+                 })
+        {
+            var response = await host.Client.GetAsync(url);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var policy = string.Join(";", response.Headers.GetValues("Content-Security-Policy"));
+            Assert.Contains("sandbox", policy);
+            Assert.Contains("frame-ancestors 'self'", policy);
+            Assert.Equal("SAMEORIGIN", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
+            Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        }
+    }
+
+    [Fact]
     public async Task APdf_GetsItsFirstPage()
     {
         Assert.SkipUnless(Tools.Have("pdftoppm"), Tools.Missing);

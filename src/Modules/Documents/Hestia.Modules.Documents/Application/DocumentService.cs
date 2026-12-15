@@ -149,6 +149,15 @@ public sealed class DocumentService(
             var allowed = string.Join(", ", Settings.ContentTypes.Select(FileTypes.Name));
             throw new InvalidInputException("files", $"\"{name}\" is not a file type that a document can have ({allowed}).");
         }
+        if (ImageSize.PixelsOf(storage.PathOf(stored.Key), stored.ContentType) is { } pixels && pixels > Settings.MaxImagePixels)
+        {
+            if (stored.Created)
+            {
+                await RemoveUnusedAsync([stored.Key]);
+            }
+            throw new InvalidInputException("files",
+                $"\"{name}\" is an image of {pixels / 1_000_000.0:0.#} megapixels; the largest that a document can have is {Settings.MaxImageMegapixels}.");
+        }
         return stored;
     }
 

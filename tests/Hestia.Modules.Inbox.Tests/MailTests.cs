@@ -250,6 +250,92 @@ public sealed class MailTests : IDisposable
         Assert.Equal(("receipt.pdf", 4), (file.FileName, file.Content.Length));
     }
 
+    [Fact]
+    public void AnHtmlBodyMadeToBeSlow_IsReadInLinearTime()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        HtmlText.ToText(string.Concat(Enumerable.Repeat("<script>", 200_000)));
+        HtmlText.ToText(new string('<', 1_000_000));
+        HtmlText.ToText("<p>" + new string('x', 5_000_000));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
+        Assert.Equal("a\nb", HtmlText.ToText("<SCRIPT type=x>alert(1)</script >a<br/><style>p{}</style>b"));
+    }
+
+    private static HeaderList Headers(params string[] lines)
+    {
+        var message = MimeMessage.Load(new MemoryStream(System.Text.Encoding.ASCII.GetBytes(string.Join("\r\n", lines) + "\r\n\r\nBody")));
+        return message.Headers;
+    }
+
+    private static readonly InboxMailOptions Strict = new() { AllowedSenders = "me@example.com, @hydro.example", MaxMessageSizeMb = 1 };
+
+    [Theory]
+    // DMARC passed for the sender's domain.
+    [InlineData("mx.example.net; dkim=pass header.i=@example.com; spf=pass smtp.mailfrom=me@example.com; dmarc=pass (p=NONE) header.from=example.com", "me@example.com", true)]
+    // DKIM of the sender's domain, or of a parent domain.
+    [InlineData("mx.example.net; dkim=pass header.d=example.com header.s=s1", "me@example.com", true)]
+    [InlineData("mx.example.net; dkim=pass header.d=hydro.example", "bills@mail.hydro.example", true)]
+    // DKIM of another domain, a failed DMARC, or DMARC for another domain.
+    [InlineData("mx.example.net; dkim=pass header.d=evil.example; spf=pass smtp.mailfrom=evil.example", "me@example.com", false)]
+    [InlineData("mx.example.net; dkim=fail header.d=example.com; dmarc=fail header.from=example.com", "me@example.com", false)]
+    [InlineData("mx.example.net; dmarc=pass header.from=evil.example", "me@example.com", false)]
+    [InlineData("mx.example.net; none", "me@example.com", false)]
+    public void OnlyAnAuthenticatedSender_Counts(string results, string from, bool authenticated) =>
+        Assert.Equal(authenticated, InboxMailCheck.IsAuthenticated(Headers($"Authentication-Results: {results}", $"From: {from}"), from, null));
+
+    [Fact]
+    public void OnlyTheHeaderOfTheReceivingServer_Counts()
+    {
+        // The receiving server adds its header on top; the sender wrote the one below.
+        var headers = Headers(
+            "Authentication-Results: mx.google.com; dmarc=fail header.from=example.com",
+            "Authentication-Results: mx.google.com; dmarc=pass header.from=example.com",
+            "From: me@example.com");
+        Assert.False(InboxMailCheck.IsAuthenticated(headers, "me@example.com", null));
+        Assert.False(InboxMailCheck.IsAuthenticated(headers, "me@example.com", "mx.google.com"));
+
+        // With the server's name, a header of another server on top does not count.
+        var other = Headers(
+            "Authentication-Results: relay.example.org; dmarc=fail header.from=example.com",
+            "Authentication-Results: mx.google.com; dmarc=pass header.from=example.com",
+            "From: me@example.com");
+        Assert.True(InboxMailCheck.IsAuthenticated(other, "me@example.com", "mx.google.com"));
+        Assert.False(InboxMailCheck.IsAuthenticated(other, "me@example.com", null));
+
+        Assert.False(InboxMailCheck.IsAuthenticated(Headers("From: me@example.com"), "me@example.com", null));
+    }
+
+    [Fact]
+    public void AnEmail_IsRefused_WhenTheSenderIsNotAllowed_NotAuthenticated_OrTheEmailIsTooLarge()
+    {
+        const string pass = "Authentication-Results: mx.example.net; dmarc=pass header.from=example.com";
+        Assert.Null(InboxMailCheck.Refusal(Strict, Headers(pass, "From: Me <me@example.com>"), 1000));
+        Assert.Contains("allowed", InboxMailCheck.Refusal(Strict, Headers(pass, "From: you@example.com"), 1000));
+        Assert.Contains("authenticate", InboxMailCheck.Refusal(Strict, Headers("From: me@example.com"), 1000));
+        Assert.Contains("larger", InboxMailCheck.Refusal(Strict, Headers(pass, "From: me@example.com"), 2 * 1024 * 1024));
+        // A mail server without the header: the check can be turned off.
+        var open = new InboxMailOptions { AllowedSenders = "me@example.com", RequireAuthentication = false };
+        Assert.Null(InboxMailCheck.Refusal(open, Headers("From: me@example.com"), null));
+
+        var mail = ImapInboxMailbox.HeadersOnly("4", Headers("From: Me <me@example.com>", "Subject: Hi", "Message-ID: <x@example.com>"), "why");
+        Assert.Equal(("4", "x@example.com", "me@example.com", "Me <me@example.com>", "Hi", "why"),
+            (mail.Uid, mail.MessageId, mail.FromAddress, mail.From, mail.Subject, mail.Refused));
+        Assert.Empty(mail.Attachments);
+    }
+
+    [Fact]
+    public async Task AnEmailThatTheMailboxRefused_BecomesNoNote_AndIsMarkedDone()
+    {
+        var mailbox = new FakeMailbox();
+        mailbox.New.Add(new InboxMail("1", "<r@example.com>", "me@example.com", "me@example.com", "Fake", null, [], "not authenticated"));
+        using var factory = Host(mailbox);
+
+        var result = await ReadAsync(factory);
+
+        Assert.Equal(new InboxMailResult(0, 0, 1, 0), result);
+        Assert.Contains("1", mailbox.Done);
+    }
+
     [Theory]
     [InlineData("me@example.com", true)]
     [InlineData("ME@Example.com", true)]

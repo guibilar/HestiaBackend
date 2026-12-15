@@ -21,12 +21,24 @@ public static class SignInGuard
     /// <summary>Attempts one address may make a minute, right or wrong.</summary>
     public const int AttemptsPerMinute = 10;
 
+    /// <summary>
+    /// Wrong passwords for one username from one client address before that address is locked out for that name
+    /// (<see cref="AddressLockout"/>). Another address can still sign in: a stranger cannot lock out the owner.
+    /// </summary>
     public const int MaxFailedAttempts = 5;
+
+    /// <summary>
+    /// Wrong passwords for one account from all addresses together before the account itself is locked out (Identity's
+    /// lockout): the limit on guesses from many addresses.
+    /// </summary>
+    public const int MaxFailedAttemptsPerAccount = 20;
+
     public static readonly TimeSpan LockoutTime = TimeSpan.FromMinutes(15);
 
     public static IServiceCollection AddSignInGuard(this IServiceCollection services)
     {
         services.AddSingleton<UnknownUsernames>();
+        services.AddSingleton<AddressLockout>();
         services.AddRateLimiter(options =>
         {
             // By the client's address as the trusted proxies report it (ReverseProxy). Behind a single proxy that
@@ -56,6 +68,63 @@ public static class SignInGuard
         });
         return services;
     }
+}
+
+/// <summary>
+/// The lockout of one username from one client address: after <see cref="SignInGuard.MaxFailedAttempts"/> wrong
+/// passwords, that address cannot try that name for <see cref="SignInGuard.LockoutTime"/>. Applied the same way to
+/// names that have an account and names that do not.
+/// </summary>
+public sealed class AddressLockout(TimeProvider timeProvider) : IDisposable
+{
+    private sealed class Attempts
+    {
+        public int Failures;
+        public DateTimeOffset LockedUntil;
+    }
+
+    // Bounded, so a flood of made-up names can't fill the memory; the oldest go first.
+    private readonly MemoryCache _attempts = new(new MemoryCacheOptions { SizeLimit = 10_000 });
+
+    private static string Key(string normalizedName, System.Net.IPAddress? address) => $"{address?.ToString() ?? "unknown"}|{normalizedName}";
+
+    /// <summary>True when this address is locked out for this name now.</summary>
+    public bool IsLocked(string normalizedName, System.Net.IPAddress? address)
+    {
+        if (!_attempts.TryGetValue(Key(normalizedName, address), out Attempts? attempts) || attempts is null)
+        {
+            return false;
+        }
+        lock (attempts)
+        {
+            return attempts.LockedUntil > timeProvider.GetUtcNow();
+        }
+    }
+
+    /// <summary>Records a wrong password; true when this address is now locked out for this name.</summary>
+    public bool Fail(string normalizedName, System.Net.IPAddress? address)
+    {
+        var attempts = _attempts.GetOrCreate(Key(normalizedName, address), entry =>
+        {
+            entry.Size = 1;
+            entry.SlidingExpiration = TimeSpan.FromDays(1);
+            return new Attempts();
+        })!;
+        lock (attempts)
+        {
+            var now = timeProvider.GetUtcNow();
+            if (attempts.LockedUntil > now) return true;
+            if (++attempts.Failures < SignInGuard.MaxFailedAttempts) return false;
+            attempts.Failures = 0;
+            attempts.LockedUntil = now + SignInGuard.LockoutTime;
+            return true;
+        }
+    }
+
+    /// <summary>A right password: the count of this address for this name starts over.</summary>
+    public void Reset(string normalizedName, System.Net.IPAddress? address) => _attempts.Remove(Key(normalizedName, address));
+
+    public void Dispose() => _attempts.Dispose();
 }
 
 /// <summary>
@@ -94,7 +163,7 @@ public sealed class UnknownUsernames(TimeProvider timeProvider) : IDisposable
             var now = timeProvider.GetUtcNow();
             if (attempts.LockedUntil > now) return true;
             // As Identity does: the count starts over once the lockout is set.
-            if (++attempts.Failures < SignInGuard.MaxFailedAttempts) return false;
+            if (++attempts.Failures < SignInGuard.MaxFailedAttemptsPerAccount) return false;
             attempts.Failures = 0;
             attempts.LockedUntil = now + SignInGuard.LockoutTime;
             return true;

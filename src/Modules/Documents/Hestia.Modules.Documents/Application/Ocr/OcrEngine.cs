@@ -50,6 +50,11 @@ public sealed partial class CommandLineOcrEngine(IOptions<DocumentsOptions> opti
 
     public async Task<OcrResult> ExtractTextAsync(string path, string contentType, CancellationToken cancellationToken)
     {
+        // A huge image takes gigabytes of memory in Tesseract (and in heif-convert): no OCR for it.
+        if (ImageSize.IsTooLarge(path, contentType, options.Value.MaxImagePixels))
+        {
+            return OcrResult.Failed($"The image is larger than {options.Value.MaxImageMegapixels} megapixels, so it gets no OCR.");
+        }
         var work = Directory.CreateTempSubdirectory("hestia-ocr-");
         try
         {
@@ -113,6 +118,10 @@ public sealed partial class CommandLineOcrEngine(IOptions<DocumentsOptions> opti
         if (!convert.Succeeded || !File.Exists(png))
         {
             return OcrResult.Failed(Describe("heif-convert", convert));
+        }
+        if (ImageSize.IsTooLarge(png, FileTypes.Png, options.Value.MaxImagePixels))
+        {
+            return OcrResult.Failed($"The image is larger than {options.Value.MaxImageMegapixels} megapixels, so it gets no OCR.");
         }
         return await ImageAsync(png, cancellationToken);
     }

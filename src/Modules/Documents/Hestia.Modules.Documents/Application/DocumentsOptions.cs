@@ -19,6 +19,14 @@ public sealed partial class DocumentsOptions
     /// <summary>The largest upload (all files and the details together), in MB.</summary>
     public int MaxUploadSizeMb { get; set; } = 100;
 
+    /// <summary>
+    /// The largest image that a document can have, in megapixels (width × height). A small file can hold a huge image,
+    /// which takes gigabytes of memory to decode (<see cref="ImageSize"/>). 100 megapixels is more than a phone photo.
+    /// </summary>
+    public int MaxImageMegapixels { get; set; } = 100;
+
+    public long MaxImagePixels => MaxImageMegapixels * 1_000_000L;
+
     /// <summary>The most files that one document can have.</summary>
     public int MaxFilesPerDocument { get; set; } = 10;
 
@@ -55,7 +63,7 @@ public sealed partial class DocumentsOptions
     /// <summary>True when the settings can work. The host checks this at start.</summary>
     public bool IsValid() =>
         !string.IsNullOrWhiteSpace(StoragePath) &&
-        MaxFileSizeMb > 0 && MaxUploadSizeMb >= MaxFileSizeMb && MaxFilesPerDocument > 0 &&
+        MaxFileSizeMb > 0 && MaxUploadSizeMb >= MaxFileSizeMb && MaxFilesPerDocument > 0 && MaxImageMegapixels > 0 &&
         ContentTypes.All(type => FileTypes.Supported.Contains(type)) &&
         Languages().IsMatch(Ocr.Language) && Ocr.Timeout > TimeSpan.Zero && Ocr.PollInterval > TimeSpan.Zero &&
         Expiry.SoonDays >= 0 && Expiry.ExpiredDays >= 0 &&
@@ -64,7 +72,7 @@ public sealed partial class DocumentsOptions
 
     public const string ValidationMessage =
         "Documents: set Documents:StoragePath to the folder of the files (in Docker, the documents volume). " +
-        "MaxFileSizeMb and MaxFilesPerDocument must be more than zero, and MaxUploadSizeMb at least MaxFileSizeMb. " +
+        "MaxFileSizeMb, MaxFilesPerDocument, and MaxImageMegapixels must be more than zero, and MaxUploadSizeMb at least MaxFileSizeMb. " +
         "AllowedContentTypes can only have application/pdf, image/jpeg, image/png, image/heic, and image/webp. " +
         "Ocr:Language is a Tesseract language such as eng or eng+fra; Ocr:Timeout and Ocr:PollInterval are more than zero. " +
         "FileCheck:Interval is more than zero, FileCheck:FirstDelay is zero or more, and both are at most 49 days.";
