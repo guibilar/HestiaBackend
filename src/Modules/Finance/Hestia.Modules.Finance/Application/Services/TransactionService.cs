@@ -108,6 +108,20 @@ public class TransactionService(
     public Task RestoreAsync(Guid id, CancellationToken cancellationToken = default) =>
         SetHiddenAsync(id, hidden: false, cancellationToken);
 
+    public async Task<Transaction> SetTransferCheckedAsync(Guid id, bool isChecked, CancellationToken cancellationToken = default)
+    {
+        var transaction = await transactionRepository.GetByIdAsync(id, cancellationToken)
+                          ?? throw new NotFoundException(nameof(Transaction), id);
+        if (isChecked && transaction.Flow != Flow.Transfer)
+        {
+            throw new InvalidInputException("checked", "Only a transfer can be marked as checked.");
+        }
+        // No event: the mark moves no money and no budget.
+        transaction.TransferChecked = isChecked;
+        await transactionRepository.SaveChangesAsync(cancellationToken);
+        return transaction;
+    }
+
     // Idempotent: hiding a hidden transaction (or restoring a visible one) just succeeds.
     private Task SetHiddenAsync(Guid id, bool hidden, CancellationToken cancellationToken) =>
         changes.RunAsync(ChangeEffect.Spending, async ct =>

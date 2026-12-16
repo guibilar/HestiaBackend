@@ -26,6 +26,14 @@ public static class ReportEndpoints
             .WithName("GetUncategorisedReport")
             .WithSummary("Merchants whose spending is left in Other because no rule names them, each with a keyword for a rule.");
 
+        reports.MapGet("/unmatched-transfers", async (bool? includeChecked, IInsightService service, CancellationToken cancellationToken) =>
+                (await service.GetUnmatchedTransfersAsync(includeChecked ?? false, cancellationToken)).ToOutput())
+            .WithName("GetUnmatchedTransfers")
+            .WithSummary("Transfers with no other side: no row of the same amount, in the other direction, on another account, within a few days.")
+            .WithDescription(
+                "A statement not imported yet, a row that is no transfer, or money to an account that Hestia doesn't track. The ones marked " +
+                "as checked are left out unless includeChecked is true. Each can carry a possible match: a row that fits but isn't a transfer.");
+
         reports.MapGet("/review", (int? year, int? month, IReviewService service, CancellationToken cancellationToken) =>
             {
                 if (year is null && month is not null)

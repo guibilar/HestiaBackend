@@ -105,6 +105,13 @@ public static class TransactionEndpoints
             .WithName("RestoreTransaction")
             .WithSummary("Brings back a deleted (hidden) transaction.");
 
+        transactions.MapPut("/{id:guid}/TransferChecked", async (Guid id, TransferCheckInputDto check, ITransactionService service,
+                CancellationToken cancellationToken) =>
+                (await service.SetTransferCheckedAsync(id, check.Checked!.Value, cancellationToken)).ToOutput())
+            .WithName("SetTransferChecked")
+            .WithSummary("Marks a transfer with no other side as checked (the unmatched transfers leave it out), or takes the mark off.")
+            .WithDescription("Only a transfer can be marked. The mark moves no balance and changes no report.");
+
         transactions.MapPost("/Bulk", async (TransactionBulkUpdateDto update, ITransactionService service, CancellationToken cancellationToken) =>
                 (await service.BulkUpdateAsync(
                     new BulkUpdate(update.TransactionIds, update.CategoryId, update.Flow, update.BudgetId, update.UnlinkBudget, update.AddTagId,

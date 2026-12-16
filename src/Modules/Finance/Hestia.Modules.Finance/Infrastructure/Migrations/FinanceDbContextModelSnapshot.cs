@@ -475,6 +475,9 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.Property<string>("TransactionType")
                         .HasColumnType("text");
 
+                    b.Property<bool>("TransferChecked")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BudgetId");

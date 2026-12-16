@@ -38,6 +38,12 @@ public class Transaction : BaseEntity
     /// </summary>
     public bool IsPlanTransfer { get; set; }
 
+    /// <summary>
+    /// Set when the person says that this transfer has no other side in Hestia (money to an account that isn't
+    /// tracked, say): the list of unmatched transfers leaves it out.
+    /// </summary>
+    public bool TransferChecked { get; set; }
+
     /// <summary>The person's own words about it ("Gift for mom"); searched along with the description.</summary>
     public string? Note { get; set; }
 

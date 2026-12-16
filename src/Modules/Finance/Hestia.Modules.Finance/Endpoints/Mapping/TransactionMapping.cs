@@ -48,6 +48,7 @@ public static class TransactionMapping
             AccountType = transaction.Account?.Type ?? default,
             Flow = transaction.Flow,
             FlowLocked = transaction.FlowLocked,
+            TransferChecked = transaction.TransferChecked,
             BudgetId = transaction.BudgetId,
             Budget = transaction.Budget?.ToReference(),
             Note = transaction.Note,

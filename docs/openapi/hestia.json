@@ -2150,6 +2150,37 @@
         }
       }
     },
+    "/api/Reports/unmatched-transfers": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "Transfers with no other side: no row of the same amount, in the other direction, on another account, within a few days.",
+        "description": "A statement not imported yet, a row that is no transfer, or money to an account that Hestia doesn't track. The ones marked as checked are left out unless includeChecked is true. Each can carry a possible match: a row that fits but isn't a transfer.",
+        "operationId": "GetUnmatchedTransfers",
+        "parameters": [
+          {
+            "name": "includeChecked",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnmatchedTransfersReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Reports/review": {
       "get": {
         "tags": [
@@ -2814,6 +2845,49 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/Transaction/{id}/TransferChecked": {
+      "put": {
+        "tags": [
+          "Finance"
+        ],
+        "summary": "Marks a transfer with no other side as checked (the unmatched transfers leave it out), or takes the mark off.",
+        "description": "Only a transfer can be marked. The mark moves no balance and changes no report.",
+        "operationId": "SetTransferChecked",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferCheckInputDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionOutputDto"
+                }
+              }
+            }
           }
         }
       }
@@ -14073,6 +14147,9 @@
           "flowLocked": {
             "type": "boolean"
           },
+          "transferChecked": {
+            "type": "boolean"
+          },
           "budgetId": {
             "type": [
               "null",
@@ -14173,6 +14250,20 @@
           }
         }
       },
+      "TransferCheckInputDto": {
+        "required": [
+          "checked"
+        ],
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "UncategorisedMerchant": {
         "type": "object",
         "properties": {
@@ -14217,6 +14308,57 @@
             }
           },
           "transactionCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "UnmatchedTransfer": {
+        "required": [
+          "transaction"
+        ],
+        "type": "object",
+        "properties": {
+          "transaction": {
+            "$ref": "#/components/schemas/TransactionOutputDto"
+          },
+          "recent": {
+            "type": "boolean"
+          },
+          "possibleMatch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransactionOutputDto"
+              }
+            ]
+          }
+        }
+      },
+      "UnmatchedTransfersReport": {
+        "type": "object",
+        "properties": {
+          "windowDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "transfers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedTransfer"
+            }
+          },
+          "checkedCount": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
