@@ -1,5 +1,6 @@
 using Hestia.Modules.Alerts.Application;
 using Hestia.Modules.Alerts.Application.Finance;
+using Hestia.Modules.Alerts.Application.Push;
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.Alerts.Endpoints;
 using Hestia.Modules.Alerts.Infrastructure;
@@ -49,6 +50,15 @@ public static class AlertsModuleExtensions
         services.AddSingleton<IAlertQueries, AlertQueries>();
         services.AddHostedService<AlertsWorker>();
 
+        // Push notifications of new alerts (ntfy), off until Alerts:Push:Enabled.
+        services.AddOptions<PushOptions>()
+            .Bind(configuration.GetSection(PushOptions.SectionName))
+            .Validate(options => options.IsValid(), PushOptions.ValidationMessage)
+            .ValidateOnStart();
+        services.AddHttpClient<IPushSender, NtfyPushSender>(http => http.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<PushNotifier>();
+        services.AddHostedService<PushWorker>();
+
         // Finance is outside the host, so its rules are here. Other modules register their own sources.
         services.AddScoped<IAlertSource, FinanceAlertSource>();
         // The finance event consumer (FinanceAlertsConsumer) needs no registration: Wolverine finds it.
@@ -59,6 +69,7 @@ public static class AlertsModuleExtensions
     public static IEndpointRouteBuilder MapAlertsModule(this IEndpointRouteBuilder endpoints)
     {
         AlertEndpoints.Map(endpoints);
+        AlertEndpoints.MapPushTest(endpoints);
         return endpoints;
     }
 }

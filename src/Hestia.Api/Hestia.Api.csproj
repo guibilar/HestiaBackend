@@ -28,6 +28,7 @@
     <ProjectReference Include="..\Modules\Home\Hestia.Modules.Home\Hestia.Modules.Home.csproj" />
     <ProjectReference Include="..\Modules\Identity\Hestia.Modules.Identity\Hestia.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\People\Hestia.Modules.People\Hestia.Modules.People.csproj" />
+    <ProjectReference Include="..\Modules\Subscriptions\Hestia.Modules.Subscriptions\Hestia.Modules.Subscriptions.csproj" />
     <ProjectReference Include="..\Modules\Journal\Hestia.Modules.Journal\Hestia.Modules.Journal.csproj" />
     <ProjectReference Include="..\Modules\Calendar\Hestia.Modules.Calendar\Hestia.Modules.Calendar.csproj" />
     <ProjectReference Include="..\Modules\Timeline\Hestia.Modules.Timeline\Hestia.Modules.Timeline.csproj" />

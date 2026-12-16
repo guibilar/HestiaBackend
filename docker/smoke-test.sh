@@ -59,9 +59,14 @@ check "signed in: finance" 200 "$(status -b "$work/cookies" "$base$finance_path"
 check "sign out" 204 "$(status -b "$work/cookies" -c "$work/cookies" -X POST "$base/api/Auth/logout")"
 check "signed out again" 401 "$(status -b "$work/cookies" "$base/api/Auth/me")"
 
-# Plain HTTP (no proxy header): the cookie must not be Secure, or the browser would drop it.
+# Plain HTTP (no proxy header): the Docker stack makes the cookie Secure all the same (HESTIA_SECURE_COOKIE, true
+# by default), so a proxy that drops X-Forwarded-Proto cannot make it go over plain HTTP. With false, it is not Secure.
 check "sign in over plain HTTP" 200 "$(login "$pass")"
-check "session cookie is not Secure over plain HTTP" no "$(has "$work/headers" '^set-cookie: finance_session=.*; secure')"
+if [ "${HESTIA_SECURE_COOKIE:-true}" = "false" ]; then
+  check "session cookie is not Secure over plain HTTP" no "$(has "$work/headers" '^set-cookie: finance_session=.*; secure')"
+else
+  check "session cookie is Secure over plain HTTP too" yes "$(has "$work/headers" '^set-cookie: finance_session=.*; secure')"
+fi
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed"

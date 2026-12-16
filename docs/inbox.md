@@ -20,7 +20,12 @@ body as text). Each attachment that Documents takes (PDF, photos; also photos in
 tag `email`, and the note has their ids (`documentIds`); the OCR and the receipt suggestions (T100) run as for an
 upload. Other attachments are named in the note. The same email (Message-ID) never makes two notes. After the read, the
 emails are marked as read and moved to the folder `Hestia`. **Anyone can send to the address**, so only the senders in
-`AllowedSenders` count (an address, or `@domain`); other emails are marked as read and left alone. When the reads fail
+`AllowedSenders` count (an address, or `@domain`); other emails are marked as read and left alone. Anyone can also
+write any `From` address, so an email counts only when the mail provider's `Authentication-Results` header shows that
+DMARC passed, or that a DKIM signature of the sender's domain passed (`RequireAuthentication`; Gmail adds the header).
+Only the first such header counts (the receiving server adds it on top), or the first one of `AuthenticationServer`.
+Hestia reads the headers and the size first: it never downloads the body of an email that it does not take, or of one
+over `MaxMessageSizeMb`. The HTML of a body is read without backtracking and with a time limit. When the reads fail
 for an hour, the alert `inbox.mail-failing` (Warning) shows on Today.
 
 | `.env` | Setting | Default |
@@ -29,6 +34,9 @@ for an hour, the alert `inbox.mail-failing` (Warning) shows on Today.
 | `INBOX_MAIL_HOST`, `INBOX_MAIL_PORT` | `Host`, `Port` | –, `993` (TLS) |
 | `INBOX_MAIL_USERNAME`, `INBOX_MAIL_PASSWORD` | `Username`, `Password` (Gmail: an app password) | – |
 | `INBOX_MAIL_ALLOWED_SENDERS` | `AllowedSenders`, for example `you@gmail.com, @hydro.example` | – (required when on) |
+| `INBOX_MAIL_REQUIRE_AUTHENTICATION` | `RequireAuthentication`: a DMARC or DKIM pass for the sender's domain. `false` only for a mail server that adds no `Authentication-Results` header. | `true` |
+| `INBOX_MAIL_AUTHENTICATION_SERVER` | `AuthenticationServer`: the authserv-id of the provider in that header, for example `mx.google.com` | – (the first header) |
+| `INBOX_MAIL_MAX_MESSAGE_SIZE_MB` | `MaxMessageSizeMb`: a larger email is left alone | `40` |
 | – | `Folder`, `DoneFolder`, `PollInterval`, `AlertAfter` | `INBOX`, `Hestia`, 5 min, 1 h |
 
 **Today.** The tile `inbox.open` (order 150): the count of open notes, "to sort" (Warning from 10 notes). Link `/inbox`.

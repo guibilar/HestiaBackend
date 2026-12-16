@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.Identity;
 
@@ -49,7 +50,8 @@ public static class IdentityModuleExtensions
         services.AddOptions<IdentityModuleOptions>()
             .Bind(configuration.GetSection(IdentityModuleOptions.SectionName))
             .Validate(options => options.IsValid(),
-                $"{IdentityModuleOptions.SectionName}:ReadOnlyToken must be at least {IdentityModuleOptions.MinimumTokenLength} characters.")
+                $"{IdentityModuleOptions.SectionName}:ReadOnlyToken and FeedToken must be at least {IdentityModuleOptions.MinimumTokenLength} " +
+                "characters, and not the same.")
             .ValidateOnStart();
 
         services.AddSignInGuard();
@@ -59,8 +61,11 @@ public static class IdentityModuleExtensions
         var authentication = services.AddAuthentication(SessionOrTokenScheme);
         authentication.AddIdentityCookies();
         authentication.AddScheme<AuthenticationSchemeOptions, ReadOnlyTokenHandler>(ReadOnlyTokenHandler.SchemeName, _ => { });
+        authentication.AddScheme<AuthenticationSchemeOptions, FeedTokenHandler>(FeedTokenHandler.SchemeName, _ => { });
         authentication.AddPolicyScheme(SessionOrTokenScheme, null, options => options.ForwardDefaultSelector = context =>
-            ReadOnlyTokenHandler.HasBearerToken(context.Request) ? ReadOnlyTokenHandler.SchemeName : IdentityConstants.ApplicationScheme);
+            ReadOnlyTokenHandler.HasBearerToken(context.Request) ? ReadOnlyTokenHandler.SchemeName
+            : FeedTokenHandler.HasFeedToken(context) ? FeedTokenHandler.SchemeName
+            : IdentityConstants.ApplicationScheme);
 
         services.AddIdentityCore<IdentityUser>(options =>
             {
@@ -70,7 +75,7 @@ public static class IdentityModuleExtensions
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
-                options.Lockout.MaxFailedAccessAttempts = SignInGuard.MaxFailedAttempts;
+                options.Lockout.MaxFailedAccessAttempts = SignInGuard.MaxFailedAttemptsPerAccount;
                 options.Lockout.DefaultLockoutTimeSpan = SignInGuard.LockoutTime;
             })
             .AddEntityFrameworkStores<IdentityDbContext>()
@@ -108,7 +113,15 @@ public static class IdentityModuleExtensions
         // The cookie carries only the session key.
         services.AddSingleton<DbTicketStore>();
         services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
-            .Configure<DbTicketStore>((options, store) => options.SessionStore = store);
+            .Configure<DbTicketStore>((options, store) => options.SessionStore = store)
+            // A post-configure, so it wins over the SameAsRequest of ConfigureApplicationCookie.
+            .PostConfigure<IOptions<IdentityModuleOptions>>((options, identity) =>
+            {
+                if (identity.Value.AlwaysSecureCookie)
+                {
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                }
+            });
 
         services.AddDataProtection()
             .SetApplicationName(DataProtectionApplicationName)

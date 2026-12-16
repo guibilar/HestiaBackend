@@ -43,6 +43,7 @@ public static class CalendarModuleExtensions
         services.AddSingleton<CalendarDays>();
         services.AddScoped<CalendarService>();
         services.AddScoped<CalendarAgenda>();
+        services.AddScoped<CalendarFeed>();
         services.AddScoped<ICalendarQueries>(provider => provider.GetRequiredService<CalendarAgenda>());
         // The events of this module are one source among the others.
         services.AddScoped<ICalendarSource, CalendarEventsSource>();

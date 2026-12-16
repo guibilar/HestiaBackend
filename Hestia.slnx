@@ -45,6 +45,10 @@
     <Project Path="src/Modules/People/Hestia.Modules.People/Hestia.Modules.People.csproj" />
     <Project Path="src/Modules/People/Hestia.Modules.People.Contracts/Hestia.Modules.People.Contracts.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Subscriptions/">
+    <Project Path="src/Modules/Subscriptions/Hestia.Modules.Subscriptions/Hestia.Modules.Subscriptions.csproj" />
+    <Project Path="src/Modules/Subscriptions/Hestia.Modules.Subscriptions.Contracts/Hestia.Modules.Subscriptions.Contracts.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Identity/">
     <Project Path="src/Modules/Identity/Hestia.Modules.Identity/Hestia.Modules.Identity.csproj" />
     <Project Path="src/Modules/Identity/Hestia.Modules.Identity.Contracts/Hestia.Modules.Identity.Contracts.csproj" />
@@ -75,6 +79,7 @@
     <Project Path="tests/Hestia.Modules.Journal.Tests/Hestia.Modules.Journal.Tests.csproj" />
     <Project Path="tests/Hestia.Modules.Calendar.Tests/Hestia.Modules.Calendar.Tests.csproj" />
     <Project Path="tests/Hestia.Modules.People.Tests/Hestia.Modules.People.Tests.csproj" />
+    <Project Path="tests/Hestia.Modules.Subscriptions.Tests/Hestia.Modules.Subscriptions.Tests.csproj" />
     <Project Path="tests/Hestia.Modules.Search.Tests/Hestia.Modules.Search.Tests.csproj" />
     <Project Path="tests/Hestia.Modules.Timeline.Tests/Hestia.Modules.Timeline.Tests.csproj" />
     <Project Path="tests/Hestia.Modules.Identity.Tests/Hestia.Modules.Identity.Tests.csproj" />

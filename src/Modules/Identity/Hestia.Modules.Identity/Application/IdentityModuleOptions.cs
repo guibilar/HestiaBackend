@@ -19,7 +19,24 @@ public sealed class IdentityModuleOptions
     /// </summary>
     public string? ReadOnlyToken { get; set; }
 
-    public bool IsValid() => string.IsNullOrEmpty(ReadOnlyToken) || ReadOnlyToken.Trim().Length >= MinimumTokenLength;
+    /// <summary>
+    /// True: the session cookie is always <c>Secure</c>, so a browser sends it only over HTTPS, even when the proxy does
+    /// not forward <c>X-Forwarded-Proto</c>. False (the default here, for development over plain HTTP): <c>Secure</c>
+    /// when the request came over HTTPS. The Docker stack sets it to true (<c>HESTIA_SECURE_COOKIE</c>).
+    /// </summary>
+    public bool AlwaysSecureCookie { get; set; }
+
+    /// <summary>
+    /// Opens the endpoints marked with <c>AllowFeedToken()</c> (the calendar feed) to <c>?token=&lt;token&gt;</c>, read-only
+    /// (see <see cref="FeedTokenHandler"/>): for calendar apps, which cannot send a header. At least
+    /// <see cref="MinimumTokenLength"/> characters, and not the read-only token. Empty turns it off.
+    /// </summary>
+    public string? FeedToken { get; set; }
+
+    public bool IsValid() =>
+        (string.IsNullOrEmpty(ReadOnlyToken) || ReadOnlyToken.Trim().Length >= MinimumTokenLength) &&
+        (string.IsNullOrEmpty(FeedToken) || FeedToken.Trim().Length >= MinimumTokenLength) &&
+        (string.IsNullOrEmpty(FeedToken) || FeedToken.Trim() != ReadOnlyToken?.Trim());
 }
 
 public sealed class InitialUserOptions

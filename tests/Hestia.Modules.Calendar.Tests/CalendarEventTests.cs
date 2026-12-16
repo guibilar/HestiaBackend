@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using Hestia.Modules.Calendar.Contracts;
 using Hestia.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hestia.Modules.Calendar.Tests;
 
@@ -42,6 +44,7 @@ public class CalendarEventTests
     [InlineData("""{"title":"Call","startsAt":"2026-10-20T10:00:00Z","timeZone":"Mars/Olympus"}""", "timeZone")]
     [InlineData("""{"title":"Call","startsAt":"2026-10-20T10:00:00Z","repeat":"EVERY TUESDAY"}""", "repeat")]
     [InlineData("""{"title":"Call","startsAt":"2026-10-20T10:00:00Z","repeat":"FREQ=HOURLY"}""", "repeat")]
+    [InlineData("""{"title":"Never","startsAt":"2026-10-20T10:00:00Z","repeat":"FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30"}""", "repeat")]
     public async Task ABadEvent_IsRefused_WithTheField(string json, string field)
     {
         await using var host = CalendarHost.Start();
@@ -51,6 +54,28 @@ public class CalendarEventTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains(field, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AStoredRuleThatGivesNoDate_LeavesOutItsEvent_AndTheOthersStillShow()
+    {
+        await using var host = CalendarHost.Start();
+        var dentist = await host.AddAsync(new CalendarEventRequest("Dentist", StartsAt: CalendarHost.Toronto(2026, 10, 20, 9)));
+        var leapDay = await host.AddAsync(new CalendarEventRequest("Leap day", StartsAt: CalendarHost.Toronto(2026, 10, 20, 9),
+            Repeat: "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29"));
+        // A rule saved before the check: it gives no date.
+        await host.Factory.WithScopeAsync(async services =>
+        {
+            var db = services.GetRequiredService<Hestia.Modules.Calendar.Infrastructure.CalendarDbContext>();
+            var stored = await db.Events.SingleAsync(e => e.Id == leapDay.Id);
+            stored.Repeat = "FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30";
+            return await db.SaveChangesAsync();
+        });
+
+        var view = await host.ViewAsync(Today, Today.AddDays(10));
+
+        var item = Assert.Single(view.Items, i => i.Module == "Calendar");
+        Assert.Equal(dentist.Id, item.EventId);
     }
 
     [Fact]

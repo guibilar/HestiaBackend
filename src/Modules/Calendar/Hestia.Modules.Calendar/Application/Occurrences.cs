@@ -57,7 +57,33 @@ public static class Occurrences
         {
             throw new InvalidInputException("repeat", $"The repeat can have at most {CalendarLimits.MaxRepeatLength} characters.");
         }
+        if (!HasADate(normal))
+        {
+            throw new InvalidInputException("repeat", $"\"{repeat}\" gives no date (for example the 30th of February).");
+        }
         return normal;
+    }
+
+    /// <summary>
+    /// True when the rule gives a date. Ical.Net looks for a long time for the first date of a rule that gives none (for
+    /// example FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30), and then throws: such a rule is refused when it is saved.
+    /// </summary>
+    private static bool HasADate(string rule)
+    {
+        // 2000 is a leap year: a rule for the 29th of February gives a date at once.
+        var probe = new Ical.Net.CalendarComponents.CalendarEvent
+        {
+            DtStart = new CalDateTime(new DateOnly(2000, 1, 1)),
+            RecurrenceRule = new RecurrencePattern(rule)
+        };
+        try
+        {
+            return probe.GetOccurrences().Any();
+        }
+        catch (Exception exception) when (exception is not (OutOfMemoryException or OperationCanceledException))
+        {
+            return false;
+        }
     }
 
     /// <summary>The occurrences of the event that touch a day of the range, in order.</summary>

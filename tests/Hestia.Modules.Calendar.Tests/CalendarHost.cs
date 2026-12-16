@@ -25,11 +25,16 @@ public sealed class CalendarHost : IAsyncDisposable
     public HestiaApiFactory Factory { get; }
     public HttpClient Client => _client ??= Factory.CreateClient();
 
-    public static CalendarHost Start(bool signedIn = true)
+    public static CalendarHost Start(bool signedIn = true, IReadOnlyDictionary<string, string?>? settings = null)
     {
         var clock = new TestClock(Now);
+        var all = new Dictionary<string, string?> { ["Hestia:TimeZone"] = TimeZone, ["Documents:Ocr:Enabled"] = "false" };
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            all[key] = value;
+        }
         var factory = new HestiaApiFactory(
-            new Dictionary<string, string?> { ["Hestia:TimeZone"] = TimeZone, ["Documents:Ocr:Enabled"] = "false" },
+            all,
             services =>
             {
                 services.RemoveAll<TimeProvider>();

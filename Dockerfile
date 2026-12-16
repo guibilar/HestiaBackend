@@ -27,6 +27,8 @@ COPY ["src/Modules/Timeline/Hestia.Modules.Timeline/Hestia.Modules.Timeline.cspr
 COPY ["src/Modules/Timeline/Hestia.Modules.Timeline.Contracts/Hestia.Modules.Timeline.Contracts.csproj", "src/Modules/Timeline/Hestia.Modules.Timeline.Contracts/"]
 COPY ["src/Modules/People/Hestia.Modules.People/Hestia.Modules.People.csproj", "src/Modules/People/Hestia.Modules.People/"]
 COPY ["src/Modules/People/Hestia.Modules.People.Contracts/Hestia.Modules.People.Contracts.csproj", "src/Modules/People/Hestia.Modules.People.Contracts/"]
+COPY ["src/Modules/Subscriptions/Hestia.Modules.Subscriptions/Hestia.Modules.Subscriptions.csproj", "src/Modules/Subscriptions/Hestia.Modules.Subscriptions/"]
+COPY ["src/Modules/Subscriptions/Hestia.Modules.Subscriptions.Contracts/Hestia.Modules.Subscriptions.Contracts.csproj", "src/Modules/Subscriptions/Hestia.Modules.Subscriptions.Contracts/"]
 COPY ["src/Modules/Identity/Hestia.Modules.Identity/Hestia.Modules.Identity.csproj", "src/Modules/Identity/Hestia.Modules.Identity/"]
 COPY ["src/Modules/Identity/Hestia.Modules.Identity.Contracts/Hestia.Modules.Identity.Contracts.csproj", "src/Modules/Identity/Hestia.Modules.Identity.Contracts/"]
 COPY ["src/Modules/Sample/Hestia.Modules.Sample/Hestia.Modules.Sample.csproj", "src/Modules/Sample/Hestia.Modules.Sample/"]

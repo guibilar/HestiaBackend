@@ -26,7 +26,7 @@ every value is null; when the finance query fails, `transactionsComplete` is fal
 | `GET /{id}` | One document, with its OCR text. |
 | `PUT /{id}` | New details (all of them, JSON). The files stay. |
 | `DELETE /{id}` | Deletes the document, its links, and its files. |
-| `GET /{id}/files/{fileId}` | The file, as a download. `?inline=true` shows it in the browser. |
+| `GET /{id}/files/{fileId}` | The file, as a download. `?inline=true` shows it in the browser. Files and thumbnails come with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and a `Content-Security-Policy` with `frame-ancestors 'self'` (an image also gets `sandbox` and no scripts; a PDF does not, because the browsers' PDF viewers do not open a sandboxed PDF). |
 | `GET /{id}/files/{fileId}/thumbnail` | A JPEG preview, at most 480 pixels on its longest side (T61): the first page of a PDF (`pdftoppm`), or the photo the right way up (SkiaSharp; HEIC through `heif-convert`). Made at the first request and kept in `thumbs/` on the documents volume; `documents-clean-files` removes the thumbnails of unused files. 404 when no preview can be made. |
 | `POST /{id}/ocr` | Runs the OCR again (202, `ocrStatus` `Pending`). |
 | `POST /{id}/links`, `DELETE /{id}/links/{linkId}` | A link, `{ "kind": "Money.Transaction", "targetId": "<transaction id>" }`, `Home.Item` (T22), `People.Person` (T93), or `Money.Gic`. |
@@ -89,6 +89,7 @@ A second source (`DocumentFileAlerts`, T80) gives `documents.files-missing` from
 | `MaxFileSizeMb` | `25` | The largest file. |
 | `MaxUploadSizeMb` | `100` | The largest upload (all files). |
 | `MaxFilesPerDocument` | `10` | The most files in one upload. |
+| `MaxImageMegapixels` | `100` | The largest image (width × height). A small file can hold a huge image that takes gigabytes of memory to decode, so a larger one is refused at upload, and the thumbnails and the OCR do not decode it. The size comes from the file header (for HEIC, its `ispe` boxes). |
 | `AllowedContentTypes` | all five | A subset of `application/pdf`, `image/jpeg`, `image/png`, `image/heic`, `image/webp`. |
 | `Ocr:Enabled` | `true` | `false`: new documents get `NotNeeded`, and the worker does not run. |
 | `Ocr:Language` | `eng` | The Tesseract language(s). Docker: `DOCUMENTS_OCR_LANGUAGE`. |
