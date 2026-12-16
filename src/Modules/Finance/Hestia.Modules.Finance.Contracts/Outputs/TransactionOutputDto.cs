@@ -16,6 +16,9 @@ public class TransactionOutputDto
     public AccountType AccountType { get; set; }
     public Flow Flow { get; set; }
     public bool FlowLocked { get; set; }
+
+    /// <summary>The person said that this transfer has no other side in Hestia: the unmatched transfers leave it out.</summary>
+    public bool TransferChecked { get; set; }
     public Guid? BudgetId { get; set; }
     public BudgetReferenceDto? Budget { get; set; }
     public string? Note { get; set; }

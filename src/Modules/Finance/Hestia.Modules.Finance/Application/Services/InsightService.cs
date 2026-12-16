@@ -1,6 +1,7 @@
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Application.Services.Interfaces;
+using Hestia.Modules.Finance.Application.Transfers;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Finance.Domain.Entities;
 
@@ -28,6 +29,16 @@ public class InsightService(
             MonthlyTotal = monthly,
             YearlyTotal = coming.Sum(p => p.YearlyCost),
         };
+    }
+
+    public async Task<UnmatchedTransfers> GetUnmatchedTransfersAsync(bool includeChecked, CancellationToken cancellationToken = default)
+    {
+        var transactions = await transactionRepository.FilterNoPaginationAsync(new TransactionFilterDto(), cancellationToken);
+        var unmatched = TransferMatcher.FindUnmatched(transactions, calendar.Today());
+        return new UnmatchedTransfers(
+            TransferMatcher.WindowDays,
+            unmatched.Where(u => includeChecked || !u.Transaction.TransferChecked).ToList(),
+            unmatched.Count(u => u.Transaction.TransferChecked));
     }
 
     public async Task<UncategorisedReport> GetUncategorisedAsync(CancellationToken cancellationToken = default)

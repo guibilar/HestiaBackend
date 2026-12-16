@@ -1,3 +1,4 @@
+using Hestia.Modules.Finance.Application.Transfers;
 using Hestia.Modules.Finance.Contracts;
 
 namespace Hestia.Modules.Finance.Application.Services.Interfaces;
@@ -9,4 +10,8 @@ public interface IInsightService
 
     /// <summary>The merchants whose spending is left in Other because no rule names them, most transactions first.</summary>
     Task<UncategorisedReport> GetUncategorisedAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The transfers with no other side on another account (see <see cref="TransferMatcher"/>).</summary>
+    /// <param name="includeChecked">Also the ones that the person marked as checked.</param>
+    Task<UnmatchedTransfers> GetUnmatchedTransfersAsync(bool includeChecked, CancellationToken cancellationToken = default);
 }

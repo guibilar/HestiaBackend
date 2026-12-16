@@ -20,6 +20,12 @@ public interface ITransactionService
     Task RestoreAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Marks a transfer as checked (it has no other side in Hestia, and that is right) or takes the mark off. Only a
+    /// transfer can be marked; taking the mark off always works. Changes no balance and no report.
+    /// </summary>
+    Task<Transaction> SetTransferCheckedAsync(Guid id, bool isChecked, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Corrects the description, category and (when given) flow; a changed category or flow is then kept when the
     /// rules are re-applied.
     /// </summary>

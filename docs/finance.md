@@ -311,6 +311,16 @@ months; ones that only count what is linked aren't projected.
 `GET /api/Reports/uncategorised` lists the merchants whose spending was left in Other because no rule names them (not
 picked by hand, not on a savings account), most transactions first, each with a `keyword` to make a rule of.
 
+`GET /api/Reports/unmatched-transfers?includeChecked=` lists the transfers whose other side is missing: no row of the
+same amount, in the other direction, on another account, at most `windowDays` (5) days apart. Each side has one
+partner, the closest first, and the GIC rows that Finance adds are left out. A missing side points at a statement not
+imported yet, a row that is no transfer (an e-Transfer to a friend, interest), or an account that Hestia doesn't track.
+Each row is `recent` when the other side can still arrive, and can carry a `possibleMatch`: a row that fits but isn't
+counted as a transfer (a card payment counted as spending, say). The net worth needs no pairing, since each account's
+balance moves on its own; the list only helps to find what is missing. `PUT /api/Transaction/{id}/TransferChecked`
+`{checked}` marks a transfer as checked (its other side is not in Hestia, and that is right) or takes the mark off; the
+list leaves the checked ones out, counts them in `checkedCount`, and shows them with `includeChecked=true`.
+
 `GET /api/Reports/review?year=&month=` looks back on a month (or a year, without `month`; the last complete month
 without either) against the one before: spending and income, purchases, days without one (from the first transaction
 stored, not before), every category with both periods' spending, the top 5 merchants, the biggest purchase, each month
