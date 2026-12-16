@@ -25,6 +25,8 @@ public class UnmatchedTransferTests
         TransactionType = type,
         Flow = flow,
         Description = description,
+        // PostgreSQL keeps one row per account and hash.
+        Hash = Guid.NewGuid().ToString("N"),
     };
 
     private static Transaction Out(Guid account, string day, decimal amount, Flow flow = Flow.Transfer) =>
