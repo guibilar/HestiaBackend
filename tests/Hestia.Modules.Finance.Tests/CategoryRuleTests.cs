@@ -265,7 +265,7 @@ public class CategoryRuleTests
 
         await client.PostAsync("/api/Transaction/Import", ImportTests.Statement("""
             2026-09-03,METRO PASS TORONTO,156.00,
-            2026-09-04,METRO #123 OSHAWA,40.00,
+            2026-09-04,METRO #123 SPRINGFIELD,40.00,
             """));
 
         var categories = await factory.QueryAsync(db => db.Transactions.OrderBy(t => t.Date).Select(t => t.CategoryId).ToListAsync());
@@ -278,17 +278,17 @@ public class CategoryRuleTests
         await using var factory = new FinanceApiFactory();
         var client = factory.CreateClient();
 
-        await client.PostAsync("/api/Transaction/Import", ImportTests.Statement("2026-01-01,VALIANT RENTAL PAYMENT,1900.00,", "Chequing"));
-        var valiant = (await GetRulesAsync(client)).Single(r => r.Keyword == "VALIANT");
-        await client.DeleteAsync($"{Rules}/{valiant.Id}");
-        await client.PostAsync("/api/Transaction/Import", ImportTests.Statement("2026-02-01,VALIANT RENTAL PAYMENT,1900.00,", "Chequing"));
+        await client.PostAsync("/api/Transaction/Import", ImportTests.Statement("2026-01-01,HILLTOP PROPERTY MGMT RENTAL PAYMENT,1900.00,", "Chequing"));
+        var landlord = (await GetRulesAsync(client)).Single(r => r.Keyword == "PROPERTY MGMT");
+        await client.DeleteAsync($"{Rules}/{landlord.Id}");
+        await client.PostAsync("/api/Transaction/Import", ImportTests.Statement("2026-02-01,HILLTOP PROPERTY MGMT RENTAL PAYMENT,1900.00,", "Chequing"));
 
         // Nothing generated and nothing dropped: the payments as paid, in whatever category the rules said then.
         var stored = await factory.QueryAsync(db => db.Transactions.OrderBy(t => t.Date)
             .Select(t => new { t.Date.Month, t.Description, t.Amount, t.CategoryId }).ToListAsync());
         Assert.Equal([
-            new { Month = 1, Description = "VALIANT RENTAL PAYMENT", Amount = 1900.00m, CategoryId = DefaultCategories.Rent },
-            new { Month = 2, Description = "VALIANT RENTAL PAYMENT", Amount = 1900.00m, CategoryId = DefaultCategories.Other },
+            new { Month = 1, Description = "HILLTOP PROPERTY MGMT RENTAL PAYMENT", Amount = 1900.00m, CategoryId = DefaultCategories.Rent },
+            new { Month = 2, Description = "HILLTOP PROPERTY MGMT RENTAL PAYMENT", Amount = 1900.00m, CategoryId = DefaultCategories.Other },
         ], stored);
     }
 

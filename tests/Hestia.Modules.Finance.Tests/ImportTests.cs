@@ -47,9 +47,9 @@ public class ImportTests
     [Fact]
     public void Hash_FirstOccurrence_KeepsTheFormatOfAlreadyStoredHashes()
     {
-        // sha256("45.102026-01-03metro #123 oshawa"): the format used before occurrences existed.
-        Assert.Equal("29d9b96dd1f583f9ab10f9bab4d7dbad17b7f523164ee1439208fee58ca3bd26",
-            TransactionHashHelper.GenerateTransactionHash(45.10m, new DateTime(2026, 1, 3), " METRO #123 OSHAWA "));
+        // sha256("45.102026-01-03metro #123 springfield"): the format used before occurrences existed.
+        Assert.Equal("c8603bd06ce902e430f94275efb581e6ec294074871392ed65375b33531697f2",
+            TransactionHashHelper.GenerateTransactionHash(45.10m, new DateTime(2026, 1, 3), " METRO #123 SPRINGFIELD "));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class ImportTests
         var parsed = Parse("""
             2026-01-15,E-TRANSFER FROM A FRIEND,,40.00
             2026-01-16,Internet Banking INTERNET TRANSFER 000123,,500.00
-            2026-01-17,Deel Canada PAYROLL,,4200.00
+            2026-01-17,Northwind PAYROLL,,4200.00
             """, AccountType.Chequing);
 
         Assert.Equal([Flow.Income, Flow.Transfer, Flow.Income], parsed.Select(t => t.Flow));
@@ -173,16 +173,16 @@ public class ImportTests
     public void Parser_ChequingImportsIncomeAndTheRealRentPayment()
     {
         var parsed = Parse("""
-            2026-01-01,VALIANT RENTAL PAYMENT,1947.50,
-            2026-01-15,Deel Canada PAYROLL,,4200.00
+            2026-01-01,HILLTOP PROPERTY MGMT RENTAL PAYMENT,1500.00,
+            2026-01-15,Northwind PAYROLL,,4200.00
             2026-01-21,E-TRANSFER FROM FRIEND,,40.00
             2026-02-10,BELL CANADA,85.00,
             """, AccountType.Chequing);
 
-        Assert.Equal(4200m, Assert.Single(parsed, t => t.Description.StartsWith("Deel")).Amount);
+        Assert.Equal(4200m, Assert.Single(parsed, t => t.Description.StartsWith("Northwind")).Amount);
         // The payment as the bank shows it: no generated rent, and none for February, which has no payment.
         var rent = Assert.Single(parsed, t => t.CategoryId == DefaultCategories.Rent);
-        Assert.Equal(("VALIANT RENTAL PAYMENT", 1947.50m, new DateTime(2026, 1, 1)), (rent.Description, rent.Amount, rent.Date));
+        Assert.Equal(("HILLTOP PROPERTY MGMT RENTAL PAYMENT", 1500.00m, new DateTime(2026, 1, 1)), (rent.Description, rent.Amount, rent.Date));
     }
 
     [Fact]
@@ -190,11 +190,11 @@ public class ImportTests
     {
         // Used to be dropped without a trace: rent-category rows were replaced by a generated rent on chequing only.
         var parsed = Parse("""
-            2026-01-10,VALIANT STORAGE UNIT,120.00,
+            2026-01-10,HILLTOP PROPERTY MGMT STORAGE UNIT,120.00,
             2026-01-11,METRO,10.00,
             """, AccountType.CreditCard);
 
-        Assert.Equal([("VALIANT STORAGE UNIT", DefaultCategories.Rent), ("METRO", DefaultCategories.Groceries)],
+        Assert.Equal([("HILLTOP PROPERTY MGMT STORAGE UNIT", DefaultCategories.Rent), ("METRO", DefaultCategories.Groceries)],
             parsed.Select(t => (t.Description, t.CategoryId)));
     }
 
@@ -375,9 +375,9 @@ public class ImportTests
     /// <summary>A rent row generated before real payments were imported (the migration locked its category).</summary>
     private static Transaction GeneratedRent(DateTime month, bool hidden = false) => new()
     {
-        Id = Guid.NewGuid(), Date = DateTime.SpecifyKind(month, DateTimeKind.Utc), Description = "Monthly Rent", Amount = 1947.50m,
+        Id = Guid.NewGuid(), Date = DateTime.SpecifyKind(month, DateTimeKind.Utc), Description = "Monthly Rent", Amount = 1500.00m,
         CategoryId = DefaultCategories.Rent, CategoryLocked = true, TransactionType = TransactionType.Debit, AccountId = Account.DefaultChequingId,
-        Hash = TransactionHashHelper.GenerateTransactionHash(1947.50m, month, "Monthly Rent"), Hidden = hidden
+        Hash = TransactionHashHelper.GenerateTransactionHash(1500.00m, month, "Monthly Rent"), Hidden = hidden
     };
 
     [Fact]
@@ -390,7 +390,7 @@ public class ImportTests
 
         // January's statement, re-imported now that rent comes in as paid (on the 3rd).
         var result = await (await factory.CreateClient().PostAsync("/api/Transaction/Import", Statement("""
-            2026-01-03,VALIANT RENTAL PAYMENT,1947.50,
+            2026-01-03,HILLTOP PROPERTY MGMT RENTAL PAYMENT,1500.00,
             2026-01-10,BELL CANADA,85.00,
             """, "Chequing"))).ReadAsync<ImportResultDto>();
 
@@ -398,7 +398,7 @@ public class ImportTests
         // Rent counts once per month: January the real payment, February (not re-imported) the generated row.
         var visibleRent = await factory.QueryAsync(db => db.Transactions.Where(t => t.CategoryId == DefaultCategories.Rent)
             .OrderBy(t => t.Date).Select(t => new { t.Date.Month, t.Description }).ToListAsync());
-        Assert.Equal([new { Month = 1, Description = "VALIANT RENTAL PAYMENT" }, new { Month = 2, Description = "Monthly Rent" }],
+        Assert.Equal([new { Month = 1, Description = "HILLTOP PROPERTY MGMT RENTAL PAYMENT" }, new { Month = 2, Description = "Monthly Rent" }],
             visibleRent);
         // Hidden, not deleted: it can still be restored.
         Assert.True(await factory.QueryAsync(db => db.Transactions.IgnoreQueryFilters()
@@ -422,10 +422,10 @@ public class ImportTests
         var january = GeneratedRent(new DateTime(2026, 1, 1));
         await factory.SeedAsync(db => db.Transactions.Add(january));
 
-        await factory.CreateClient().PostAsync("/api/Transaction/Import", Statement("2026-01-03,VALIANT RENTAL PAYMENT,1947.50,", "Chequing"));
+        await factory.CreateClient().PostAsync("/api/Transaction/Import", Statement("2026-01-03,HILLTOP PROPERTY MGMT RENTAL PAYMENT,1500.00,", "Chequing"));
 
         var deleted = Assert.Single(events.All.OfType<TransactionChanged>(), e => e.TransactionId == january.Id);
-        Assert.Equal((TransactionChange.Deleted, "Monthly Rent", -1947.50m), (deleted.Change, deleted.Description, deleted.Amount));
+        Assert.Equal((TransactionChange.Deleted, "Monthly Rent", -1500.00m), (deleted.Change, deleted.Description, deleted.Amount));
     }
 
     [Fact]
@@ -437,7 +437,7 @@ public class ImportTests
 
         await factory.CreateClient().PostAsync("/api/Transaction/Import", Statement("2026-01-10,BELL CANADA,85.00,", "Chequing"));
         // A rent-category purchase on the card (a storage unit) is not the apartment's rent.
-        await factory.CreateClient().PostAsync("/api/Transaction/Import", Statement("2026-01-12,VALIANT STORAGE,50.00,", "CreditCard"));
+        await factory.CreateClient().PostAsync("/api/Transaction/Import", Statement("2026-01-12,HILLTOP PROPERTY MGMT STORAGE,50.00,", "CreditCard"));
 
         Assert.False(await factory.QueryAsync(db => db.Transactions.IgnoreQueryFilters()
             .Where(t => t.Id == january.Id).Select(t => t.Hidden).SingleAsync()));
@@ -449,13 +449,13 @@ public class ImportTests
         await using var factory = new FinanceApiFactory();
         await factory.SeedAsync(db => db.Transactions.Add(new Transaction
         {
-            Id = Guid.NewGuid(), Date = new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc), Description = " METRO #123 OSHAWA ",
+            Id = Guid.NewGuid(), Date = new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc), Description = " METRO #123 SPRINGFIELD ",
             Amount = 45.10m, AccountId = Account.DefaultCreditCardId, TransactionType = TransactionType.Debit,
-            Hash = "29d9b96dd1f583f9ab10f9bab4d7dbad17b7f523164ee1439208fee58ca3bd26"
+            Hash = "c8603bd06ce902e430f94275efb581e6ec294074871392ed65375b33531697f2"
         }));
 
         var result = await (await factory.CreateClient().PostAsync("/api/Transaction/Import",
-            Statement("2026-01-03, METRO #123 OSHAWA ,45.10,"))).ReadAsync<ImportResultDto>();
+            Statement("2026-01-03, METRO #123 SPRINGFIELD ,45.10,"))).ReadAsync<ImportResultDto>();
 
         Assert.Equal(0, result.Added);
     }
