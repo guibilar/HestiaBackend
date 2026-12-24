@@ -7,14 +7,12 @@
           "METRO",
           "GROCERY",
           "SUPERMARKET",
-          "DYLAN'S NF",
           "LOBLAWS",
           "GIANT TIGER",
           "FARM BOY",
           "FRESHCO",
           "WAL-MART",
-          "SOBEYS",
-          "HALENDA'S MEATS"
+          "SOBEYS"
         ]
       },
       {
@@ -28,44 +26,34 @@
           "TIM HORTONS",
           "MCDONALD",
           "STARBUCKS",
-          "HALIBUT HOUSE",
-          "DIVINO CHURRASCO",
           "SUSHI",
-          "SHANGHAI 360",
           "FIVE GUYS",
           "A&W",
           "ARBYS",
-          "RIO 40 DEGREES",
           "FIREHOUSE",
-          "SAMBA BRAZIL EATERY",
-          "POULET ROUGE",
           "MONTANAS COOKHOUSE",
-          "PUB",
-          "THE PLAYERS BENCH SPORTS"
+          "PUB"
         ]
       },
       {
         "Category": "Utilities",
         "Keywords": [
-          "WYSE METER",
           "BELL",
-          "FIDO",
-          "COINAMATIC"
+          "FIDO"
         ]
       },
       {
         "Category": "Rent",
         "Keywords": [
-          "VALIANT"
+          "PROPERTY MGMT"
         ]
       },
       {
         "Category": "Pet",
         "Keywords": [
           "PETSMART",
-          "SIMCOE ST. N ANIMAL HOSPI OSHAWA",
-          "PET VALU",
-          "DEBIT TRUPANION"
+          "ANIMAL HOSP",
+          "PET VALU"
         ]
       },
       {
@@ -92,7 +80,6 @@
           "WINNERS",
           "HOT TOPIC",
           "VALUE VILLAGE",
-          "NOW AND THEN",
           "JYSK",
           "SHOE COMPANY",
           "SPENCER GIFTS"
@@ -101,15 +88,13 @@
       {
         "Category": "Entertainment",
         "Keywords": [
-          "STEAMGAMES",
-          "TSO TORONTO",
-          "HYTTOOFO LOVENSE"
+          "STEAMGAMES"
         ]
       },
       {
         "Category": "Health",
         "Keywords": [
-          "DENTISTRY ON RO",
+          "DENTIST",
           "LIFELABS",
           "LA FITNESS"
         ]
@@ -144,8 +129,7 @@
       {
         "Flow": "Income",
         "Keywords": [
-          "Deel Canada",
-          "DEPOSIT TrupCAN"
+          "PAYROLL"
         ]
       }
     ],
@@ -166,12 +150,8 @@
           {
             "Category": "Dining",
             "Keywords": [
-              "KOJI KATSU",
               "CUPBOP",
-              "OLLY FRESCO",
               "CAFFE",
-              "APPLE EATERY",
-              "MINAS BRAZILIAN",
               "ARAMARK"
             ]
           },
@@ -214,18 +194,11 @@
             ]
           },
           {
-            "Category": "Entertainment",
-            "Keywords": [
-              "TASTEOFCALGARY"
-            ]
-          },
-          {
             "Category": "Shopping",
             "Keywords": [
               "MINISO",
               "SAMSUNG",
-              "SIMONS",
-              "TREEHOUSE TOYS"
+              "SIMONS"
             ]
           }
         ],

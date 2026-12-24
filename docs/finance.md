@@ -78,7 +78,7 @@ A file that doesn't look like the account's is refused with 409 and `"code": "ac
 export (CIBC's carry the card number) imported into a bank account, or a statement most of whose rows (at least
 3) are already stored on another account. Sending `confirmed=true` imports it anyway.
 
-Rent is imported as paid: the payment on the chequing statement (e.g. `VALIANT RENTAL PAYMENT`), in the
+Rent is imported as paid: the payment on the chequing statement (e.g. `HILLTOP PROPERTY MGMT RENTAL PAYMENT`), in the
 Rent category by the category rules. It used to be generated instead (a fixed "Monthly Rent" row on the 1st
 of every month a chequing statement covered, with the real payment dropped). Those rows are kept for the months
 already stored, with their category locked. Importing a chequing statement that has a month's real rent payment

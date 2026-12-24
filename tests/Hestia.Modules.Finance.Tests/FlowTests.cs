@@ -60,7 +60,7 @@ public class FlowTests
         Assert.Equal(SeedRules.OrderBy(r => r.Keyword, StringComparer.Ordinal).Select(r => (r.Keyword, r.Flow)),
             rules.OrderBy(r => r.Keyword, StringComparer.Ordinal).Select(r => (r.Keyword, r.Flow)));
         Assert.Contains(("PAYMENT THANK YOU", Flow.Transfer), rules.Select(r => (r.Keyword, r.Flow)));
-        Assert.Contains(("DEEL CANADA", Flow.Income), rules.Select(r => (r.Keyword, r.Flow)));
+        Assert.Contains(("PAYROLL", Flow.Income), rules.Select(r => (r.Keyword, r.Flow)));
         Assert.Empty(await GetRulesAsync(client));
     }
 

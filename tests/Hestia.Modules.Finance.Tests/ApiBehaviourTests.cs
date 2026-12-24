@@ -143,7 +143,7 @@ public class ApiBehaviourTests
             Tx("WAL-MART", 120, TransactionType.Debit, AccountType.CreditCard, DefaultCategories.Groceries),
             Tx("WAL-MART", 20, TransactionType.Credit, AccountType.CreditCard, DefaultCategories.Groceries),
             Tx("NETFLIX", 17, TransactionType.Debit, AccountType.CreditCard, DefaultCategories.Subscriptions),
-            Tx("Deel Canada PAYROLL", 4200, TransactionType.Credit, AccountType.Chequing, DefaultCategories.Other)));
+            Tx("Northwind PAYROLL", 4200, TransactionType.Credit, AccountType.Chequing, DefaultCategories.Other)));
 
         var month = await (await factory.CreateClient().GetAsync("/api/Reports/current-month-categorized-graph"))
             .ReadAsync<MonthlyCategorizedGraphData>();
@@ -180,9 +180,9 @@ public class ApiBehaviourTests
 
     [Theory]
     // On March 5th: February 1-5. The refund on the 3rd gives money back; the 6th is past that point.
-    [InlineData("2026-03-05T17:00:00Z", 1947.5 + 40 - 15)]
+    [InlineData("2026-03-05T17:00:00Z", 1500 + 40 - 15)]
     // On March 30th: February has only 28 days, so all of it.
-    [InlineData("2026-03-30T17:00:00Z", 1947.5 + 40 - 15 + 60)]
+    [InlineData("2026-03-30T17:00:00Z", 1500 + 40 - 15 + 60)]
     // 01:30 UTC on March 1st is still February 28th in Toronto: January 1-28.
     [InlineData("2026-03-01T01:30:00Z", 100)]
     public async Task CurrentMonthReport_ComparesWithThePreviousMonthUpToTheSameDay(string utcNow, double expected)
