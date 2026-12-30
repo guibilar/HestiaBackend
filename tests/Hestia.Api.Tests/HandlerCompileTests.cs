@@ -76,20 +76,20 @@ public static class HandlerCompileCheck
     {
         var graph = services.GetRequiredService<HandlerGraph>();
         var problems = new List<string>();
-        var chains = graph.Chains;
+        var chains = graph.AllChains().ToArray();
         foreach (var chain in chains)
         {
             // Read the names first: the code generation can change the chain.
             var handlers = string.Join(", ", chain.Handlers.Select(call => call.HandlerType.FullName).Distinct());
             try
             {
-                graph.HandlerFor(chain.MessageType);
-                foreach (var sticky in chain.ByEndpoint)
+                if (chain.Endpoints.Count == 0)
                 {
-                    foreach (var endpoint in sticky.Endpoints)
-                    {
-                        graph.HandlerFor(chain.MessageType, endpoint);
-                    }
+                    graph.HandlerFor(chain.MessageType);
+                }
+                foreach (var endpoint in chain.Endpoints)
+                {
+                    graph.HandlerFor(chain.MessageType, endpoint);
                 }
             }
             catch (Exception exception)

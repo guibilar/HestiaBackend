@@ -38,14 +38,14 @@
 
   <!-- Email to the Inbox (T102): IMAP and MIME. MIT. -->
   <ItemGroup Label="Mail">
-    <PackageVersion Include="MailKit" Version="5.2.0" />
+    <PackageVersion Include="MailKit" Version="5.2.1" />
     <!-- MimeKit (in MailKit) asks for 10.0.0, which has a known vulnerability (GHSA-846f-f764-76mx): the patched one. -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
   </ItemGroup>
 
   <!-- The Finance module: the statement parsers (CSV, PDF). -->
   <ItemGroup Label="Finance">
-    <PackageVersion Include="CsvHelper" Version="33.1.0" />
+    <PackageVersion Include="CsvHelper" Version="34.1.0" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 
@@ -58,9 +58,11 @@
 
   <!-- Events (D7, T04). Wolverine is MIT-licensed. -->
   <ItemGroup Label="Events">
-    <PackageVersion Include="WolverineFx" Version="6.68.4" />
-    <!-- Compiles the handler code when the host starts (Wolverine 6 no longer has the compiler in WolverineFx). -->
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.68.4" />
+    <PackageVersion Include="WolverineFx" Version="7.4.3" />
+    <!-- Compiles the handler code when the host starts (Wolverine 6+ no longer has the compiler in WolverineFx). -->
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.4.3" />
+    <!-- EF Core Design brings in Workspaces.MSBuild 5.0.0 (= Workspaces.Common 5.0.0), while WolverineFx.RuntimeCompilation resolves 5.9.0 (NU1608). -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.9.0" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

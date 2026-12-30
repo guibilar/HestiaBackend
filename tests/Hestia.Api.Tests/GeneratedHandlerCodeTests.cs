@@ -1,3 +1,4 @@
+using Hestia.Modules.Sample.Application;
 using Hestia.Modules.Sample.Contracts;
 using Hestia.Testing;
 using JasperFx;
@@ -71,11 +72,18 @@ public class GeneratedHandlerCodeTests
         Assert.Equal(TypeLoadMode.Auto, real.Services.GetRequiredService<WolverineOptions>().CodeGeneration.TypeLoadMode);
         Assert.Equal(TypeLoadMode.Dynamic, test.Services.GetRequiredService<WolverineOptions>().CodeGeneration.TypeLoadMode);
         // The real host uses the type compiled into Hestia.Api; the test host, a type compiled at run time (with the
-        // test recorder).
-        var realHandler = real.Services.GetRequiredService<HandlerGraph>().HandlerFor(typeof(SampleItemCreated))!;
-        var testHandler = test.Services.GetRequiredService<HandlerGraph>().HandlerFor(typeof(SampleItemCreated))!;
+        // test recorder). Wolverine 7 gives each consumer of an event its own chain and endpoint.
+        var realHandler = ConsumerHandler(real.Services);
+        var testHandler = ConsumerHandler(test.Services);
         Assert.Same(typeof(Program).Assembly, realHandler.GetType().Assembly);
         Assert.NotSame(typeof(Program).Assembly, testHandler.GetType().Assembly);
+    }
+
+    private static IMessageHandler ConsumerHandler(IServiceProvider services)
+    {
+        var graph = services.GetRequiredService<HandlerGraph>();
+        var chain = graph.ChainFor(typeof(SampleItemCreated), typeof(SampleItemCreatedConsumer))!;
+        return graph.HandlerFor(typeof(SampleItemCreated), chain.Endpoints.Single())!;
     }
 
     /// <summary>The generated files (path under Internal/Generated, code), as the Wolverine "codegen write" command writes them.</summary>

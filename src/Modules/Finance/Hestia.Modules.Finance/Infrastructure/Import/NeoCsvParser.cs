@@ -1,7 +1,5 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using CsvHelper;
-using CsvHelper.Configuration;
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Import;
 using Hestia.Modules.Finance.Contracts;
@@ -36,40 +34,43 @@ public partial class NeoCsvParser : IStatementParser
         var bytes = buffer.ToArray();
         if (PdfStatement.IsPdf(bytes)) return NeoPdfParser.Parse(bytes);
 
-        using var reader = new StringReader(StatementText.Read(new MemoryStream(bytes)));
-        using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+        using var csv = CsvReader.FromText(StatementText.Read(new MemoryStream(bytes)), new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            MissingFieldFound = null,
-            BadDataFound = null,
-            HeaderValidated = null,
-            PrepareHeaderForMatch = args => args.Header.Trim().ToLowerInvariant()
+            Separator = ',',
+            HasHeader = true,
+            NormalizeHeaderName = header => header.Trim().ToLowerInvariant()
         });
 
-        if (!csv.Read() || !csv.ReadHeader() || !HasRequiredHeaders(csv.HeaderRecord))
+        if (!csv.TryGetFieldIndex(DateHeader, out var dateColumn) ||
+            !csv.TryGetFieldIndex(DescriptionHeader, out var descriptionColumn) ||
+            !csv.TryGetFieldIndex(AmountHeader, out var amountColumn))
         {
             throw new InvalidStatementException(NotNeoMessage);
         }
+        var hasStatus = csv.TryGetFieldIndex(StatusHeader, out var statusColumn);
 
         var transactions = new List<Transaction>();
         var datedRows = 0;
         while (csv.Read())
         {
-            var description = csv.GetField(DescriptionHeader);
-            if (string.IsNullOrWhiteSpace(description) || !StatementText.TryParseDay(csv.GetField(DateHeader), out var date))
+            var description = csv.GetString(descriptionColumn);
+            if (string.IsNullOrWhiteSpace(description) || !StatementText.TryParseDay(csv.GetString(dateColumn), out var date))
             {
                 continue;
             }
             datedRows++;
 
             // A pending row shows up again once it posts, possibly worded differently, so only posted rows count.
-            if (csv.TryGetField<string>(StatusHeader, out var status) &&
-                !string.IsNullOrWhiteSpace(status) && !status.Trim().Equals("Posted", StringComparison.OrdinalIgnoreCase))
+            if (hasStatus)
             {
-                continue;
+                var status = csv.GetString(statusColumn);
+                if (!string.IsNullOrWhiteSpace(status) && !status.Trim().Equals("Posted", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
             }
 
-            if (!StatementText.TryParseAmount(csv.GetField(AmountHeader), out var amount) || amount == 0)
+            if (!StatementText.TryParseAmount(csv.GetString(amountColumn), out var amount) || amount == 0)
             {
                 continue;
             }
@@ -91,13 +92,6 @@ public partial class NeoCsvParser : IStatementParser
         }
 
         return new ParsedStatement(transactions, IsCreditCardExport: false);
-    }
-
-    // CsvHelper hands back the header line as written; columns are looked up by their lower-cased names.
-    private static bool HasRequiredHeaders(string[]? headers)
-    {
-        var names = headers?.Select(header => header.Trim().ToLowerInvariant()).ToHashSet();
-        return names is not null && new[] { DateHeader, DescriptionHeader, AmountHeader }.All(names.Contains);
     }
 
     [GeneratedRegex(@"\s{2,}")]
