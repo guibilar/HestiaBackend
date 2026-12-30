@@ -1,6 +1,4 @@
-using System.Globalization;
 using CsvHelper;
-using CsvHelper.Configuration;
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Import;
 using Hestia.Modules.Finance.Contracts;
@@ -36,28 +34,28 @@ public class EqBankCsvParser : IStatementParser
 
     public ParsedStatement Parse(Stream statement)
     {
-        using var reader = new StringReader(StatementText.Read(statement));
-        using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+        using var csv = CsvReader.FromText(StatementText.Read(statement), new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            MissingFieldFound = null,
-            BadDataFound = null,
-            HeaderValidated = null,
-            PrepareHeaderForMatch = args => args.Header.Trim().ToLowerInvariant()
+            Separator = ',',
+            HasHeader = true,
+            NormalizeHeaderName = header => header.Trim().ToLowerInvariant()
         });
 
-        if (!csv.Read() || !csv.ReadHeader() || !HasRequiredHeaders(csv.HeaderRecord))
+        if (!csv.TryGetFieldIndex(DateHeader, out var dateColumn) ||
+            !csv.TryGetFieldIndex(DescriptionHeader, out var descriptionColumn) ||
+            !csv.TryGetFieldIndex(AmountHeader, out var amountColumn))
         {
             throw new InvalidStatementException(NotEqBankMessage);
         }
-        var hasBalance = csv.HeaderRecord!.Any(h => h.Trim().Equals(BalanceHeader, StringComparison.OrdinalIgnoreCase));
+        var hasBalance = csv.TryGetFieldIndex(BalanceHeader, out var balanceColumn);
+        var headerCount = csv.Headers.Count;
 
         var rows = new List<Row>();
         var datedRows = 0;
         while (csv.Read())
         {
-            var description = csv.GetField(DescriptionHeader);
-            if (string.IsNullOrWhiteSpace(description) || !StatementText.TryParseDay(csv.GetField(DateHeader), out var date))
+            var description = csv.GetString(descriptionColumn);
+            if (string.IsNullOrWhiteSpace(description) || !StatementText.TryParseDay(csv.GetString(dateColumn), out var date))
             {
                 continue;
             }
@@ -65,19 +63,19 @@ public class EqBankCsvParser : IStatementParser
 
             // "$8,000.00" not in quotes splits into two fields: the row would import as $8, with "000.00" as its balance.
             // (A trailing comma, an empty field past the last column, is harmless.)
-            if (Enumerable.Range(csv.HeaderRecord!.Length, Math.Max(0, csv.Parser.Count - csv.HeaderRecord.Length))
-                .Any(i => !string.IsNullOrWhiteSpace(csv.Parser[i])))
+            if (Enumerable.Range(headerCount, Math.Max(0, csv.FieldCount - headerCount))
+                .Any(i => !string.IsNullOrWhiteSpace(csv.GetString(i))))
             {
                 throw new InvalidStatementException(
                     $"The row of {date:yyyy-MM-dd} (“{description.Trim()}”) has more columns than the header line: an amount " +
                     "with a comma not in quotes? Was the file edited by hand or in a spreadsheet? Download it again and import that.");
             }
 
-            if (!StatementText.TryParseAmount(csv.GetField(AmountHeader), out var amount) || amount == 0)
+            if (!StatementText.TryParseAmount(csv.GetString(amountColumn), out var amount) || amount == 0)
             {
                 continue;
             }
-            decimal? balance = hasBalance && StatementText.TryParseAmount(csv.GetField(BalanceHeader), out var after) ? after : null;
+            decimal? balance = hasBalance && StatementText.TryParseAmount(csv.GetString(balanceColumn), out var after) ? after : null;
 
             rows.Add(new Row(new Transaction
             {
@@ -127,12 +125,5 @@ public class EqBankCsvParser : IStatementParser
             if (oldestFirst[i - 1].Balance + oldestFirst[i].Amount != oldestFirst[i].Balance) return false;
         }
         return true;
-    }
-
-    // CsvHelper hands back the header line as written; columns are looked up by their lower-cased names.
-    private static bool HasRequiredHeaders(string[]? headers)
-    {
-        var names = headers?.Select(header => header.Trim().ToLowerInvariant()).ToHashSet();
-        return names is not null && new[] { DateHeader, DescriptionHeader, AmountHeader }.All(names.Contains);
     }
 }

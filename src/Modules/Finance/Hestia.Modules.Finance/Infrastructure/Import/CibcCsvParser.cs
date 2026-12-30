@@ -1,7 +1,5 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using CsvHelper;
-using CsvHelper.Configuration;
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Import;
 using Hestia.Modules.Finance.Contracts;
@@ -31,43 +29,41 @@ public partial class CibcCsvParser : IStatementParser
         var transactions = new List<Transaction>();
         var datedRows = 0;
         var cardRows = 0;
-        using var reader = new StringReader(StatementText.Read(statement));
-        // Short rows read as missing fields (null) and stray quotes as data, so any file gets row-by-row checks
+        // Short rows read as missing fields ("") and stray quotes as data, so any file gets row-by-row checks
         // below instead of an exception halfway through.
-        using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+        using var csv = CsvReader.FromText(StatementText.Read(statement), new CsvReaderOptions
         {
-            HasHeaderRecord = false,
-            MissingFieldFound = null,
-            BadDataFound = null
+            Separator = ',',
+            HasHeader = false
         });
 
         while (csv.Read())
         {
             // Read with this format, a Neo file would come out as no transactions at all, which looks like success.
-            if (string.Equals(csv.GetField(DateColumn)?.Trim(), "Transaction Date", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(csv.GetString(DateColumn).Trim(), "Transaction Date", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidStatementException(
                     "This file has a header line, as Neo Financial exports do, but this account reads CIBC files. " +
                     "Set the account's statement format to Neo, or choose another account.");
             }
             // An EQ Bank file would read its signed amount as money out and its balance as money in.
-            if (string.Equals(csv.GetField(DateColumn)?.Trim(), "Transfer date", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(csv.GetString(DateColumn).Trim(), "Transfer date", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidStatementException(
                     "This file has a header line, as EQ Bank exports do, but this account reads CIBC files. " +
                     "Set the account's statement format to EqBank, or choose another account.");
             }
-            var description = csv.GetField(DescriptionColumn);
-            if (string.IsNullOrEmpty(description) || !StatementText.TryParseDay(csv.GetField(DateColumn), out var date))
+            var description = csv.GetString(DescriptionColumn);
+            if (string.IsNullOrEmpty(description) || !StatementText.TryParseDay(csv.GetString(DateColumn), out var date))
             {
                 continue;
             }
             datedRows++;
-            if (MaskedCardNumber().IsMatch(csv.GetField(CardNumberColumn) ?? "")) cardRows++;
+            if (MaskedCardNumber().IsMatch(csv.GetString(CardNumberColumn))) cardRows++;
 
             // Every movement is kept; the flow rules decide later what counts as spending, income or neither.
-            AddIfAmount(transactions, csv.GetField(MoneyOutColumn), date, description, TransactionType.Debit);
-            AddIfAmount(transactions, csv.GetField(MoneyInColumn), date, description, TransactionType.Credit);
+            AddIfAmount(transactions, csv.GetString(MoneyOutColumn), date, description, TransactionType.Debit);
+            AddIfAmount(transactions, csv.GetString(MoneyInColumn), date, description, TransactionType.Credit);
         }
 
         // Not a single dated row: another bank's export, a spreadsheet, or not a CSV at all. Saying "0 imported"
