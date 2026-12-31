@@ -8,6 +8,7 @@ same local time in its zone, also over a change of summer time. One occurrence c
 **Time zones.** The repeats run on the local clock (Ical.Net), and this machine's time zone data (`TimeZoneInfo`) makes
 each local time a moment. Ical.Net has an older copy of the zone rules (NodaTime): with it, Alberta, which keeps UTC-6
 from November 2026 (tzdata 2026c), would be an hour off. Keep the `tzdata` of the image current.
+The `UNTIL` of a rule is a moment in UTC: the repeat compares it with the starts on the event's local clock.
 
 **Sources.** Each module gives its dated things through `ICalendarSource` (`Hestia.Modules.Calendar.Contracts`), in
 its `AddServices`: Tasks (`task-due`: open tasks on their due day), People (`birthday` every year, `reach-out`,
@@ -32,7 +33,7 @@ the other events still show. `dryRun: true` only says what would change.
 | --- | --- |
 | `GET /?from=&to=` | The items from one day to another (both included; default today and 30 days later; at most 400 days): by first day, then the whole-day items, then by time. Each item has `module`, `kind`, `title`, `text`, the days and times, `link`, and for an event its `eventId`. |
 | `POST /events`, `GET /events/{id}`, `PUT /events/{id}`, `DELETE /events/{id}` | An event. `PUT` replaces all values of all occurrences; the skipped days stay. |
-| `POST /events/{id}/skip` | `{ "date": "2026-10-27" }`: that occurrence of a repeated event does not happen. |
+| `POST /events/{id}/skip` | `{ "date": "2026-10-27" }`: that occurrence of a repeated event does not happen. `date` is the `startDate` that the calendar shows (a day of the host's zone); `skippedDates` has its day in the event's own zone. |
 | `GET /feed.ics?token=` | The calendar feed (see below): an `.ics` file that a calendar app subscribes to. |
 | `POST /import` | Imports an `.ics` text (see above). The answer has the counts and each event with its action (`Add`, `Update`, `Same`, `Delete`, `Skip`). |
 
