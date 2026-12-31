@@ -434,7 +434,8 @@ With a cash account, Finance adds the money of the GIC to that account as transa
 - the maturity: the principal in (`Transfer`) and the last interest (`Income`), two rows on the maturity date;
 - a renewal moves the money from GIC to GIC: no maturity row for the renewed GIC and no purchase for the renewal. When
   the renewal takes more than the maturity value, the difference goes out ("GIC renewal top-up"); when less, it comes
-  in ("GIC renewal cash out").
+  in ("GIC renewal cash out"). A renewal without a cash account still gives the money that it does not take back to the
+  cash account of the renewed GIC; it takes no top-up from there.
 
 The rows have `gicId`, their flow is locked, and their hash starts with `gic:`. A change to a GIC (add, edit, renew,
 delete) brings its rows up to date in the same database transaction. A worker adds the payments whose day has come:
