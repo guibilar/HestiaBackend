@@ -46,7 +46,8 @@ public sealed class CalendarService(CalendarDbContext db, CalendarDays days)
         {
             throw new InvalidInputException("date", "Choose the day of the occurrence to skip.");
         }
-        calendarEvent.SkippedDates = SkippedDates.Write(SkippedDates.Read(calendarEvent.SkippedDates).Append(date));
+        var day = Occurrences.SkipDay(calendarEvent, date, days.TimeZone);
+        calendarEvent.SkippedDates = SkippedDates.Write(SkippedDates.Read(calendarEvent.SkippedDates).Append(day));
         calendarEvent.UpdatedAt = days.Now;
         await db.SaveChangesAsync(cancellationToken);
         return Dto(calendarEvent);

@@ -44,11 +44,12 @@ public class GicCash(
         await transactions.LockGicRowsAsync(cancellationToken);
         var today = calendar.Today();
         var all = await gics.GetAllAsync(cancellationToken);
-        var renewals = all.Where(g => g.RenewedFromId is not null).ToDictionary(g => g.RenewedFromId!.Value);
+        // A renewal that is about to be deleted renews nothing: the maturity of the GIC that it renewed comes back.
+        var renewals = all.Where(g => g.RenewedFromId is not null && g.Id != without).ToDictionary(g => g.RenewedFromId!.Value);
         var byId = all.ToDictionary(g => g.Id);
         var planned = all
-            .Where(g => g.CashAccountId is not null && g.Id != without)
-            .SelectMany(g => Planned(g, byId, renewals))
+            .Where(g => g.Id != without)
+            .SelectMany(g => g.CashAccountId is not null ? Planned(g, byId, renewals) : MoneyBack(g, byId))
             .Where(row => row.Date <= today)
             .ToList();
 
@@ -237,6 +238,31 @@ public class GicCash(
 
     private static decimal Signed(Transaction t) => t.TransactionType == TransactionType.Credit ? t.Amount : -t.Amount;
 
+    /// <summary>
+    /// The rows of a GIC without a cash account: none, unless it renews a GIC that has one and takes less than the maturity
+    /// value. The rest then goes back to the cash account of the renewed GIC.
+    /// </summary>
+    private static IEnumerable<PlannedRow> MoneyBack(Gic gic, Dictionary<Guid, Gic> byId)
+    {
+        if (gic.RenewedFromId is not { } renewedId || !byId.TryGetValue(renewedId, out var renewed) ||
+            renewed.CashAccountId is not { } accountId)
+        {
+            yield break;
+        }
+        var rest = MaturityValue(renewed) - gic.Principal;
+        if (rest > 0m)
+        {
+            yield return new PlannedRow(gic.Id, "renewal", "renewal", accountId, renewed.CashAccount?.Type ?? AccountType.Chequing,
+                gic.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), rest, Flow.Transfer, $"GIC renewal cash out · {gic.Issuer}");
+        }
+    }
+
+    private static decimal MaturityValue(Gic gic)
+    {
+        var terms = GicTerms.Of(gic);
+        return GicCalculator.Calculate(terms, terms.MaturityDate).MaturityValue;
+    }
+
     /// <summary>The rows of one GIC, on every day, in its cash account.</summary>
     private static IEnumerable<PlannedRow> Planned(Gic gic, Dictionary<Guid, Gic> byId, Dictionary<Guid, Gic> renewals)
     {
@@ -250,8 +276,7 @@ public class GicCash(
         if (gic.RenewedFromId is { } renewedId && byId.TryGetValue(renewedId, out var renewed))
         {
             // The money of the renewed GIC pays for this one: only the difference goes through the cash account.
-            var renewedTerms = GicTerms.Of(renewed);
-            var difference = gic.Principal - GicCalculator.Calculate(renewedTerms, renewedTerms.MaturityDate).MaturityValue;
+            var difference = gic.Principal - MaturityValue(renewed);
             if (difference > 0m)
             {
                 yield return Row("renewal", "renewal", start, -difference, Flow.Transfer, "GIC renewal top-up");

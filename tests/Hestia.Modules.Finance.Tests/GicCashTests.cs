@@ -238,6 +238,46 @@ public class GicCashTests
         Assert.All(descriptions.Skip(1), d => Assert.Equal("GIC interest · Oaken", d));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADeletedRenewal_BringsBackTheMaturityOfTheGicThatItRenewed(bool renewalHasCashAccount)
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var holding = await HoldingAccountAsync(client);
+        var first = await AddAsync(client, Gic(holding, 10_000m, 5m, "2025-01-01", "2026-01-01", GicInterest.CompoundAnnually, Chequing));
+        var before = await RowsAsync(factory);
+        // 10,500 comes back and the renewal takes 4,000: the rest goes to the cash account, also when the renewal has none.
+        var renewal = await AddAsync(client, Gic(holding, 4_000m, 4m, "2026-01-01", "2027-01-01", GicInterest.CompoundAnnually,
+            renewalHasCashAccount ? Chequing : null), $"{Gics}/{first.Id}/renew");
+        Assert.Equal(
+            [
+                ("purchase", "2025-01-01", -10_000m, Flow.Transfer, false),
+                ("renewal", "2026-01-01", 6_500m, Flow.Transfer, false),
+            ],
+            await RowsAsync(factory));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Gics}/{renewal.Id}")).StatusCode);
+
+        Assert.Equal(3, before.Count);
+        Assert.Equal(before, await RowsAsync(factory));
+    }
+
+    [Fact]
+    public async Task ARenewalWithoutACashAccount_TakesNoTopUpFromTheCashAccountOfTheRenewedGic()
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var holding = await HoldingAccountAsync(client);
+        var first = await AddAsync(client, Gic(holding, 10_000m, 5m, "2025-01-01", "2026-01-01", GicInterest.CompoundAnnually, Chequing));
+
+        await AddAsync(client, Gic(holding, 11_000m, 4m, "2026-01-01", "2027-01-01", GicInterest.CompoundAnnually, null),
+            $"{Gics}/{first.Id}/renew");
+
+        Assert.Equal("purchase", Assert.Single(await RowsAsync(factory)).Event);
+    }
+
     [Fact]
     public async Task ARenewal_MovesOnlyTheDifference_ThroughTheCashAccount()
     {

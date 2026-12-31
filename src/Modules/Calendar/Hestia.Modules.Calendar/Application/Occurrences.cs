@@ -114,7 +114,31 @@ public static class Occurrences
             var touches = startsAt < range.End && (endsAt > range.Start || (endsAt == startsAt && startsAt >= range.Start));
             return touches ? [Timed(startsAt, endsAt, range.TimeZone)] : [];
         }
-        return RepeatedTimed(calendarEvent, startsAt, endsAt - startsAt, range);
+        var skipped = SkippedDates.Read(calendarEvent.SkippedDates).ToHashSet();
+        return RepeatedTimed(calendarEvent, startsAt, endsAt - startsAt, range)
+            .Where(o => !skipped.Contains(o.LocalDay))
+            .Take(MaxPerEvent)
+            .Select(o => o.Occurrence)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The day to store for a skip of the occurrence that the calendar shows on <paramref name="shownDay"/>. The calendar
+    /// shows days of the host's zone, and the skipped days are days of the event's own zone: a Tuesday morning in Tokyo
+    /// is a Monday in Canada. A day without an occurrence stays as it is.
+    /// </summary>
+    public static DateOnly SkipDay(CalendarEvent calendarEvent, DateOnly shownDay, TimeZoneInfo hostZone)
+    {
+        if (calendarEvent.AllDay || calendarEvent.Repeat is null || calendarEvent.StartsAt is not { } startsAt)
+        {
+            return shownDay;
+        }
+        var length = calendarEvent.EndsAt is { } endsAt && endsAt >= startsAt ? endsAt - startsAt : TimeSpan.Zero;
+        // The occurrences that are skipped already count too: the same skip twice gives the same day.
+        return RepeatedTimed(calendarEvent, startsAt, length, new CalendarRange(shownDay, shownDay, hostZone))
+            .Where(o => o.Occurrence.StartDate == shownDay)
+            .Select(o => (DateOnly?)o.LocalDay)
+            .FirstOrDefault() ?? shownDay;
     }
 
     private static List<Occurrence> RepeatedAllDay(CalendarEvent calendarEvent, DateOnly start, int extraDays, CalendarRange range)
@@ -144,9 +168,10 @@ public static class Occurrences
         return list;
     }
 
-    private static List<Occurrence> RepeatedTimed(CalendarEvent calendarEvent, DateTimeOffset startsAt, TimeSpan length, CalendarRange range)
+    /// <summary>The occurrences that touch the range, skipped ones too, each with its local day in the zone of the event.</summary>
+    private static IEnumerable<(Occurrence Occurrence, DateOnly LocalDay)> RepeatedTimed(CalendarEvent calendarEvent,
+        DateTimeOffset startsAt, TimeSpan length, CalendarRange range)
     {
-        var skipped = SkippedDates.Read(calendarEvent.SkippedDates).ToHashSet();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(calendarEvent.TimeZone);
         var localStart = TimeZoneInfo.ConvertTime(startsAt, zone).DateTime;
         // The repeat runs on the local clock with no zone (a floating time), and this machine's time zone data
@@ -155,9 +180,8 @@ public static class Occurrences
         var pattern = new Ical.Net.CalendarComponents.CalendarEvent
         {
             DtStart = new CalDateTime(localStart, tzId: null),
-            RecurrenceRule = new RecurrencePattern(calendarEvent.Repeat!)
+            RecurrenceRule = LocalRule(calendarEvent.Repeat!, zone)
         };
-        var list = new List<Occurrence>();
         // An occurrence that starts before the range and ends in it touches it too.
         var from = range.Start - length - TimeSpan.FromDays(1);
         var localFrom = from < startsAt ? localStart : TimeZoneInfo.ConvertTime(from, zone).DateTime;
@@ -165,19 +189,32 @@ public static class Occurrences
         {
             var local = DateTime.SpecifyKind(occurrence.Period.StartTime.Value, DateTimeKind.Unspecified);
             var start = Moment(local, zone);
-            if (start >= range.End || list.Count >= MaxPerEvent)
+            if (start >= range.End)
             {
-                break;
+                yield break;
             }
             var end = start + length;
             var touches = end > range.Start || (length == TimeSpan.Zero && start >= range.Start);
-            // A skip is the local day of the occurrence in the time zone of the event.
-            if (touches && !skipped.Contains(DateOnly.FromDateTime(local)))
+            if (touches)
             {
-                list.Add(Timed(start, end, range.TimeZone));
+                yield return (Timed(start, end, range.TimeZone), DateOnly.FromDateTime(local));
             }
         }
-        return list;
+    }
+
+    /// <summary>
+    /// The rule for the local clock of the zone. Its UNTIL is a moment in UTC (RFC 5545), and Ical.Net compares it with
+    /// the local starts as it is: it becomes the local time of that moment, or the repeat ends some hours off.
+    /// </summary>
+    private static RecurrencePattern LocalRule(string repeat, TimeZoneInfo zone)
+    {
+        var rule = new RecurrencePattern(repeat);
+        if (rule.Until is { IsUtc: true } until)
+        {
+            var utc = DateTime.SpecifyKind(until.Value, DateTimeKind.Utc);
+            rule.Until = new CalDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, zone), tzId: null);
+        }
+        return rule;
     }
 
     /// <summary>A local time in a zone as a moment. A time in the gap of a change to summer time moves to after the gap.</summary>

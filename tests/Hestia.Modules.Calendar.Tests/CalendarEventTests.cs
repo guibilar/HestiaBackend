@@ -110,6 +110,48 @@ public class CalendarEventTests
             after.Items.Where(i => i.EventId == standup.Id).Select(i => i.StartDate));
     }
 
+    [Theory]
+    // Until the end of October 20th in Toronto. In UTC that is the 21st: the 02:00 event of the 21st is not in the series.
+    [InlineData("America/Toronto", "2026-10-18T06:00:00Z", "20261021T035959Z", 3)]
+    // Exactly the last start, east of Greenwich: 20:00 in Tokyo on the 20th.
+    [InlineData("Asia/Tokyo", "2026-10-18T11:00:00Z", "20261020T110000Z", 3)]
+    // Over the end of summer time: 01:30 in Toronto, until the end of November 2nd.
+    [InlineData("America/Toronto", "2026-10-31T05:30:00Z", "20261103T045959Z", 3)]
+    public async Task ARepeatWithAnEnd_EndsAtThatMoment_InTheZoneOfTheEvent(string zone, string start, string until, int count)
+    {
+        await using var host = CalendarHost.Start();
+        var startsAt = DateTimeOffset.Parse(start, System.Globalization.CultureInfo.InvariantCulture);
+        var added = await host.AddAsync(new CalendarEventRequest("Pills", StartsAt: startsAt, EndsAt: startsAt.AddMinutes(5),
+            TimeZone: zone, Repeat: $"FREQ=DAILY;UNTIL={until}"));
+
+        var view = await host.ViewAsync(Today, Today.AddDays(30));
+
+        Assert.Equal(count, view.Items.Count(i => i.EventId == added.Id));
+    }
+
+    [Fact]
+    public async Task ASkip_TakesTheDayThatTheCalendarShows_ForAnEventOfAnotherZone()
+    {
+        await using var host = CalendarHost.Start();
+        // 09:00 in Tokyo on Tuesdays: Monday 20:00 in Toronto.
+        var start = new DateTimeOffset(2026, 10, 20, 0, 0, 0, TimeSpan.Zero);
+        var call = await host.AddAsync(new CalendarEventRequest("Call", StartsAt: start, EndsAt: start.AddHours(1),
+            TimeZone: "Asia/Tokyo", Repeat: "FREQ=WEEKLY;BYDAY=TU"));
+        async Task<List<DateOnly>> DaysAsync() => (await host.ViewAsync(Today, new DateOnly(2026, 11, 5))).Items
+            .Where(i => i.EventId == call.Id).Select(i => i.StartDate).ToList();
+        Assert.Equal([new DateOnly(2026, 10, 19), new DateOnly(2026, 10, 26), new DateOnly(2026, 11, 2)], await DaysAsync());
+
+        // Twice: the second one changes nothing.
+        for (var i = 0; i < 2; i++)
+        {
+            var skip = await host.Client.PostAsJsonAsync($"{CalendarHost.Calendar}/events/{call.Id}/skip",
+                new CalendarSkipRequest(new DateOnly(2026, 10, 26)), HestiaApiFactory.Json);
+            Assert.Equal([new DateOnly(2026, 10, 27)], (await skip.ReadAsync<CalendarEventDto>()).SkippedDates);
+        }
+
+        Assert.Equal([new DateOnly(2026, 10, 19), new DateOnly(2026, 11, 2)], await DaysAsync());
+    }
+
     [Fact]
     public async Task ASingleEvent_CannotSkipADay()
     {

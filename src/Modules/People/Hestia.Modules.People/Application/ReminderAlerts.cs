@@ -111,7 +111,7 @@ public sealed class ReminderAlerts(PeopleDbContext db, PeopleDays days) : IAlert
         return new AlertCandidate($"{LoanPrefix}{loan.Id}", "loan-overdue",
             loan.Direction == LoanDirection.Lent ? "Lent item not back" : "Borrowed item to return",
             loan.Direction == LoanDirection.Lent
-                ? "{person} has your {item} since {date}"
+                ? "{person} still has your {item} (due on {date})"
                 : "Return the {item} of {person} (due on {date})",
             values, AlertSeverity.Neutral, $"/people/{loan.PersonId}", $"3|{loan.DueOn:yyyy-MM-dd}|{loan.ItemName}|{loan.Id}");
     }
