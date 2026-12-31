@@ -36,7 +36,8 @@ public class ReminderAlertTests
         Assert.Equal(AlertValue.Day(new DateOnly(2026, 10, 20)), birthday.Values["date"]);
         Assert.Equal(AlertValue.Count(36), birthday.Values["age"]);
         var loan = Assert.Single(alerts, a => a.Kind == "loan-overdue");
-        Assert.Equal(("{person} has your {item} since {date}", $"/people/{ana.Id}"), (loan.Text, loan.Link));
+        Assert.Equal(("{person} still has your {item} (due on {date})", $"/people/{ana.Id}"), (loan.Text, loan.Link));
+        Assert.Equal(AlertValue.Day(Today.AddDays(-1)), loan.Values["date"]);
 
         var today = await (await host.Client.GetAsync("/api/today?refresh=true")).ReadAsync<TodayDto>();
         Assert.Equal(3, today.Cards.Count(card => card.Module == "People" && card.Type == TodayCardType.Attention));
