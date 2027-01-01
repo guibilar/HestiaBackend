@@ -21,8 +21,8 @@ after `SaveChanges`, or, in an explicit transaction, when the transaction commit
 nothing. This path is not durable: if the process stops between the commit and the publish, the event is lost.
 
 **Durable module events (T38).** Every module with events uses them (T78; `DurableModuleEventsTests` checks it). Only
-the Sample module keeps the in-memory path above, to show it. A module opts in when it registers its DbContext, and adds
-the outbox table to its model:
+the Sample module (a template, not in the host) keeps the in-memory path above, to show it. A module opts in when it
+registers its DbContext, and adds the outbox table to its model:
 
 ```csharp
 services.AddModuleDbContext<DocumentsDbContext>(DocumentsDbContext.SchemaName, database => database.UseDurableEvents());

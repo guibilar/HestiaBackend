@@ -72,7 +72,6 @@ Today tile in v1.
 
 | Setting (`Home` section) | Default | Description |
 | --- | --- | --- |
-| `TimeZone` | (shared) | An override of `Hestia:TimeZone`. Leave it empty. |
 | `WarrantySoonDays` | `30` | The days of "ends soon": the alerts, `warranty=expiring`, and the summary. |
 
 **Backups.** The `home` schema is in the Hestia database, so the backup job (T24) dumps it. The CI backup check restores

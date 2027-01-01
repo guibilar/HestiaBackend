@@ -50,11 +50,7 @@ public sealed class PeopleHost : IAsyncDisposable
     /// <summary>The test settings: the time zone of all modules, and the Documents OCR off.</summary>
     public static Dictionary<string, string?> Settings(IReadOnlyDictionary<string, string?>? more = null) => TestHost.Settings(new Dictionary<string, string?>
     {
-        ["People:TimeZone"] = TimeZone,
-        ["Home:TimeZone"] = TimeZone,
-        ["Tasks:TimeZone"] = TimeZone,
-        ["Today:TimeZone"] = TimeZone,
-        ["Alerts:TimeZone"] = TimeZone,
+        ["Hestia:TimeZone"] = TimeZone,
         ["Documents:Ocr:Enabled"] = "false"
     }, more);
 

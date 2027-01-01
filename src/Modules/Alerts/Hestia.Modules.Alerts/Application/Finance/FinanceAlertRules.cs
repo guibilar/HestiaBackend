@@ -3,9 +3,8 @@ using Hestia.Modules.Alerts.Contracts;
 namespace Hestia.Modules.Alerts.Application.Finance;
 
 /// <summary>
-/// The finance (Money) "Needs attention" rules, from the finance reports (T15: moved from the Today module, with the same
-/// results for the same data). The rules are the same as the web dashboard (<c>attention.ts</c>) and the Android app
-/// (<c>core/logic/Attention.kt</c>). A report that did not load is null: its rules give nothing, and their keys stay as
+/// The finance (Money) "Needs attention" rules, from the finance reports (T15). The clients show the alerts and
+/// have no rules of their own. A report that did not load is null: its rules give nothing, and their keys stay as
 /// they are (the result does not cover them).
 /// </summary>
 public static class FinanceAlertRules

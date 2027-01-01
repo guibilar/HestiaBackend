@@ -4,8 +4,8 @@ using Hestia.Modules.Today.Contracts;
 namespace Hestia.Modules.Today.Tests;
 
 /// <summary>
-/// The finance tile rules, case by case. The cases come from the web dashboard tests (dashboard-stats.spec.ts), so the
-/// places give the same answer. The attention rules are in the Alerts module now (T15): see FinanceAlertRulesTests.
+/// The finance tile rules, case by case. The web and Android apps show these tiles and have no
+/// copy of the rules. The attention rules are in the Alerts module now (T15): see FinanceAlertRulesTests.
 /// </summary>
 public sealed class FinanceCardsTests
 {
@@ -55,6 +55,19 @@ public sealed class FinanceCardsTests
         Assert.Equal(TodayValue.Percent(20m), tile.Values["change"]);
         Assert.Equal(TodayValue.Plain("Aug 1–5"), tile.Values["period"]);
         Assert.Equal((TodaySeverity.Good, TodayTrend.Down), (tile.Severity, tile.Trend));
+    }
+
+    [Theory]
+    [InlineData(299, 300)]
+    [InlineData(300, 300)]
+    [InlineData(302, 300)]
+    public void SpentTile_Within1PercentOfLastMonth_IsAboutTheSame(int spent, int previous)
+    {
+        var tile = FinanceCards.SpentTile(Month(spent, previousToDate: previous), null, September5);
+
+        Assert.Equal("About the same as {period}", tile.Text);
+        Assert.Equal(TodayValue.Plain("Aug 1–5"), tile.Values["period"]);
+        Assert.Equal((TodaySeverity.Neutral, (TodayTrend?)null), (tile.Severity, tile.Trend));
     }
 
     [Fact]

@@ -14,7 +14,7 @@ public enum SubscriptionDecision
 }
 
 /// <summary>
-/// A recurring payment that Finance found (<c>GET /api/Reports/recurring</c>), with what the user decided about it.
+/// A recurring payment that Finance found (<c>IFinanceQueries.GetRecurringAsync</c>), with what the user decided about it.
 /// </summary>
 /// <param name="Id">Stable for the same merchant and cadence (a hash): the id in the URLs.</param>
 /// <param name="Merchant">The merchant as Finance names it, for example <c>NETFLIX.COM</c>.</param>

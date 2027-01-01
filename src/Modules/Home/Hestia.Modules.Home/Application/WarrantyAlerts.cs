@@ -1,7 +1,9 @@
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.Home.Contracts;
 using Hestia.Modules.Home.Infrastructure;
+using Hestia.Platform.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.Home.Application;
 
@@ -15,9 +17,9 @@ namespace Hestia.Modules.Home.Application;
 /// same day as the warranty. The Documents module warns about that document already.</para>
 /// <para>The Alerts module checks all items on its timer (a warranty starts to end because time passes). After an item
 /// event, <see cref="HomeAlertsConsumer"/> checks only that item (<see cref="AlertCheckContext.Target"/>). "Today" is the
-/// day of the check in <c>Home:TimeZone</c>.</para>
+/// day of the check in <c>Hestia:TimeZone</c>.</para>
 /// </remarks>
-public sealed class WarrantyAlerts(HomeDbContext db, HomeDays days, ItemRelations relations) : IAlertSource
+public sealed class WarrantyAlerts(HomeDbContext db, HestiaDays days, IOptions<HomeOptions> options, ItemRelations relations) : IAlertSource
 {
     public const string SourceName = "Home.Warranty";
     public const string ModuleName = "Home";
@@ -33,7 +35,7 @@ public sealed class WarrantyAlerts(HomeDbContext db, HomeDays days, ItemRelation
     public async Task<AlertCheckResult> CheckAsync(AlertCheckContext context, CancellationToken cancellationToken)
     {
         var today = days.DayOf(context.Now);
-        var soon = days.SoonUntil(today);
+        var soon = options.Value.SoonUntil(today);
         var items = db.Items.AsNoTracking().Where(i => i.WarrantyUntil >= today && i.WarrantyUntil <= soon);
 
         IReadOnlyList<string> covered;

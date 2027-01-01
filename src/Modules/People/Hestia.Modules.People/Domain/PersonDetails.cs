@@ -1,76 +1,15 @@
-using System.Text.RegularExpressions;
 using Hestia.Modules.People.Contracts;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Text;
 
 namespace Hestia.Modules.People.Domain;
-
-/// <summary>
-/// The groups of a person, as the tags of the other modules: one text column <c>|group1|group2|</c>, so a filter by group
-/// is a text search for <c>|group|</c>. Groups are in lower case; the clients show them with a capital first letter.
-/// </summary>
-public static partial class PersonGroups
-{
-    public const int MaxGroups = 20;
-    public const int MaxGroupLength = 50;
-    public const char Separator = '|';
-
-    /// <summary>The longest stored value: 20 groups of 50 characters, each after a separator, and the last separator.</summary>
-    public const int MaxStoredLength = MaxGroups * (MaxGroupLength + 1) + 1;
-
-    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
-    private static partial Regex Spaces();
-
-    /// <summary>One line of text: trimmed, with single spaces.</summary>
-    public static string OneLine(string value) => Spaces().Replace(value.Trim(), " ");
-
-    /// <summary>
-    /// The groups as the user gave them, cleaned: each value can hold several groups with commas between them. A group is
-    /// trimmed, in lower case, with single spaces. Empty groups and repeats are left out.
-    /// </summary>
-    /// <exception cref="InvalidInputException">A group is too long or has a "|", or there are too many groups.</exception>
-    public static List<string> Normalize(IEnumerable<string?>? values)
-    {
-        var groups = new List<string>();
-        foreach (var value in values ?? [])
-        {
-            foreach (var part in (value ?? string.Empty).Split(','))
-            {
-                var group = OneLine(part).ToLowerInvariant();
-                if (group.Length == 0 || groups.Contains(group))
-                {
-                    continue;
-                }
-                if (group.Contains(Separator))
-                {
-                    throw new InvalidInputException("groups", $"A group cannot have the character \"{Separator}\".");
-                }
-                if (group.Length > MaxGroupLength)
-                {
-                    throw new InvalidInputException("groups", $"A group can have at most {MaxGroupLength} characters.");
-                }
-                groups.Add(group);
-            }
-        }
-        if (groups.Count > MaxGroups)
-        {
-            throw new InvalidInputException("groups", $"A person can be in at most {MaxGroups} groups.");
-        }
-        return groups;
-    }
-
-    public static string Store(IReadOnlyCollection<string> groups) =>
-        groups.Count == 0 ? string.Empty : $"{Separator}{string.Join(Separator, groups)}{Separator}";
-
-    public static List<string> Read(string stored) =>
-        stored.Split(Separator, StringSplitOptions.RemoveEmptyEntries).ToList();
-
-    /// <summary>The text to search for in the stored value, to find one group.</summary>
-    public static string Pattern(string group) => $"{Separator}{group}{Separator}";
-}
 
 /// <summary>The checks and the clean-up of the values that the user sends.</summary>
 public static class PeopleText
 {
+    /// <summary>The groups, cleaned (<see cref="TagText.Normalize"/>).</summary>
+    public static List<string> CleanGroups(IEnumerable<string?>? groups) => TagText.Normalize(groups, "A person can be in", "groups", "group");
+
     /// <summary>The largest amount that an amount column can keep (numeric(12,2)).</summary>
     public const decimal MaxAmount = 9_999_999_999.99m;
 
@@ -85,7 +24,7 @@ public static class PeopleText
         {
             return null;
         }
-        var text = PersonGroups.OneLine(value);
+        var text = TagText.OneLine(value);
         if (text.Length > maxLength)
         {
             throw new InvalidInputException(field, $"The {field} can have at most {maxLength} characters.");

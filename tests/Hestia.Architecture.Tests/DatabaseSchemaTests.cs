@@ -69,7 +69,7 @@ public class DatabaseSchemaTests
             .Where(outbox => outbox.Table is not null)
             .ToList();
 
-        Assert.Contains(outboxes, outbox => outbox.Module == "Sample");
+        Assert.Contains(outboxes, outbox => outbox.Module == "Tasks");
         Assert.All(outboxes, outbox =>
         {
             Assert.Equal(outbox.Module.ToLowerInvariant(), outbox.Schema);

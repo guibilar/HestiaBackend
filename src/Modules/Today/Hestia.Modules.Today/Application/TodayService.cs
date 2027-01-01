@@ -5,6 +5,7 @@ using Hestia.Modules.Calendar.Contracts;
 using Hestia.Modules.Journal.Contracts;
 using Hestia.Modules.Today.Contracts;
 using Hestia.Platform.Auth;
+using Hestia.Platform.Hosting;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -26,16 +27,15 @@ public sealed class TodayService(
     IServiceScopeFactory scopes,
     IMemoryCache cache,
     IOptions<TodayOptions> options,
-    TimeProvider time,
+    HestiaDays days,
     ILogger<TodayService> logger)
 {
     private readonly TodayOptions _options = options.Value;
 
     public async Task<TodayDto> GetAsync(ClaimsPrincipal user, bool refresh, CancellationToken cancellationToken)
     {
-        var timeZone = _options.GetTimeZone();
-        var now = time.GetUtcNow();
-        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timeZone).DateTime);
+        var now = days.Now;
+        var date = days.DayOf(now);
 
         // Per user and scope: a read-only user never gets the answer of a full user from the cache, and the reverse.
         var key = $"today:{user.FindFirstValue(ClaimTypes.NameIdentifier)}:{HestiaUser.ScopeOf(user)}:{date:yyyy-MM-dd}";
@@ -44,7 +44,7 @@ public sealed class TodayService(
             return cached;
         }
 
-        var context = new TodayContext(date, timeZone, user);
+        var context = new TodayContext(date, days.TimeZone, user);
         var fromProviders = Task.WhenAll(providers.Select(provider => RunAsync(provider, context, cancellationToken)));
         var fromAlerts = RunAlertsAsync(refresh, cancellationToken);
         var agenda = AgendaAsync(date, cancellationToken);
@@ -223,35 +223,12 @@ public sealed class TodayOptions
 {
     public const string SectionName = "Today";
 
-    /// <summary>
-    /// IANA time zone (for example America/Edmonton) of this module. Without a value, the shared Hestia:TimeZone (T85,
-    /// Docker: TZ) applies; set it here only to override that.
-    /// </summary>
-    public string TimeZone { get; set; } = "UTC";
-
     /// <summary>How long the host keeps a complete answer for a user. Zero turns the cache off.</summary>
     public TimeSpan CacheDuration { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>How long the host waits for one provider. After it, that module is "Failed".</summary>
     public TimeSpan ProviderTimeout { get; set; } = TimeSpan.FromSeconds(15);
 
-    public TimeZoneInfo GetTimeZone() => TimeZoneInfo.FindSystemTimeZoneById(TimeZone);
-
     /// <summary>True when the settings can work. The host checks this at start.</summary>
-    public bool IsValid()
-    {
-        if (CacheDuration < TimeSpan.Zero || ProviderTimeout <= TimeSpan.Zero)
-        {
-            return false;
-        }
-        try
-        {
-            GetTimeZone();
-            return true;
-        }
-        catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            return false;
-        }
-    }
+    public bool IsValid() => CacheDuration >= TimeSpan.Zero && ProviderTimeout > TimeSpan.Zero;
 }

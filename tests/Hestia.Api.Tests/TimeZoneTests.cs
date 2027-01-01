@@ -1,35 +1,54 @@
-using Hestia.Modules.Home.Application;
-using Hestia.Modules.People.Application;
-using Hestia.Modules.Tasks.Application;
+using Hestia.Platform.Hosting;
 using Hestia.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Hestia.Api.Tests;
 
-/// <summary>T85: one time zone for all modules (<c>Hestia:TimeZone</c>), with a module setting as an override.</summary>
+/// <summary>T85: one time zone for all modules (<c>Hestia:TimeZone</c>).</summary>
 public class TimeZoneTests
 {
     [Fact]
-    public async Task EveryModule_UsesTheSharedZone_AndAnOverrideWins_WithAWarning()
+    public async Task TheHost_UsesTheZoneOfTheSetting_AndLogsIt()
     {
         var logs = new LogCapture();
-        await using var factory = new HestiaApiFactory(new Dictionary<string, string?>
-        {
-            ["Hestia:TimeZone"] = "America/Edmonton",
-            ["Tasks:TimeZone"] = "",
-            ["Home:TimeZone"] = "",
-            ["People:TimeZone"] = "Europe/Lisbon",
-        }, services => services.AddSingleton<ILoggerProvider>(logs));
+        // 03:00 UTC on October 1st is still September 30th in Edmonton.
+        await using var factory = new HestiaApiFactory(new Dictionary<string, string?> { ["Hestia:TimeZone"] = "America/Edmonton" },
+            services =>
+            {
+                services.AddSingleton<ILoggerProvider>(logs);
+                services.AddSingleton<TimeProvider>(new FixedClock(new DateTimeOffset(2026, 10, 1, 3, 0, 0, TimeSpan.Zero)));
+            });
         factory.CreateClient();
 
-        Assert.Equal("America/Edmonton", factory.Services.GetRequiredService<IOptions<TasksOptions>>().Value.TimeZone);
-        Assert.Equal("America/Edmonton", factory.Services.GetRequiredService<IOptions<HomeOptions>>().Value.TimeZone);
-        Assert.Equal("Europe/Lisbon", factory.Services.GetRequiredService<IOptions<PeopleOptions>>().Value.TimeZone);
-
+        var days = factory.Services.GetRequiredService<HestiaDays>();
+        Assert.Equal("America/Edmonton", days.TimeZone.Id);
+        Assert.Equal(new DateOnly(2026, 9, 30), days.Today);
+        Assert.Equal(new DateOnly(2026, 10, 1), days.DayOf(new DateTimeOffset(2026, 10, 1, 7, 0, 0, TimeSpan.Zero)));
         Assert.Single(logs.Find("Time zone: America/Edmonton", LogLevel.Information));
-        var warning = Assert.Single(logs.Find(":TimeZone is", LogLevel.Warning));
-        Assert.Contains("People:TimeZone is Europe/Lisbon", warning.Message);
+    }
+
+    [Fact]
+    public async Task WithoutAValue_TheZoneIsUtc()
+    {
+        await using var factory = new HestiaApiFactory(new Dictionary<string, string?> { ["Hestia:TimeZone"] = " " });
+        factory.CreateClient();
+
+        Assert.Equal("UTC", factory.Services.GetRequiredService<HestiaDays>().TimeZone.Id);
+    }
+
+    [Fact]
+    public async Task AnUnknownTimeZone_StopsTheHost()
+    {
+        await using var factory = new HestiaApiFactory(new Dictionary<string, string?> { ["Hestia:TimeZone"] = "Mars/Olympus" });
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains("Hestia:TimeZone is \"Mars/Olympus\"", error.ToString());
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }

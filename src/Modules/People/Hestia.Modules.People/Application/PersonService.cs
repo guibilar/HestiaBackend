@@ -4,9 +4,12 @@ using Hestia.Modules.People.Domain;
 using Hestia.Modules.People.Infrastructure;
 using Hestia.Modules.Tasks.Contracts;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Hestia.Platform.Paging;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.People.Application;
 
@@ -25,7 +28,8 @@ public sealed class PersonService(
     IDocumentQueries documents,
     ITaskQueries tasks,
     PeopleReader reader,
-    PeopleDays days,
+    HestiaDays days,
+    IOptions<PeopleOptions> options,
     ILogger<PersonService> logger)
 {
     public const int MaxSearchLength = 200;
@@ -109,12 +113,12 @@ public sealed class PersonService(
         IQueryable<Person> people = db.People.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(query.Group))
         {
-            var groups = PersonGroups.Normalize([query.Group]);
+            var groups = PeopleText.CleanGroups([query.Group]);
             if (groups.Count != 1)
             {
                 throw new InvalidInputException("group", "Give one group.");
             }
-            var pattern = PersonGroups.Pattern(groups[0]);
+            var pattern = TagText.Pattern(groups[0]);
             people = people.Where(p => p.Groups.Contains(pattern));
         }
 
@@ -273,7 +277,7 @@ public sealed class PersonService(
     {
         var stored = await db.People.AsNoTracking().Where(p => p.Groups != string.Empty).Select(p => p.Groups)
             .ToListAsync(cancellationToken);
-        return stored.SelectMany(PersonGroups.Read)
+        return stored.SelectMany(TagText.Read)
             .GroupBy(g => g)
             .Select(g => new GroupCountDto(g.Key, g.Count()))
             .OrderBy(g => g.Name, StringComparer.Ordinal)
@@ -290,7 +294,7 @@ public sealed class PersonService(
             .OrderBy(p => p.ContactDueOn).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id)
             .ToList();
 
-        var until = today.AddDays(days.Options.UpcomingDays);
+        var until = today.AddDays(options.Value.UpcomingDays);
         var openIdeas = await db.Gifts.AsNoTracking().Where(g => g.GivenOn == null)
             .GroupBy(g => g.PersonId).Select(g => new { PersonId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.PersonId, g => g.Count, cancellationToken);
@@ -307,7 +311,7 @@ public sealed class PersonService(
     }
 
     private static PersonChanged Changed(Person person, PersonChange change, DateTimeOffset now) =>
-        new(person.Id, change, person.Name, PersonGroups.Read(person.Groups), now);
+        new(person.Id, change, person.Name, TagText.Read(person.Groups), now);
 }
 
 /// <summary>The details of a person that the user sets: checked and cleaned for a create and for a change.</summary>
@@ -339,7 +343,7 @@ public sealed record PersonDetails(
             PeopleText.Required(name, "name", Person.MaxNameLength, "Enter a name."),
             PeopleText.Line(nickname, "nickname", Person.MaxNicknameLength),
             PeopleText.Line(relationship, "relationship", Person.MaxRelationshipLength),
-            PersonGroups.Normalize(groups),
+            PeopleText.CleanGroups(groups),
             Birthdays.Check(birthday, today),
             cleanEmail,
             PeopleText.Line(phone, "phone", Person.MaxPhoneLength),
@@ -352,7 +356,7 @@ public sealed record PersonDetails(
         person.Name = Name;
         person.Nickname = Nickname;
         person.Relationship = Relationship;
-        person.Groups = PersonGroups.Store(Groups);
+        person.Groups = TagText.Store(Groups);
         person.BirthMonth = Birthday?.Month;
         person.BirthDay = Birthday?.Day;
         person.BirthYear = Birthday?.Year;

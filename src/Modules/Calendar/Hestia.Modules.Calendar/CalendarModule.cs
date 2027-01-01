@@ -3,7 +3,6 @@ using Hestia.Modules.Calendar.Application.Finance;
 using Hestia.Modules.Calendar.Contracts;
 using Hestia.Modules.Calendar.Endpoints;
 using Hestia.Modules.Calendar.Infrastructure;
-using Hestia.Platform.Hosting;
 using Hestia.Platform.Modules;
 using Hestia.Platform.Persistence;
 using Microsoft.AspNetCore.Routing;
@@ -34,13 +33,10 @@ public static class CalendarModuleExtensions
     {
         services.AddOptions<CalendarOptions>()
             .Bind(configuration.GetSection(CalendarOptions.SectionName))
-            // The shared zone (Hestia:TimeZone, T85), unless Calendar:TimeZone overrides it.
-            .PostConfigure(options => options.TimeZone = HestiaTimeZone.For(configuration, CalendarOptions.SectionName))
             .Validate(options => options.IsValid(), CalendarOptions.ValidationMessage)
             .ValidateOnStart();
 
         services.AddModuleDbContext<CalendarDbContext>(CalendarDbContext.SchemaName);
-        services.AddSingleton<CalendarDays>();
         services.AddScoped<CalendarService>();
         services.AddScoped<CalendarAgenda>();
         services.AddScoped<CalendarFeed>();

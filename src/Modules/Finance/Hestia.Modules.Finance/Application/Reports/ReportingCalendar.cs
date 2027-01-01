@@ -1,20 +1,13 @@
-using Microsoft.Extensions.Options;
+using Hestia.Platform.Hosting;
 
 namespace Hestia.Modules.Finance.Application.Reports;
 
 /// <summary>
-/// "Today" and "this month" in the configured time zone (<see cref="ReportOptions.TimeZone"/>). Transactions are
-/// stored as calendar dates at midnight UTC, so results are expressed the same way.
+/// "Today" and "this month" in the time zone of the host (<see cref="HestiaDays"/>). Transactions are stored as calendar dates at midnight UTC, so results are expressed the same way.
 /// </summary>
-public class ReportingCalendar(TimeProvider timeProvider, IOptions<ReportOptions> options)
+public class ReportingCalendar(HestiaDays days)
 {
-    private readonly TimeZoneInfo _timeZone = options.Value.GetTimeZone();
-
-    public DateTime Today()
-    {
-        var local = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), _timeZone);
-        return new DateTime(local.Year, local.Month, local.Day, 0, 0, 0, DateTimeKind.Utc);
-    }
+    public DateTime Today() => days.Today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
     public DateTime CurrentMonthStart()
     {

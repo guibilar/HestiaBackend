@@ -1,6 +1,7 @@
 # Add a new module
 
-This checklist copies the `Sample` module into a new module. The example name is `Documents`.
+This checklist copies the `Sample` module into a new module. The host does not have the Sample module: only its tests
+(`tests/Hestia.Modules.Sample.Tests`) run it, with the event tests of the platform. The example name is `Documents`.
 Replace `Documents` and `documents` with the name of your module.
 
 ## 1. Copy the projects
@@ -58,9 +59,10 @@ Make sure that the migration starts with `EnsureSchema(name: "documents")`, and 
 
 1. Copy `tests/Hestia.Modules.Sample.Tests/` to `tests/Hestia.Modules.Documents.Tests/`, and rename the project.
 2. Keep `TestDatabaseFixture.cs`. It starts the test database for the test assembly.
-3. Use `HestiaApiFactory` (in `tests/Hestia.Testing`) to run the full host with all modules. It signs every request
+3. In the test `.csproj`, remove the `ProjectReference` to the module: it comes with the host.
+4. Use `HestiaApiFactory` (in `tests/Hestia.Testing`) to run the full host with all modules. It signs every request
    in as a test user. Add one test that a request without sign-in gets 401: `new HestiaApiFactory(signedIn: false)`.
-4. Run the tests on both databases:
+5. Run the tests on both databases:
 
 ```bash
 dotnet test
@@ -252,11 +254,9 @@ modules. Today shows it, and the clients can poll it. The Documents module is th
 - **Alert rules that depend on a count** (for example "one alert per overdue task, or one alert for many"): a check of
   one target cannot know the count. Check everything: pass `target: null` to `IAlertChecks.CheckAsync`, with the
   trigger, and cover all the prefixes of the source.
-- **Your own days:** when "today" matters (due dates), give your options a `TimeZone` and fill it with
-  `.PostConfigure(options => options.TimeZone = HestiaTimeZone.For(configuration, SectionName))` (T85,
-  `Hestia.Platform.Hosting`): the shared `Hestia:TimeZone`, unless `<Module>:TimeZone` overrides it. Do not add a
-  Docker variable for it. Compute the day from the host's `TimeProvider`. In an alert source, use `context.Now` in your time zone, so the
-  Alerts module's clock and yours agree. Use the same day in your Today provider and your endpoints.
+- **Your own days:** when "today" matters (due dates), take
+  `HestiaDays` (`Hestia.Platform.Hosting`, T85): `Now`, `Today`, and `DayOf(moment)` in `Hestia:TimeZone`. Do not add a
+  time zone setting. In an alert source, use `context.Date` and `context.Now`, and in a Today provider `context.Date`.
 - **Enum names that clash:** do not name an enum `TaskStatus` or a class `Task` in a module (they clash with
   `System.Threading.Tasks`). The Tasks module uses `TaskItem` and `TaskItemStatus`.
 - **Tests with a moving clock:** a `TimeProvider` with a settable `Now` (see `TestClock` in the Tasks tests) tests a task

@@ -2,7 +2,9 @@ using Hestia.Modules.Tasks.Contracts;
 using Hestia.Modules.Tasks.Domain;
 using Hestia.Modules.Tasks.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Hestia.Platform.Paging;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -21,7 +23,7 @@ public sealed record TaskQuery(string? Status, string? Tag, string? Due, string?
 public sealed class TaskService(
     TasksDbContext db,
     TaskLinkTargets linkTargets,
-    TaskDays days,
+    HestiaDays days,
     IOptions<TasksOptions> options,
     ILogger<TaskService> logger)
 {
@@ -83,12 +85,12 @@ public sealed class TaskService(
         }
         if (!string.IsNullOrWhiteSpace(query.Tag))
         {
-            var tags = TaskTags.Normalize([query.Tag]);
+            var tags = TaskDetails.CleanTags([query.Tag]);
             if (tags.Count != 1)
             {
                 throw new InvalidInputException("tag", "Give one tag.");
             }
-            var pattern = TaskTags.Pattern(tags[0]);
+            var pattern = TagText.Pattern(tags[0]);
             tasks = tasks.Where(t => t.Tags.Contains(pattern));
         }
         tasks = FilterByDue(tasks, query.Due);
@@ -126,18 +128,6 @@ public sealed class TaskService(
         .OrderByDescending(t => t.DoneAt)
         .ThenByDescending(t => t.CreatedAt)
         .ThenByDescending(t => t.Id);
-
-    /// <summary>The tags in use (T86), by name, with the count of tasks (open and done) that have each one.</summary>
-    public async Task<List<TagCountDto>> TagsAsync(CancellationToken cancellationToken)
-    {
-        var stored = await db.Tasks.AsNoTracking().Where(t => t.Tags != "").Select(t => t.Tags).ToListAsync(cancellationToken);
-        return stored
-            .SelectMany(TaskTags.Read)
-            .GroupBy(tag => tag)
-            .Select(group => new TagCountDto(group.Key, group.Count()))
-            .OrderBy(tag => tag.Name, StringComparer.Ordinal)
-            .ToList();
-    }
 
     private IQueryable<TaskItem> FilterByDue(IQueryable<TaskItem> tasks, string? due)
     {
@@ -364,7 +354,7 @@ public sealed class TaskService(
     }
 
     private static TaskChanged Changed(TaskItem task, TaskChange change, DateTimeOffset now) =>
-        new(task.Id, change, task.Title, task.DueOn, TaskTags.Read(task.Tags), task.Repeat, task.Status, now);
+        new(task.Id, change, task.Title, task.DueOn, TagText.Read(task.Tags), task.Repeat, task.Status, now);
 
     /// <summary>Reads the tasks of an (ordered) query with their links and the time of the last completion.</summary>
     private static async Task<List<TaskSummaryDto>> SummariesAsync(IQueryable<TaskItem> tasks, CancellationToken cancellationToken)
@@ -379,7 +369,7 @@ public sealed class TaskService(
             })
             .ToListAsync(cancellationToken);
         return rows.Select(row => new TaskSummaryDto(row.Item.Id, row.Item.Title, row.Item.Notes, row.Item.DueOn,
-                TaskTags.Read(row.Item.Tags), row.Item.Status, row.Item.DoneAt, row.Item.Repeat, row.Item.SortOrder, row.LastDoneAt,
+                TagText.Read(row.Item.Tags), row.Item.Status, row.Item.DoneAt, row.Item.Repeat, row.Item.SortOrder, row.LastDoneAt,
                 row.Item.CreatedAt, row.Item.UpdatedAt, row.Links))
             .ToList();
     }

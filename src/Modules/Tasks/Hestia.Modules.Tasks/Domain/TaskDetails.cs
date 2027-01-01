@@ -1,69 +1,8 @@
-using System.Text.RegularExpressions;
 using Hestia.Modules.Tasks.Contracts;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Text;
 
 namespace Hestia.Modules.Tasks.Domain;
-
-/// <summary>
-/// The tags of a task, as in the Documents module: one text column <c>|tag1|tag2|</c>, so a filter by tag is a text
-/// search for <c>|tag|</c>.
-/// </summary>
-public static partial class TaskTags
-{
-    public const int MaxTags = 20;
-    public const int MaxTagLength = 50;
-    public const char Separator = '|';
-
-    /// <summary>The longest stored value: 20 tags of 50 characters, each after a separator, and the last separator.</summary>
-    public const int MaxStoredLength = MaxTags * (MaxTagLength + 1) + 1;
-
-    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
-    private static partial Regex Spaces();
-
-    /// <summary>
-    /// The tags as the user gave them, cleaned: each value can hold several tags with commas between them. A tag is
-    /// trimmed, in lower case, with single spaces. Empty tags and repeats are left out.
-    /// </summary>
-    /// <exception cref="InvalidInputException">A tag is too long or has a "|", or there are too many tags.</exception>
-    public static List<string> Normalize(IEnumerable<string?>? values)
-    {
-        var tags = new List<string>();
-        foreach (var value in values ?? [])
-        {
-            foreach (var part in (value ?? string.Empty).Split(','))
-            {
-                var tag = Spaces().Replace(part.Trim(), " ").ToLowerInvariant();
-                if (tag.Length == 0 || tags.Contains(tag))
-                {
-                    continue;
-                }
-                if (tag.Contains(Separator))
-                {
-                    throw new InvalidInputException("tags", $"A tag cannot have the character \"{Separator}\".");
-                }
-                if (tag.Length > MaxTagLength)
-                {
-                    throw new InvalidInputException("tags", $"A tag can have at most {MaxTagLength} characters.");
-                }
-                tags.Add(tag);
-            }
-        }
-        if (tags.Count > MaxTags)
-        {
-            throw new InvalidInputException("tags", $"A task can have at most {MaxTags} tags.");
-        }
-        return tags;
-    }
-
-    public static string Store(IReadOnlyCollection<string> tags) =>
-        tags.Count == 0 ? string.Empty : $"{Separator}{string.Join(Separator, tags)}{Separator}";
-
-    public static List<string> Read(string stored) =>
-        stored.Split(Separator, StringSplitOptions.RemoveEmptyEntries).ToList();
-
-    /// <summary>The text to search for in the stored value, to find one tag.</summary>
-    public static string Pattern(string tag) => $"{Separator}{tag}{Separator}";
-}
 
 /// <summary>The details of a task that the user sets: checked and cleaned for a create and for a change.</summary>
 public sealed record TaskDetails(
@@ -74,6 +13,9 @@ public sealed record TaskDetails(
     TaskRepeatDto? Repeat,
     int? SortOrder)
 {
+    /// <summary>The tags, cleaned (<see cref="TagText.Normalize"/>).</summary>
+    public static List<string> CleanTags(IEnumerable<string?>? tags) => TagText.Normalize(tags, "A task can have");
+
     /// <summary>The most units in one repeat step (for example 1000 days).</summary>
     public const int MaxEvery = 1000;
 
@@ -84,7 +26,7 @@ public sealed record TaskDetails(
     /// <param name="tags">The tags.</param>
     /// <param name="repeat">The repeat, or null.</param>
     /// <param name="sortOrder">The manual order, or null.</param>
-    /// <param name="today">Today, in the time zone of the module.</param>
+    /// <param name="today">Today, in the time zone of the host.</param>
     public static TaskDetails Create(string? title, string? notes, DateOnly? dueOn, IEnumerable<string?>? tags,
         TaskRepeatRequest? repeat, int? sortOrder, DateOnly today)
     {
@@ -105,7 +47,7 @@ public sealed record TaskDetails(
         var cleanRepeat = ParseRepeat(repeat);
         // A repeated task has a due date: without one, the schedule starts today.
         var due = cleanRepeat is null ? dueOn : dueOn ?? today;
-        return new TaskDetails(cleanTitle, cleanNotes, due, TaskTags.Normalize(tags), cleanRepeat, sortOrder);
+        return new TaskDetails(cleanTitle, cleanNotes, due, CleanTags(tags), cleanRepeat, sortOrder);
     }
 
     /// <exception cref="InvalidInputException">The repeat cannot be used.</exception>
@@ -140,7 +82,7 @@ public sealed record TaskDetails(
         var sameSchedule = task.DueOn == DueOn && task.Repeat == Repeat;
         task.Title = Title;
         task.Notes = Notes;
-        task.Tags = TaskTags.Store(Tags);
+        task.Tags = TagText.Store(Tags);
         task.SortOrder = SortOrder;
         task.RepeatEvery = Repeat?.Every;
         task.RepeatUnit = Repeat?.Unit;

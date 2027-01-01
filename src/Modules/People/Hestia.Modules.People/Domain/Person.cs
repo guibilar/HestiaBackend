@@ -1,5 +1,6 @@
 using Hestia.Modules.People.Contracts;
 using Hestia.Platform.Domain;
+using Hestia.Platform.Text;
 
 namespace Hestia.Modules.People.Domain;
 
@@ -18,7 +19,7 @@ public class Person : BaseEntity
     public string? Nickname { get; set; }
     public string? Relationship { get; set; }
 
-    /// <summary>The groups, stored as <c>|group1|group2|</c> (see <see cref="PersonGroups"/>), or empty.</summary>
+    /// <summary>The groups, stored as <c>|group1|group2|</c> (see <see cref="TagText"/>), or empty.</summary>
     public string Groups { get; set; } = string.Empty;
 
     /// <summary>The month of the birthday (1 to 12), or null. Set together with <see cref="BirthDay"/>.</summary>

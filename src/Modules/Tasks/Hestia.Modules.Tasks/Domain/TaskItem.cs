@@ -1,5 +1,6 @@
 using Hestia.Modules.Tasks.Contracts;
 using Hestia.Platform.Domain;
+using Hestia.Platform.Text;
 
 namespace Hestia.Modules.Tasks.Domain;
 
@@ -15,10 +16,10 @@ public class TaskItem : BaseEntity
     public string Title { get; set; } = string.Empty;
     public string? Notes { get; set; }
 
-    /// <summary>The day the task is due, in the time zone of the module, or null. A repeated task always has one.</summary>
+    /// <summary>The day the task is due, in the time zone of the host, or null. A repeated task always has one.</summary>
     public DateOnly? DueOn { get; set; }
 
-    /// <summary>The tags, stored as <c>|tag1|tag2|</c> (see <see cref="TaskTags"/>), or empty.</summary>
+    /// <summary>The tags, stored as <c>|tag1|tag2|</c> (see <see cref="TagText"/>), or empty.</summary>
     public string Tags { get; set; } = string.Empty;
 
     public TaskItemStatus Status { get; set; }

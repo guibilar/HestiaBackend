@@ -34,13 +34,12 @@ public class RecordTests
         Assert.Equal(Today, today.OccurredOn);
         Assert.False((await host.GetAsync(person.Id)).Person.ContactOverdue);
 
-        await host.PutAsync<InteractionDto>($"{People}/interactions/{today.Id}", new InteractionRequest(Today.AddDays(-60), "Call"));
+        await host.Client.DeleteAsync($"{People}/interactions/{today.Id}");
         Assert.Equal(Today.AddDays(-47), (await host.GetAsync(person.Id)).Person.LastContactOn);
 
         await host.Client.DeleteAsync($"{People}/interactions/{coffee.Id}");
+        Assert.Equal(Today.AddDays(-50), (await host.GetAsync(person.Id)).Person.LastContactOn);
         await host.Client.DeleteAsync($"{People}/interactions/{call.Id}");
-        Assert.Equal(Today.AddDays(-60), (await host.GetAsync(person.Id)).Person.LastContactOn);
-        await host.Client.DeleteAsync($"{People}/interactions/{today.Id}");
         Assert.Null((await host.GetAsync(person.Id)).Person.LastContactOn);
 
         await PeopleHost.AssertBadRequestAsync(

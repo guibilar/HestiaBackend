@@ -58,25 +58,6 @@
         }
       }
     },
-    "/api/sample/activity": {
-      "get": {
-        "tags": [
-          "Hestia.Api"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SampleActivityDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/today": {
       "get": {
         "tags": [
@@ -2087,27 +2068,6 @@
         }
       }
     },
-    "/api/Reports/recurring": {
-      "get": {
-        "tags": [
-          "Finance"
-        ],
-        "summary": "Payments that come again and again (subscriptions, bills, rent): what they cost, when the next is due, price changes.",
-        "operationId": "GetRecurringReport",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringReport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/Reports/forecast": {
       "get": {
         "tags": [
@@ -3763,35 +3723,6 @@
       }
     },
     "/api/inbox/{id}": {
-      "get": {
-        "tags": [
-          "Inbox"
-        ],
-        "operationId": "GetInboxNote",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InboxItemDto"
-                }
-              }
-            }
-          }
-        }
-      },
       "put": {
         "tags": [
           "Inbox"
@@ -4624,46 +4555,6 @@
       }
     },
     "/api/people/interactions/{id}": {
-      "put": {
-        "tags": [
-          "People"
-        ],
-        "summary": "Changes a contact (all values).",
-        "operationId": "UpdateInteraction",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InteractionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InteractionDto"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "tags": [
           "People"
@@ -4935,73 +4826,6 @@
         }
       }
     },
-    "/api/sample/items": {
-      "get": {
-        "tags": [
-          "Hestia.Api"
-        ],
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedListOfSampleItemDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Hestia.Api"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSampleItemRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/search": {
       "get": {
         "tags": [
@@ -5174,7 +4998,7 @@
           "Tasks"
         ],
         "summary": "A page of tasks: by due date (tasks without one last), then the manual order; done tasks: the last done first.",
-        "description": "Filters: status (Open, Done), tag, due (today; overdue: open and due before today; upcoming: the next 7 days after today; later: after those days; none: no due date), q (words in the title, the notes, or the tags). \"Today\" is in the time zone of the host (Tasks:TimeZone).",
+        "description": "Filters: status (Open, Done), tag, due (today; overdue: open and due before today; upcoming: the next 7 days after today; later: after those days; none: no due date), q (words in the title, the notes, or the tags). \"Today\" is in the time zone of the host (Hestia:TimeZone).",
         "operationId": "ListTasks",
         "parameters": [
           {
@@ -5260,30 +5084,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TaskCountsDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/tasks/tags": {
-      "get": {
-        "tags": [
-          "Tasks"
-        ],
-        "summary": "The tags in use, by name, with the count of tasks (open and done) that have each one.",
-        "operationId": "ListTaskTags",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TagCountDto"
-                  }
                 }
               }
             }
@@ -7607,20 +7407,6 @@
               "string"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "CreateSampleItemRequest": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -11030,55 +10816,6 @@
           }
         }
       },
-      "PaginatedListOfSampleItemDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SampleItemDto"
-            }
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "totalCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "totalPages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "hasPreviousPage": {
-            "type": "boolean"
-          },
-          "hasNextPage": {
-            "type": "boolean"
-          }
-        }
-      },
       "PaginatedListOfTaskSummaryDto": {
         "type": "object",
         "properties": {
@@ -11606,31 +11343,6 @@
           }
         }
       },
-      "PriceChange": {
-        "type": "object",
-        "properties": {
-          "from": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "to": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "since": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "PriceIndexInputDto": {
         "required": [
           "value"
@@ -11678,138 +11390,6 @@
             "format": "double"
           }
         }
-      },
-      "RecurringCadence": {
-        "enum": [
-          "Weekly",
-          "Biweekly",
-          "Monthly",
-          "Quarterly",
-          "Yearly"
-        ]
-      },
-      "RecurringPayment": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "cadence": {
-            "$ref": "#/components/schemas/RecurringCadence"
-          },
-          "status": {
-            "$ref": "#/components/schemas/RecurringStatus"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "variableAmount": {
-            "type": "boolean"
-          },
-          "firstDate": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastDate": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastAmount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "nextDate": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "monthlyCost": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "yearlyCost": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "category": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/CategoryReferenceDto"
-              }
-            ]
-          },
-          "priceChange": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/PriceChange"
-              }
-            ]
-          }
-        }
-      },
-      "RecurringReport": {
-        "type": "object",
-        "properties": {
-          "payments": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecurringPayment"
-            }
-          },
-          "monthlyTotal": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "yearlyTotal": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        }
-      },
-      "RecurringStatus": {
-        "enum": [
-          "Active",
-          "Late",
-          "Stopped"
-        ]
       },
       "RegisteredPlan": {
         "enum": [
@@ -12181,50 +11761,6 @@
               "string"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "SampleActivityDto": {
-        "required": [
-          "itemsCreated",
-          "lastItemName"
-        ],
-        "type": "object",
-        "properties": {
-          "itemsCreated": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "lastItemName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "SampleItemDto": {
-        "required": [
-          "id",
-          "name",
-          "createdAt"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },
@@ -12724,26 +12260,6 @@
               "null",
               "string"
             ]
-          }
-        }
-      },
-      "TagCountDto": {
-        "required": [
-          "name",
-          "count"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
           }
         }
       },
@@ -14785,9 +14301,6 @@
       "name": "Alerts"
     },
     {
-      "name": "Hestia.Api"
-    },
-    {
       "name": "Today"
     },
     {
@@ -14804,6 +14317,9 @@
     },
     {
       "name": "AuthEndpoints"
+    },
+    {
+      "name": "Hestia.Api"
     },
     {
       "name": "Inbox"

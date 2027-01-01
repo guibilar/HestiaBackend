@@ -15,6 +15,11 @@ for module_dir in src/Modules/*/; do
     echo "Module ${module}: no migrations (no DbContext)"
     continue
   fi
+  # The Sample module is a template: the host does not have it, so the host cannot load its DbContext.
+  if ! grep -q "Hestia.Modules.${module}.csproj" src/Hestia.Api/Hestia.Api.csproj; then
+    echo "Module ${module}: not in the host"
+    continue
+  fi
   echo "Module ${module}"
   if ! dotnet ef migrations has-pending-model-changes \
       --project "$project" --startup-project src/Hestia.Api \

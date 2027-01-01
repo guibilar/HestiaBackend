@@ -97,7 +97,6 @@ A second source (`DocumentFileAlerts`, T80) gives `documents.files-missing` from
 | `Ocr:Timeout` | `00:10:00` | The longest OCR of one file. |
 | `Ocr:PollInterval` | `00:01:00` | How often the worker looks for `Pending` documents without an upload signal. |
 | `Expiry:SoonDays`, `Expiry:ExpiredDays` | `30`, `7` | The windows of the expiry alerts. `SoonDays` is also the window of `expiring=soon`. |
-| `TimeZone` | `Hestia:TimeZone` | The IANA time zone of "today" for `expiring=soon` (T86). |
 | `FileCheck:Enabled` | `true` | `false`: no weekly file check (the command still works). |
 | `FileCheck:Interval` | `7.00:00:00` | The time between two file checks (at most 49 days). |
 | `FileCheck:FirstDelay` | `00:10:00` | The time from the start of the host to the first file check. |

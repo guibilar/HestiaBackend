@@ -173,7 +173,7 @@ public class DocumentApiTests
     {
         await using var host = DocumentsHost.Start(new Dictionary<string, string?>
         {
-            ["Documents:TimeZone"] = "UTC",
+            ["Hestia:TimeZone"] = "UTC",
             ["Documents:Expiry:SoonDays"] = "30",
         });
         var today = DateOnly.FromDateTime(DateTime.UtcNow);

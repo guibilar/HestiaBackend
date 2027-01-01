@@ -99,8 +99,8 @@ To restore a copy from another place, copy both the `.dump` file and its `.docum
 
 To undo a restore, restore the `before-restore-<time>.dump` file in the same way.
 
-CI checks the backups in the Docker job (`docker/ci/backup-restore-check.sh`). It adds a Sample item and a document
-with a file, makes a dump, restores the dump into an empty database, and checks the `sample` schema, the item, the
+CI checks the backups in the Docker job (`docker/ci/backup-restore-check.sh`). It adds an Inbox note and a document
+with a file, makes a dump, restores the dump into an empty database, and checks the `inbox` schema, the note, the
 document, and the copy of its file. Then it runs `docker/restore.sh` with a dump from the volume and with a file (and
 its `.documents` folder) on the runner, and checks that the document downloads its file and that the later document
 and its file are gone.

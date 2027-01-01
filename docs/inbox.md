@@ -10,7 +10,7 @@ before. The module has no events.
 | Endpoint | Description |
 | --- | --- |
 | `GET /?done=false&q=&page=1&pageSize=50` | The open notes, newest first (`done=true`: the sorted ones, last sorted first). `q`: words in the text. |
-| `POST /`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` | A note: `{ "text": "…" }` (required, at most 4000 characters). |
+| `POST /`, `PUT /{id}`, `DELETE /{id}` | A note: `{ "text": "…" }` (required, at most 4000 characters). |
 | `POST /{id}/done` | Sorted: `{ "sortedTo": "Task" }` (optional). A note sorted already keeps its first time and place. |
 | `POST /{id}/reopen` | Back with the open notes (an undo). |
 

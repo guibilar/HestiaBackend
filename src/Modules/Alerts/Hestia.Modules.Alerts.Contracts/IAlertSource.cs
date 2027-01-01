@@ -30,7 +30,7 @@ public interface IAlertSource
     Task<AlertCheckResult> CheckAsync(AlertCheckContext context, CancellationToken cancellationToken);
 }
 
-/// <param name="Date">The day, in the time zone of the host (<c>Alerts:TimeZone</c>).</param>
+/// <param name="Date">The day, in the time zone of the host (<c>Hestia:TimeZone</c>).</param>
 /// <param name="TimeZone">That time zone, to change a moment (UTC) to a local day.</param>
 /// <param name="Now">The moment of the check.</param>
 /// <param name="Target">

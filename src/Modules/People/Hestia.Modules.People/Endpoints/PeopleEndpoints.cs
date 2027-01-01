@@ -119,11 +119,6 @@ public static class PeopleEndpoints
             .WithName("LogInteraction")
             .WithSummary("Logs a contact (default: today). It moves the last contact of the person.");
 
-        people.MapPut("/interactions/{id:guid}", (Guid id, InteractionRequest request, PeopleRecordService service,
-                CancellationToken cancellationToken) => service.UpdateInteractionAsync(id, request, cancellationToken))
-            .WithName("UpdateInteraction")
-            .WithSummary("Changes a contact (all values).");
-
         people.MapDelete("/interactions/{id:guid}", async Task<NoContent> (Guid id, PeopleRecordService service,
                 CancellationToken cancellationToken) =>
             {

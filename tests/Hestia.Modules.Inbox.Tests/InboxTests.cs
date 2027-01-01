@@ -46,7 +46,7 @@ public class InboxTests
         Assert.Equal("Task", sorted.SortedTo);
         Assert.NotNull(sorted.DoneAt);
         // Sorted twice: the first time and place stay. (Compare with the stored time: PostgreSQL keeps microseconds.)
-        var stored = await (await client.GetAsync($"{Inbox}/{first.Id}")).ReadAsync<InboxItemDto>();
+        var stored = Assert.Single((await ListAsync(client, "?done=true")).Items);
         var again = await (await client.PostAsJsonAsync($"{Inbox}/{first.Id}/done", new InboxDoneRequest("Journal"), HestiaApiFactory.Json))
             .ReadAsync<InboxItemDto>();
         Assert.Equal((stored.DoneAt, "Task"), (again.DoneAt, again.SortedTo));
@@ -61,7 +61,7 @@ public class InboxTests
         Assert.Equal(((DateTimeOffset?)null, (string?)null), (reopened.DoneAt, reopened.SortedTo));
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Inbox}/{first.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Inbox}/{first.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"{Inbox}/{first.Id}")).StatusCode);
     }
 
     [Theory]

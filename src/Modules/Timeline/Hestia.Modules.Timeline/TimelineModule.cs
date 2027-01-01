@@ -2,7 +2,6 @@ using Hestia.Modules.Timeline.Application;
 using Hestia.Modules.Timeline.Application.Finance;
 using Hestia.Modules.Timeline.Contracts;
 using Hestia.Modules.Timeline.Endpoints;
-using Hestia.Platform.Hosting;
 using Hestia.Platform.Modules;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -32,8 +31,6 @@ public static class TimelineModuleExtensions
     {
         services.AddOptions<TimelineOptions>()
             .Bind(configuration.GetSection(TimelineOptions.SectionName))
-            // The shared zone (Hestia:TimeZone, T85), unless Timeline:TimeZone overrides it.
-            .PostConfigure(options => options.TimeZone = HestiaTimeZone.For(configuration, TimelineOptions.SectionName))
             .Validate(options => options.IsValid(), TimelineOptions.ValidationMessage)
             .ValidateOnStart();
         services.AddScoped<TimelineService>();

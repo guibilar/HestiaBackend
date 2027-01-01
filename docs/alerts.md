@@ -13,8 +13,8 @@ module rules (IAlertSource) ──check──> alert store (raise, update, resol
   alerts that hold now, and the key prefixes that it looked at completely (`Covered`). Four sources now:
   - `Money.Finance`, in this module. It reads six finance reports with `IFinanceQueries`: budgets over their limit, no
     statement import for more than 7 days, accounts whose statements stop before last month, price changes of the last
-    45 days, transactions that no rule sorts, GICs that mature in 30 days or fewer, and GICs of one issuer and plan above the CDIC limit. The rules are the same as the web dashboard (`attention.ts`) and the
-    Android app (`core/logic/Attention.kt`). They were in the Today module until T15.
+    45 days, transactions that no rule sorts, GICs that mature in 30 days or fewer, and GICs of one issuer and plan above the CDIC limit. The web and the Android app
+    show these alerts and have no rules of their own.
   - `Documents.Expiry` and `Documents.Files`, in the Documents module (see [Documents](documents.md)).
   - `System.Health`, in the host (`Hestia.Api/Events/SystemHealthAlerts.cs`, T80; see [System alerts](events.md#system-alerts-t80)).
 - **The store.** One row per alert. The key is the Today card id (for example `money.budget-over.<budget id>`), so the
@@ -39,7 +39,6 @@ module rules (IAlertSource) ──check──> alert store (raise, update, resol
 
 | Setting (`Alerts` section) | Default | Description |
 | --- | --- | --- |
-| `TimeZone` | (shared) | An override of `Hestia:TimeZone`. Leave it empty. |
 | `CheckInterval` | `00:15:00` | How often the host checks all rules without a request. |
 | `RefreshWait` | `00:00:10` | How long a request for fresh alerts waits for the check. Keep it under `Today:ProviderTimeout`. |
 | `KeepResolvedDays` | `30` | How long a resolved alert stays in the table. |

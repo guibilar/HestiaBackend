@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Hestia.Modules.Timeline.Contracts;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -14,7 +15,7 @@ namespace Hestia.Modules.Timeline.Application;
 public sealed class TimelineService(
     IEnumerable<ITimelineSource> sources,
     IOptions<TimelineOptions> options,
-    TimeProvider time,
+    HestiaDays clock,
     ILogger<TimelineService> logger)
 {
     private readonly TimelineOptions _options = options.Value;
@@ -28,8 +29,7 @@ public sealed class TimelineService(
         {
             throw new InvalidInputException("days", $"days must be from 1 to {TimelineOptions.MaxDays}.");
         }
-        var timeZone = _options.GetTimeZone();
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), timeZone).DateTime);
+        var today = clock.Today;
         if (before is { } first && first.DayNumber < days)
         {
             // Year 1: no page ends before it (the dates would go below 0001-01-01).
@@ -37,7 +37,7 @@ public sealed class TimelineService(
         }
         var end = before is { } b ? (b > today ? today : b.AddDays(-1)) : today;
         var start = end.AddDays(-(days - 1));
-        var range = new TimelineRange(start, end, timeZone);
+        var range = new TimelineRange(start, end, clock.TimeZone);
 
         var chosen = sources.ToList();
         if (!string.IsNullOrWhiteSpace(module))

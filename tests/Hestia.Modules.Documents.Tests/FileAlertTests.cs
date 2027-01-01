@@ -17,7 +17,7 @@ public class FileAlertTests
     private static DocumentsHost Start() => DocumentsHost.Start(new Dictionary<string, string?>
     {
         ["Documents:Ocr:Enabled"] = "false",
-        ["Alerts:TimeZone"] = "America/Edmonton"
+        ["Hestia:TimeZone"] = "America/Edmonton"
     });
 
     [Fact]

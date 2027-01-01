@@ -2,7 +2,9 @@ using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.People.Contracts;
 using Hestia.Modules.People.Domain;
 using Hestia.Modules.People.Infrastructure;
+using Hestia.Platform.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.People.Application;
 
@@ -17,9 +19,9 @@ namespace Hestia.Modules.People.Application;
 /// <remarks>
 /// A list of people is short, so each check looks at all people and covers all prefixes, also for a check of one target
 /// (a loan alert has the loan id, and a person event cannot tell which loans changed). "Today" is the day of the check in
-/// <c>People:TimeZone</c>.
+/// <c>Hestia:TimeZone</c>.
 /// </remarks>
-public sealed class ReminderAlerts(PeopleDbContext db, PeopleDays days) : IAlertSource
+public sealed class ReminderAlerts(PeopleDbContext db, HestiaDays days, IOptions<PeopleOptions> options) : IAlertSource
 {
     public const string SourceName = "People.Reminders";
     public const string ModuleName = "People";
@@ -39,7 +41,7 @@ public sealed class ReminderAlerts(PeopleDbContext db, PeopleDays days) : IAlert
         var today = days.DayOf(context.Now);
         var people = await db.People.AsNoTracking().ToListAsync(cancellationToken);
         var alerts = new List<AlertCandidate>();
-        var birthdayUntil = today.AddDays(days.Options.BirthdayAlertDays);
+        var birthdayUntil = today.AddDays(options.Value.BirthdayAlertDays);
         foreach (var person in people)
         {
             if (person.ContactEveryDays is { } every)

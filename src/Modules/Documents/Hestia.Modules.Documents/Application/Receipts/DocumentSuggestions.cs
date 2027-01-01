@@ -2,9 +2,9 @@ using Hestia.Modules.Documents.Contracts;
 using Hestia.Modules.Documents.Infrastructure;
 using Hestia.Modules.Finance.Contracts;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.Documents.Application.Receipts;
 
@@ -15,8 +15,7 @@ namespace Hestia.Modules.Documents.Application.Receipts;
 public sealed class DocumentSuggestions(
     DocumentsDbContext db,
     IFinanceQueries finance,
-    IOptions<DocumentsOptions> options,
-    TimeProvider time,
+    HestiaDays days,
     ILogger<DocumentSuggestions> logger)
 {
     /// <summary>A transaction can be up to this many days from the receipt (a card payment posts a day or two later).</summary>
@@ -36,7 +35,7 @@ public sealed class DocumentSuggestions(
             return new DocumentSuggestionsDto(id, document.OcrStatus, null, null, null, null, null, null, [], true);
         }
 
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), options.Value.GetTimeZone()).DateTime);
+        var today = days.Today;
         var facts = ReceiptReader.Read(document.OcrText, today);
         var start = facts.Date ?? document.IssuedOn;
         var warrantyUntil = facts.WarrantyUntil ?? (facts.WarrantyMonths is { } months && start is { } day ? day.AddMonths(months) : null);

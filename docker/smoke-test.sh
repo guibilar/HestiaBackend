@@ -41,7 +41,7 @@ check "live" 200 "$(status "$base/health/live")"
 check "ready (the database answers)" 200 "$(status "$base/health/ready")"
 
 check "signed out: who am I" 401 "$(status "$base/api/Auth/me")"
-check "signed out: a module" 401 "$(status "$base/api/sample/items")"
+check "signed out: a module" 401 "$(status "$base/api/tasks")"
 check "signed out: finance" 401 "$(status "$base$finance_path")"
 check "wrong password" 401 "$(login "not-the-$pass")"
 
@@ -54,7 +54,7 @@ check "session cookie is Secure over HTTPS" yes "$(has "$work/cookie" '; secure'
 
 check "signed in: who am I" 200 "$(status -b "$work/cookies" "$base/api/Auth/me")"
 check "signed in: the username comes back" yes "$(has "$work/body" "\"username\":\"$user\"")"
-check "signed in: a module" 200 "$(status -b "$work/cookies" "$base/api/sample/items")"
+check "signed in: a module" 200 "$(status -b "$work/cookies" "$base/api/tasks")"
 check "signed in: finance" 200 "$(status -b "$work/cookies" "$base$finance_path")"
 check "sign out" 204 "$(status -b "$work/cookies" -c "$work/cookies" -X POST "$base/api/Auth/logout")"
 check "signed out again" 401 "$(status -b "$work/cookies" "$base/api/Auth/me")"

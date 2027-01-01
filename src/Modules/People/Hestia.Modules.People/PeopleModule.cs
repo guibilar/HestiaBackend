@@ -6,7 +6,6 @@ using Hestia.Modules.People.Endpoints;
 using Hestia.Modules.People.Infrastructure;
 using Hestia.Modules.Search.Contracts;
 using Hestia.Modules.Timeline.Contracts;
-using Hestia.Platform.Hosting;
 using Hestia.Platform.Modules;
 using Hestia.Platform.Persistence;
 using Microsoft.AspNetCore.Routing;
@@ -37,14 +36,11 @@ public static class PeopleModuleExtensions
     {
         services.AddOptions<PeopleOptions>()
             .Bind(configuration.GetSection(PeopleOptions.SectionName))
-            // The shared zone (Hestia:TimeZone, T85), unless People:TimeZone overrides it.
-            .PostConfigure(options => options.TimeZone = HestiaTimeZone.For(configuration, PeopleOptions.SectionName))
             .Validate(options => options.IsValid(), PeopleOptions.ValidationMessage)
             .ValidateOnStart();
 
         // Durable events from the first migration (T38): Timeline (T16) and later link kinds in other modules use them.
         services.AddModuleDbContext<PeopleDbContext>(PeopleDbContext.SchemaName, database => database.UseDurableEvents());
-        services.AddSingleton<PeopleDays>();
         services.AddScoped<PeopleReader>();
         services.AddScoped<PersonLinkTargets>();
         services.AddScoped<PersonService>();

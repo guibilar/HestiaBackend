@@ -1,4 +1,5 @@
 using Hestia.Platform.Domain;
+using Hestia.Platform.Text;
 using NpgsqlTypes;
 
 namespace Hestia.Modules.Home.Domain;
@@ -54,7 +55,7 @@ public class Item : BaseEntity
     public DateOnly? WarrantyUntil { get; set; }
     public string? Notes { get; set; }
 
-    /// <summary>The tags, stored as <c>|tag1|tag2|</c> (see <see cref="ItemTags"/>), or empty.</summary>
+    /// <summary>The tags, stored as <c>|tag1|tag2|</c> (see <see cref="TagText"/>), or empty.</summary>
     public string Tags { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }

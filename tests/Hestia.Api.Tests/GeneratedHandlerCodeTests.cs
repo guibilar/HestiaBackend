@@ -1,5 +1,5 @@
-using Hestia.Modules.Sample.Application;
-using Hestia.Modules.Sample.Contracts;
+using Hestia.Modules.Documents.Contracts;
+using Hestia.Modules.Tasks.Application;
 using Hestia.Testing;
 using JasperFx;
 using JasperFx.CodeGeneration;
@@ -30,7 +30,7 @@ public class GeneratedHandlerCodeTests
         factory.CreateClient();
         var current = Generate(factory.Services);
         // A guard against an empty list: the module consumers are there.
-        Assert.Contains(current.Keys, name => name.Contains("SampleItemCreated", StringComparison.Ordinal));
+        Assert.Contains(current.Keys, name => name.Contains("DocumentDeletedConsumer", StringComparison.Ordinal));
 
         var folder = Path.Combine(RepositoryRoot(), RelativePath);
         if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
@@ -82,8 +82,8 @@ public class GeneratedHandlerCodeTests
     private static IMessageHandler ConsumerHandler(IServiceProvider services)
     {
         var graph = services.GetRequiredService<HandlerGraph>();
-        var chain = graph.ChainFor(typeof(SampleItemCreated), typeof(SampleItemCreatedConsumer))!;
-        return graph.HandlerFor(typeof(SampleItemCreated), chain.Endpoints.Single())!;
+        var chain = graph.ChainFor(typeof(DocumentDeleted), typeof(DocumentDeletedConsumer))!;
+        return graph.HandlerFor(typeof(DocumentDeleted), chain.Endpoints.Single())!;
     }
 
     /// <summary>The generated files (path under Internal/Generated, code), as the Wolverine "codegen write" command writes them.</summary>

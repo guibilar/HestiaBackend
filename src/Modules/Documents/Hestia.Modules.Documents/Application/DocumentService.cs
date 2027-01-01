@@ -4,6 +4,7 @@ using Hestia.Modules.Documents.Contracts;
 using Hestia.Modules.Documents.Domain;
 using Hestia.Modules.Documents.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Hestia.Platform.Paging;
 using Hestia.Platform.Persistence;
 using Hestia.Platform.Text;
@@ -45,7 +46,7 @@ public sealed class DocumentService(
     OcrSignal ocrSignal,
     DocumentThumbnails thumbnails,
     IOptions<DocumentsOptions> options,
-    TimeProvider time,
+    HestiaDays days,
     ILogger<DocumentService> logger)
 {
     public const int MaxSearchLength = 200;
@@ -70,7 +71,7 @@ public sealed class DocumentService(
             upload.Tags, DocumentDetails.ParseDay(upload.IssuedOn, "issuedOn"), DocumentDetails.ParseDay(upload.ExpiresOn, "expiresOn"),
             upload.Notes);
 
-        var now = time.GetUtcNow();
+        var now = days.Now;
         var ocr = Settings.Ocr.Enabled ? OcrStatus.Pending : OcrStatus.NotNeeded;
         var document = new Document
         {
@@ -208,12 +209,12 @@ public sealed class DocumentService(
         }
         if (!string.IsNullOrWhiteSpace(query.Tag))
         {
-            var tags = DocumentTags.Normalize([query.Tag]);
+            var tags = DocumentDetails.CleanTags([query.Tag]);
             if (tags.Count != 1)
             {
                 throw new InvalidInputException("tag", "Give one tag.");
             }
-            var pattern = DocumentTags.Pattern(tags[0]);
+            var pattern = TagText.Pattern(tags[0]);
             documents = documents.Where(d => d.Tags.Contains(pattern));
         }
         if (DocumentDetails.ParseDay(query.ExpiresFrom, "expiresFrom") is { } from)
@@ -231,7 +232,7 @@ public sealed class DocumentService(
             {
                 throw new InvalidInputException("expiring", "Use expiring=soon.");
             }
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), options.Value.GetTimeZone()).DateTime);
+            var today = days.Today;
             var last = today.AddDays(options.Value.Expiry.SoonDays);
             documents = documents.Where(d => d.ExpiresOn >= today && d.ExpiresOn <= last);
         }
@@ -297,7 +298,7 @@ public sealed class DocumentService(
         var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
             ?? throw new NotFoundException("Document", id);
         EditConflict.ThrowIfChanged(request.BasedOn, document.UpdatedAt, "document");
-        var now = time.GetUtcNow();
+        var now = days.Now;
         details.ApplyTo(document);
         document.UpdatedAt = now;
         db.RaiseEvent(new DocumentChanged(document.Id, DocumentChange.Details, document.Title, document.Kind, details.Tags,
@@ -311,7 +312,7 @@ public sealed class DocumentService(
         var document = await db.Documents.Include(d => d.Files).Include(d => d.Links)
             .FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
             ?? throw new NotFoundException("Document", id);
-        var now = time.GetUtcNow();
+        var now = days.Now;
         var keys = document.Files.Select(f => f.StorageKey).Distinct().ToList();
         // The links go first, so a consumer that follows links does not need to know about deleted documents.
         foreach (var link in document.Links)
@@ -413,7 +414,7 @@ public sealed class DocumentService(
             DocumentId = id,
             Kind = kind,
             TargetId = targetId,
-            CreatedAt = time.GetUtcNow()
+            CreatedAt = days.Now
         };
         db.Links.Add(link);
         db.RaiseEvent(new DocumentLinked(id, link.Id, link.Kind, link.TargetId, link.CreatedAt));
@@ -426,7 +427,7 @@ public sealed class DocumentService(
         var link = await db.Links.FirstOrDefaultAsync(l => l.Id == linkId && l.DocumentId == id, cancellationToken)
             ?? throw new NotFoundException("Link", linkId);
         db.Links.Remove(link);
-        db.RaiseEvent(new DocumentUnlinked(id, link.Id, link.Kind, link.TargetId, time.GetUtcNow()));
+        db.RaiseEvent(new DocumentUnlinked(id, link.Id, link.Kind, link.TargetId, days.Now));
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -492,14 +493,14 @@ public sealed class DocumentService(
     }
 
     internal static readonly Expression<Func<Document, DocumentSummaryDto>> Summary = d => new DocumentSummaryDto(
-        d.Id, d.Title, d.Kind, DocumentTags.Read(d.Tags), d.IssuedOn, d.ExpiresOn, d.Notes, d.CreatedAt, d.UpdatedAt, d.OcrStatus,
+        d.Id, d.Title, d.Kind, TagText.Read(d.Tags), d.IssuedOn, d.ExpiresOn, d.Notes, d.CreatedAt, d.UpdatedAt, d.OcrStatus,
         d.Files.OrderBy(f => f.Position)
             .Select(f => new DocumentFileDto(f.Id, f.FileName, f.ContentType, f.Size, f.Sha256, f.AddedAt)).ToList(),
         d.Links.OrderBy(l => l.CreatedAt).ThenBy(l => l.Id)
             .Select(l => new DocumentLinkDto(l.Id, l.Kind, l.TargetId, l.CreatedAt)).ToList());
 
     internal static readonly Expression<Func<Document, DocumentDto>> Details = d => new DocumentDto(
-        d.Id, d.Title, d.Kind, DocumentTags.Read(d.Tags), d.IssuedOn, d.ExpiresOn, d.Notes, d.CreatedAt, d.UpdatedAt, d.OcrStatus,
+        d.Id, d.Title, d.Kind, TagText.Read(d.Tags), d.IssuedOn, d.ExpiresOn, d.Notes, d.CreatedAt, d.UpdatedAt, d.OcrStatus,
         d.OcrError, d.OcrText,
         d.Files.OrderBy(f => f.Position)
             .Select(f => new DocumentFileDto(f.Id, f.FileName, f.ContentType, f.Size, f.Sha256, f.AddedAt)).ToList(),

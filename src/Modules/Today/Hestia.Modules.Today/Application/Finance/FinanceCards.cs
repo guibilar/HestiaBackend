@@ -4,8 +4,8 @@ using Hestia.Modules.Today.Contracts;
 namespace Hestia.Modules.Today.Application.Finance;
 
 /// <summary>
-/// The finance tiles of Today, from the finance reports: four that always show, and the GICs when there is one. The rules are the same as the web dashboard
-/// (<c>FinanceTilesComponent</c>, <c>dashboard-stats.ts</c>). A report that did not load is null.
+/// The finance tiles of Today, from the finance reports: four that always show, and the GICs when there is one. The Money
+/// pages of the web and Android apps show these tiles too, so the rules are only here. A report that did not load is null.
 /// The finance "Needs attention" items are alerts now (T15): the Alerts module has their rules, and Today reads them
 /// through <c>IAlertQueries</c>.
 /// </summary>
@@ -95,14 +95,20 @@ public static class FinanceCards
         {
             return null;
         }
-        var more = change >= 0;
+        var period = TodayValue.Plain(PreviousMonthToDateLabel(today));
+        if (Math.Abs(change) < 1)
+        {
+            // Within 1%: neither good nor bad, and no "0% less".
+            return new Hint("About the same as {period}", TodaySeverity.Neutral, new Dictionary<string, TodayValue> { ["period"] = period });
+        }
+        var more = change > 0;
         return new Hint(
             more ? "{change} more than {period}" : "{change} less than {period}",
-            change > 0 ? TodaySeverity.Bad : TodaySeverity.Good,
+            more ? TodaySeverity.Bad : TodaySeverity.Good,
             new Dictionary<string, TodayValue>
             {
                 ["change"] = TodayValue.Percent(Math.Round(Math.Abs(change), MidpointRounding.AwayFromZero)),
-                ["period"] = TodayValue.Plain(PreviousMonthToDateLabel(today))
+                ["period"] = period
             },
             more ? TodayTrend.Up : TodayTrend.Down);
     }

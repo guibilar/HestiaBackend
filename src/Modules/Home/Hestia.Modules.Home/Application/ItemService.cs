@@ -2,10 +2,13 @@ using Hestia.Modules.Home.Contracts;
 using Hestia.Modules.Home.Domain;
 using Hestia.Modules.Home.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Hestia.Platform.Paging;
 using Hestia.Platform.Persistence;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.Home.Application;
 
@@ -23,7 +26,8 @@ public sealed class ItemService(
     HomeDbContext db,
     ItemLinkTargets linkTargets,
     ItemRelations relations,
-    HomeDays days,
+    HestiaDays days,
+    IOptions<HomeOptions> options,
     ILogger<ItemService> logger)
 {
     public const int MaxSearchLength = 200;
@@ -106,17 +110,17 @@ public sealed class ItemService(
         }
         if (!string.IsNullOrWhiteSpace(query.Category))
         {
-            var category = ItemTags.OneLine(query.Category).ToLowerInvariant();
+            var category = TagText.OneLine(query.Category).ToLowerInvariant();
             items = items.Where(i => i.Category != null && i.Category.ToLower() == category);
         }
         if (!string.IsNullOrWhiteSpace(query.Tag))
         {
-            var tags = ItemTags.Normalize([query.Tag]);
+            var tags = ItemDetails.CleanTags([query.Tag]);
             if (tags.Count != 1)
             {
                 throw new InvalidInputException("tag", "Give one tag.");
             }
-            var pattern = ItemTags.Pattern(tags[0]);
+            var pattern = TagText.Pattern(tags[0]);
             items = items.Where(i => i.Tags.Contains(pattern));
         }
         items = FilterByWarranty(items, query.Warranty);
@@ -166,7 +170,7 @@ public sealed class ItemService(
             return items;
         }
         var today = days.Today;
-        var soon = days.SoonUntil(today);
+        var soon = options.Value.SoonUntil(today);
         return warranty.Trim().ToLowerInvariant() switch
         {
             // The last day of the warranty is today or later.
@@ -311,7 +315,7 @@ public sealed class ItemService(
     public async Task<HomeSummaryDto> SummaryAsync(CancellationToken cancellationToken)
     {
         var today = days.Today;
-        var soon = days.SoonUntil(today);
+        var soon = options.Value.SoonUntil(today);
         var groups = await ItemTotals.GroupsAsync(db, cancellationToken);
         var rooms = await db.Rooms.AsNoTracking().OrderBy(r => r.SortOrder).ThenBy(r => r.Name).ThenBy(r => r.Id)
             .Select(r => new { r.Id, r.Name })
@@ -342,7 +346,7 @@ public sealed class ItemService(
 
     private static ItemChanged Changed(Item item, ItemChange change, DateTimeOffset now) =>
         new(item.Id, change, item.Name, item.RoomId, item.Category, item.Quantity, item.Value, item.WarrantyUntil,
-            ItemTags.Read(item.Tags), now);
+            TagText.Read(item.Tags), now);
 }
 
 /// <summary>Reads items as DTOs, with the name of the room and the links.</summary>
@@ -366,7 +370,7 @@ internal static class ItemReader
     public static ItemSummaryDto Summary(Item item, string? roomName, IReadOnlyList<ItemLinkDto> links) =>
         new(item.Id, item.Name, item.RoomId, roomName, item.Category, item.Brand, item.Model, item.SerialNumber, item.Quantity,
             item.PurchasedOn, item.PurchasePrice, item.CurrentValue, item.Value, item.WarrantyUntil, item.Notes,
-            ItemTags.Read(item.Tags), item.CreatedAt, item.UpdatedAt, links);
+            TagText.Read(item.Tags), item.CreatedAt, item.UpdatedAt, links);
 }
 
 /// <summary>The other modules' queries (<see cref="IHomeQueries"/>). They read only the Home tables (no loop with the

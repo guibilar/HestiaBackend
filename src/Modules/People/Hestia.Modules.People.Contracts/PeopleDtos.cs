@@ -222,7 +222,7 @@ public sealed record GroupCountDto(string Name, int Count);
 public sealed record UpcomingBirthdayDto(Guid PersonId, string Name, DateOnly Date, int Days, int? Age, int GiftIdeas);
 
 /// <summary>The numbers of the People screen (<c>GET /api/people/summary</c>).</summary>
-/// <param name="Date">Today, in the time zone of the module (<c>People:TimeZone</c>).</param>
+/// <param name="Date">Today, in the time zone of the host (<c>Hestia:TimeZone</c>).</param>
 /// <param name="PeopleCount">How many people.</param>
 /// <param name="ReachOut">The people with an overdue reminder, most overdue first.</param>
 /// <param name="Upcoming">The birthdays today and in the next 30 days (<c>People:UpcomingDays</c>), soonest first.</param>

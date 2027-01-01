@@ -14,10 +14,6 @@ public static class ReportEndpoints
     {
         var reports = finance.MapGroup("/Reports");
 
-        reports.MapGet("/recurring", (IInsightService service, CancellationToken cancellationToken) => service.GetRecurringAsync(cancellationToken))
-            .WithName("GetRecurringReport")
-            .WithSummary("Payments that come again and again (subscriptions, bills, rent): what they cost, when the next is due, price changes.");
-
         reports.MapGet("/forecast", (IForecastService service, CancellationToken cancellationToken) => service.GetForecastAsync(cancellationToken))
             .WithName("GetSpendingForecast")
             .WithSummary("Where this month's spending is heading, the recurring payments still due, and each monthly and yearly budget.");

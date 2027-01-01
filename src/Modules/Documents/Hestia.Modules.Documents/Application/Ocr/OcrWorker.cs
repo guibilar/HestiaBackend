@@ -133,7 +133,7 @@ public sealed class DocumentOcr(
         var error = string.Join("\n", errors);
         document.OcrError = errors.Count == 0 ? null : TextCut.Start(error, Document.MaxOcrErrorLength);
         db.RaiseEvent(new DocumentChanged(document.Id, DocumentChange.OcrText, document.Title, document.Kind,
-            DocumentTags.Read(document.Tags), document.IssuedOn, document.ExpiresOn, document.OcrStatus, time.GetUtcNow()));
+            TagText.Read(document.Tags), document.IssuedOn, document.ExpiresOn, document.OcrStatus, time.GetUtcNow()));
         try
         {
             await db.SaveChangesAsync(cancellationToken);

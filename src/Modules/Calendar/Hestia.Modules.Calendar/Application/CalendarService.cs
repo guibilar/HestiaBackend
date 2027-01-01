@@ -2,12 +2,13 @@ using Hestia.Modules.Calendar.Contracts;
 using Hestia.Modules.Calendar.Domain;
 using Hestia.Modules.Calendar.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hestia.Modules.Calendar.Application;
 
 /// <summary>The events of the Calendar (T103): add, change, skip one occurrence, delete, and import an <c>.ics</c> file.</summary>
-public sealed class CalendarService(CalendarDbContext db, CalendarDays days)
+public sealed class CalendarService(CalendarDbContext db, HestiaDays days)
 {
     public async Task<CalendarEventDto> GetAsync(Guid id, CancellationToken cancellationToken) =>
         Dto(await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, cancellationToken)

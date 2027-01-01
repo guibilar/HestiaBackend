@@ -307,17 +307,6 @@ public sealed class AlertsApiTests
         Assert.True(schemas.TryGetProperty("AlertDto", out _));
     }
 
-    [Fact]
-    public async Task AnUnknownTimeZone_StopsTheHost()
-    {
-        await using var finance = new FakeFinance();
-        await using var factory = Start(finance, settings: new() { ["Alerts:TimeZone"] = "Mars/Olympus" });
-
-        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
-
-        Assert.Contains("Alerts:TimeZone", error.ToString());
-    }
-
     private static Alert OldAlert(string key, int resolvedDaysAgo) => new()
     {
         Id = Guid.CreateVersion7(),

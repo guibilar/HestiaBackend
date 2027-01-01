@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Hestia.Modules.Calendar.Contracts;
+using Hestia.Platform.Hosting;
 
 namespace Hestia.Modules.Calendar.Application;
 
@@ -14,7 +15,7 @@ namespace Hestia.Modules.Calendar.Application;
 /// Each item is one VEVENT. Its UID is the item id, so an app updates an item in place at the next read. A task that is
 /// done is left out. The items have no amounts, so the feed has none either.
 /// </remarks>
-public sealed class CalendarFeed(CalendarAgenda agenda, CalendarDays days, Microsoft.Extensions.Options.IOptions<CalendarOptions> options)
+public sealed class CalendarFeed(CalendarAgenda agenda, HestiaDays days, Microsoft.Extensions.Options.IOptions<CalendarOptions> options)
 {
     public const string ContentType = "text/calendar; charset=utf-8";
 

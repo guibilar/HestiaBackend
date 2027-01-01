@@ -7,6 +7,8 @@ using Hestia.Modules.Finance.Infrastructure.Import;
 using Hestia.Platform.Exceptions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using static Hestia.Modules.Finance.Tests.WealthsimpleStatementPdf;
 
 namespace Hestia.Modules.Finance.Tests;
@@ -142,7 +144,9 @@ public class WealthsimplePdfImportTests
     [Fact]
     public async Task Import_IntoATfsa_CountsContributionsAgainstTheRoom_NotTfsaToTfsaTransfers_AndRecordsTheBalance()
     {
-        await using var factory = new FinanceApiFactory();
+        // "This year" is the year of the statements.
+        await using var factory = new FinanceApiFactory(services =>
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FixedTimeProvider(DateTimeOffset.Parse("2026-05-15T16:00:00Z")))));
         var client = factory.CreateClient();
         var created = await client.PostAsJsonAsync("/api/Accounts",
             new { name = "Wealthsimple TFSA", type = AccountType.Investment, format = StatementFormat.Wealthsimple, plan = RegisteredPlan.Tfsa, contributionRoom = 7_000m },

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Hestia.Modules.Calendar.Contracts;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -13,7 +14,7 @@ namespace Hestia.Modules.Calendar.Application;
 /// </summary>
 public sealed class CalendarAgenda(
     IEnumerable<ICalendarSource> sources,
-    CalendarDays days,
+    HestiaDays days,
     IOptions<CalendarOptions> options,
     ILogger<CalendarAgenda> logger) : ICalendarQueries
 {

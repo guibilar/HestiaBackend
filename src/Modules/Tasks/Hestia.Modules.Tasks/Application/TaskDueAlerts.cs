@@ -1,6 +1,7 @@
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.Tasks.Contracts;
 using Hestia.Modules.Tasks.Infrastructure;
+using Hestia.Platform.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -14,9 +15,9 @@ namespace Hestia.Modules.Tasks.Application;
 /// <remarks>
 /// The check always looks at all tasks: the count decides between the two forms. The Alerts module runs it on its timer
 /// (a task becomes overdue because time passes), and <see cref="TaskAlertsConsumer"/> asks for it after each task event.
-/// "Today" is the day of the check in <c>Tasks:TimeZone</c>.
+/// "Today" is the day of the check in <c>Hestia:TimeZone</c>.
 /// </remarks>
-public sealed class TaskDueAlerts(TasksDbContext db, TaskDays days, IOptions<TasksOptions> options) : IAlertSource
+public sealed class TaskDueAlerts(TasksDbContext db, HestiaDays days, IOptions<TasksOptions> options) : IAlertSource
 {
     public const string SourceName = "Tasks.Due";
     public const string ModuleName = "Tasks";

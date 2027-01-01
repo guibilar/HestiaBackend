@@ -5,6 +5,7 @@ using Hestia.Modules.People.Contracts;
 using Hestia.Modules.Tasks.Contracts;
 using Hestia.Modules.Tasks.Domain;
 using Hestia.Modules.Tasks.Infrastructure;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -137,7 +138,7 @@ internal static class TaskLinkRemoval
         foreach (var task in tasks)
         {
             task.UpdatedAt = now;
-            db.RaiseEvent(new TaskChanged(task.Id, TaskChange.Links, task.Title, task.DueOn, TaskTags.Read(task.Tags),
+            db.RaiseEvent(new TaskChanged(task.Id, TaskChange.Links, task.Title, task.DueOn, TagText.Read(task.Tags),
                 task.Repeat, task.Status, now));
         }
         return links.Count;

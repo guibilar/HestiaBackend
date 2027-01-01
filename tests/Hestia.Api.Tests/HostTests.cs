@@ -26,7 +26,9 @@ public class HostTests
     {
         var modules = ModuleLoader.Discover();
 
-        Assert.Contains(modules, module => module.Name == "Sample");
+        Assert.Contains(modules, module => module.Name == "Tasks");
+        // The template for new modules is not in the host.
+        Assert.DoesNotContain(modules, module => module.Name == "Sample");
         Assert.All(modules, module =>
             Assert.Matches(ModuleLoader.ModuleAssemblyName(), module.GetType().Assembly.GetName().Name));
     }
@@ -38,8 +40,8 @@ public class HostTests
 
         var databases = factory.Services.GetServices<ModuleDatabase>().ToList();
 
-        var sample = Assert.Single(databases, database => database.Schema == "sample");
-        Assert.Equal("SampleDbContext", sample.ContextType.Name);
+        var tasks = Assert.Single(databases, database => database.Schema == "tasks");
+        Assert.Equal("TasksDbContext", tasks.ContextType.Name);
     }
 
     [Fact]
