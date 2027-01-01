@@ -1,71 +1,7 @@
-using System.Text.RegularExpressions;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Text;
 
 namespace Hestia.Modules.Home.Domain;
-
-/// <summary>
-/// The tags of an item, as in the Documents and Tasks modules: one text column <c>|tag1|tag2|</c>, so a filter by tag is
-/// a text search for <c>|tag|</c>, and the full-text index can read them.
-/// </summary>
-public static partial class ItemTags
-{
-    public const int MaxTags = 20;
-    public const int MaxTagLength = 50;
-    public const char Separator = '|';
-
-    /// <summary>The longest stored value: 20 tags of 50 characters, each after a separator, and the last separator.</summary>
-    public const int MaxStoredLength = MaxTags * (MaxTagLength + 1) + 1;
-
-    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
-    private static partial Regex Spaces();
-
-    /// <summary>One line of text: trimmed, with single spaces.</summary>
-    public static string OneLine(string value) => Spaces().Replace(value.Trim(), " ");
-
-    /// <summary>
-    /// The tags as the user gave them, cleaned: each value can hold several tags with commas between them. A tag is
-    /// trimmed, in lower case, with single spaces. Empty tags and repeats are left out.
-    /// </summary>
-    /// <exception cref="InvalidInputException">A tag is too long or has a "|", or there are too many tags.</exception>
-    public static List<string> Normalize(IEnumerable<string?>? values)
-    {
-        var tags = new List<string>();
-        foreach (var value in values ?? [])
-        {
-            foreach (var part in (value ?? string.Empty).Split(','))
-            {
-                var tag = OneLine(part).ToLowerInvariant();
-                if (tag.Length == 0 || tags.Contains(tag))
-                {
-                    continue;
-                }
-                if (tag.Contains(Separator))
-                {
-                    throw new InvalidInputException("tags", $"A tag cannot have the character \"{Separator}\".");
-                }
-                if (tag.Length > MaxTagLength)
-                {
-                    throw new InvalidInputException("tags", $"A tag can have at most {MaxTagLength} characters.");
-                }
-                tags.Add(tag);
-            }
-        }
-        if (tags.Count > MaxTags)
-        {
-            throw new InvalidInputException("tags", $"An item can have at most {MaxTags} tags.");
-        }
-        return tags;
-    }
-
-    public static string Store(IReadOnlyCollection<string> tags) =>
-        tags.Count == 0 ? string.Empty : $"{Separator}{string.Join(Separator, tags)}{Separator}";
-
-    public static List<string> Read(string stored) =>
-        stored.Split(Separator, StringSplitOptions.RemoveEmptyEntries).ToList();
-
-    /// <summary>The text to search for in the stored value, to find one tag.</summary>
-    public static string Pattern(string tag) => $"{Separator}{tag}{Separator}";
-}
 
 /// <summary>The details of an item that the user sets: checked and cleaned for a create and for a change.</summary>
 public sealed record ItemDetails(
@@ -83,6 +19,9 @@ public sealed record ItemDetails(
     string? Notes,
     List<string> Tags)
 {
+    /// <summary>The tags, cleaned (<see cref="TagText.Normalize"/>).</summary>
+    public static List<string> CleanTags(IEnumerable<string?>? tags) => TagText.Normalize(tags, "An item can have");
+
     /// <summary>The largest amount that the amount columns can keep (numeric(12,2)).</summary>
     public const decimal MaxAmount = 9_999_999_999.99m;
 
@@ -115,7 +54,7 @@ public sealed record ItemDetails(
             Amount(currentValue, "currentValue"),
             warrantyUntil,
             cleanNotes,
-            ItemTags.Normalize(tags));
+            CleanTags(tags));
     }
 
     /// <summary>One line of text (trimmed, single spaces), or null for an empty value.</summary>
@@ -126,7 +65,7 @@ public sealed record ItemDetails(
         {
             return null;
         }
-        var text = ItemTags.OneLine(value);
+        var text = TagText.OneLine(value);
         if (text.Length > maxLength)
         {
             throw new InvalidInputException(field, $"The {field} can have at most {maxLength} characters.");
@@ -163,6 +102,6 @@ public sealed record ItemDetails(
         item.CurrentValue = CurrentValue;
         item.WarrantyUntil = WarrantyUntil;
         item.Notes = Notes;
-        item.Tags = ItemTags.Store(Tags);
+        item.Tags = TagText.Store(Tags);
     }
 }

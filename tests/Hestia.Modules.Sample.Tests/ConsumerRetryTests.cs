@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Wolverine;
 
-namespace Hestia.Api.Tests;
+namespace Hestia.Modules.Sample.Tests;
 
 /// <summary>
 /// The retry policy for consumers (T52, <see cref="ConsumerRetries"/>). A short database failure ends in a retry, not in

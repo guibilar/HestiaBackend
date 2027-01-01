@@ -173,21 +173,6 @@ public class TaskApiTests
     }
 
     [Fact]
-    public async Task Tags_ListsTheTagsInUse_WithTheirCounts()
-    {
-        await using var host = TasksHost.Start();
-        Assert.Empty(await (await host.Client.GetAsync($"{Tasks}/tags")).ReadAsync<List<TagCountDto>>());
-        await host.CreateAsync("Pay the plumber", tags: ["Money", "home"]);
-        var done = await host.CreateAsync("Pay the rent", tags: ["money"]);
-        await host.DoneAsync(done.Id);
-        await host.CreateAsync("No tags");
-
-        var tags = await (await host.Client.GetAsync($"{Tasks}/tags")).ReadAsync<List<TagCountDto>>();
-
-        Assert.Equal(new[] { new TagCountDto("home", 1), new TagCountDto("money", 2) }, tags);
-    }
-
-    [Fact]
     public async Task List_FiltersByDue_Status_Tag_AndText()
     {
         await using var host = TasksHost.Start(new Dictionary<string, string?> { ["Tasks:UpcomingDays"] = "7" });

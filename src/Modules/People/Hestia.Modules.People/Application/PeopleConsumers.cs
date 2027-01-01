@@ -5,6 +5,7 @@ using Hestia.Modules.People.Contracts;
 using Hestia.Modules.People.Domain;
 using Hestia.Modules.People.Infrastructure;
 using Hestia.Modules.Tasks.Contracts;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -82,7 +83,7 @@ public sealed class PersonLinkCleanupConsumer(PeopleDbContext db, TimeProvider t
             db.Links.RemoveRange(links);
             foreach (var person in people)
             {
-                db.RaiseEvent(new PersonChanged(person.Id, PersonChange.Links, person.Name, PersonGroups.Read(person.Groups), now));
+                db.RaiseEvent(new PersonChanged(person.Id, PersonChange.Links, person.Name, TagText.Read(person.Groups), now));
             }
             logger.LogInformation("People: removed {Links} link(s) to the deleted {Kind} {TargetId}", links.Count, kind, targetId);
         }

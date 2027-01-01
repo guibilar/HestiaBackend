@@ -14,7 +14,7 @@ public static class TaskSchedule
     /// </list>
     /// </summary>
     /// <param name="dueOn">The due date that was done.</param>
-    /// <param name="doneOn">The day it was done, in the time zone of the module.</param>
+    /// <param name="doneOn">The day it was done, in the time zone of the host.</param>
     /// <param name="repeat">The repeat.</param>
     /// <param name="day">The day of the month of the schedule (<see cref="TaskItem.RepeatDay"/>), or null for the day of <paramref name="dueOn"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException">The next date is after the year 9999.</exception>

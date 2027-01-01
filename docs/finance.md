@@ -6,7 +6,7 @@ API. The endpoints keep their paths (`/api/Accounts`, `/api/Transaction`, and th
 
 - Sign-in: the Identity module of the host. Each example below needs the session cookie or the read-only token
   (see [Sign-in](sign-in.md)).
-- The day of the reports follows `Hestia:TimeZone`. `Finance:TimeZone` overrides it.
+- The day of the reports follows `Hestia:TimeZone`.
 - Other modules read finance data through `IFinanceQueries` (`Hestia.Modules.Finance.Contracts`).
 - The events are in `Hestia.Modules.Finance.Contracts` (`Events/FinanceEvents.cs`). The module writes them to its
   outbox (`finance.EventOutbox`) in the same transaction as the change.
@@ -292,7 +292,8 @@ those merchants, largest first, as a paginated list: page 1 is the breakdown's t
 
 ### Recurring payments, the forecast, what no rule sorts, reviews
 
-`GET /api/Reports/recurring` finds payments that come again and again in the last two years of spending: a merchant
+The recurring payments (`IFinanceQueries.GetRecurringAsync`; the Subscriptions and the Alerts module read them, and no
+endpoint gives them) are payments that come again and again in the last two years of spending: a merchant
 (its category rule's keyword, or the start of its description: "SQ *CORNER STORE #12" is "CORNER STORE") charged at a
 steady interval (weekly, every two weeks, monthly, quarterly, yearly; three of every four intervals must fit, a missing
 charge allowed) for a steady amount (within 15% for weekly ones, 35% for the rest, so weekly groceries don't pass). A
@@ -332,7 +333,7 @@ rules, a flow only where it fits the direction (the others keep theirs, and `not
 budget (409), moving any linked to another.
 
 The dashboard's current month and year follow `Hestia:TimeZone` in `appsettings.json`
-(IANA id, default `America/Toronto`; override with `Reports__TimeZone`). An unknown id stops the API at startup.
+(IANA id, default `America/Toronto`; Docker: `TZ`). An unknown id stops the API at startup.
 
 ## GICs
 

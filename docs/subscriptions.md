@@ -1,8 +1,7 @@
 # Subscriptions
 
 The **Subscriptions** module (`src/Modules/Subscriptions/`, schema `subscriptions`) works on top of the recurring
-payments that Finance finds in the spending (`GET /api/Reports/recurring`, read through
-`IFinanceQueries.GetRecurringAsync`). Finance finds the payments again at each read; this module keeps only what the user
+payments that Finance finds in the spending (`IFinanceQueries.GetRecurringAsync`). Finance finds the payments again at each read; this module keeps only what the user
 decided about each one:
 
 - **New**: Finance found it, and the user did not look at it yet.
@@ -40,4 +39,4 @@ Neutral, so it does not.
 | `PUT /{id}` | `{ "decision": "Tracked", "name": "Netflix", "remindDaysBefore": 3, "notes": "..." }`. `decision` is `Tracked` or `Ignored`; `remindDaysBefore` 0 to 60 or null; `name` at most 100 characters; `notes` at most 1000. 404 when Finance does not find the payment now. |
 | `DELETE /{id}` | Removes the decision: the payment is New again. 204, also when there was no decision. |
 
-The module has no settings. The day of the alerts is the day of the Alerts module (`Hestia:TimeZone`).
+The module has no settings. The day of the alerts is the day of the host (`Hestia:TimeZone`).

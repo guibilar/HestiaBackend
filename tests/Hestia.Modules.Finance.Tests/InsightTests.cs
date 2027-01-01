@@ -147,7 +147,7 @@ public class InsightTests
         await using var factory = FactoryOnOctober15();
         await factory.SeedAsync(SeedHistory);
 
-        var report = await (await factory.CreateClient().GetAsync("/api/Reports/recurring")).ReadAsync<RecurringReport>();
+        var report = await factory.Services.GetRequiredService<IFinanceQueries>().GetRecurringAsync();
 
         Assert.Equal(
             [("LANDLORD", 1000m, Day(2026, 10, 20), "Rent"), ("NETFLIX", 15m, Day(2026, 11, 5), "Subscriptions")],

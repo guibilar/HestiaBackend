@@ -18,7 +18,7 @@ public sealed record Budget(Guid Id, string Name, decimal PercentageUsed, decima
 /// <summary><c>GET /api/Reports/uncategorised</c>.</summary>
 public sealed record UncategorisedReport(int TransactionCount);
 
-/// <summary><c>GET /api/Reports/recurring</c>.</summary>
+/// <summary><c>IFinanceQueries.GetRecurringAsync</c>.</summary>
 public sealed record RecurringReport
 {
     public List<RecurringPayment> Payments { get; init; } = [];

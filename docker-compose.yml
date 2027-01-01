@@ -22,8 +22,7 @@ services:
     environment:
       ConnectionStrings__Hestia: "Host=hestia-db;Port=5432;Database=${POSTGRES_DB:-Hestia};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       Database__MigrateOnStartup: "true"
-      # T85: which day it is for all modules (Today, Alerts, Tasks, Home, People, and the
-      # Finance reports). A module can override it with <Module>__TimeZone.
+      # T85: which day it is for all modules (Today, Alerts, Tasks, Home, People, and the Finance reports).
       Hestia__TimeZone: ${TZ:-America/Toronto}
       # T04: a debug consumer logs every event. For a check, not for every day.
       Events__LogAll: ${EVENTS_LOG_ALL:-false}

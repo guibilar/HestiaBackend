@@ -1,6 +1,7 @@
 using Hestia.Modules.People.Domain;
 using Hestia.Platform.Events;
 using Hestia.Platform.Persistence;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -27,7 +28,7 @@ public class PeopleDbContext(DbContextOptions<PeopleDbContext> options) : Module
             person.Property(p => p.Name).HasMaxLength(Person.MaxNameLength).IsRequired();
             person.Property(p => p.Nickname).HasMaxLength(Person.MaxNicknameLength);
             person.Property(p => p.Relationship).HasMaxLength(Person.MaxRelationshipLength);
-            person.Property(p => p.Groups).HasMaxLength(PersonGroups.MaxStoredLength).IsRequired();
+            person.Property(p => p.Groups).HasMaxLength(TagText.MaxStoredLength).IsRequired();
             person.Property(p => p.Email).HasMaxLength(Person.MaxEmailLength);
             person.Property(p => p.Phone).HasMaxLength(Person.MaxPhoneLength);
             person.Property(p => p.Notes).HasMaxLength(Person.MaxNotesLength);

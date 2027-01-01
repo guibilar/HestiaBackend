@@ -4,7 +4,7 @@ namespace Hestia.Modules.Journal.Application;
 
 /// <summary>
 /// The Journal tile on Today (T21): the streak (days in a row with an entry), and "Not written yet" until today has an
-/// entry. The day is the day of the Journal module (<c>Journal:TimeZone</c>), so the tile and the Journal page agree.
+/// entry. The day is the day of the host (<c>Hestia:TimeZone</c>), so the tile and the Journal page agree.
 /// </summary>
 public sealed class JournalTodayCards(JournalService journal) : ITodayCardProvider
 {

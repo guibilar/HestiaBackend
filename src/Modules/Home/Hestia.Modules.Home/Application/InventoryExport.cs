@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Hestia.Modules.Home.Contracts;
 using Hestia.Modules.Home.Infrastructure;
+using Hestia.Platform.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hestia.Modules.Home.Application;
@@ -14,7 +15,7 @@ public sealed record CsvFile(byte[] Content, string FileName);
 /// the titles of its documents. UTF-8 with a byte order mark, so a spreadsheet reads the accents correctly. Each field
 /// follows RFC 4180: a field with a comma, a quote, or a line break is in quotes, and a quote in it is two quotes.
 /// </summary>
-public sealed class InventoryExport(ItemService items, ItemRelations relations, HomeDbContext db, HomeDays days)
+public sealed class InventoryExport(ItemService items, ItemRelations relations, HomeDbContext db, HestiaDays days)
 {
     public const string ContentType = "text/csv; charset=utf-8";
 

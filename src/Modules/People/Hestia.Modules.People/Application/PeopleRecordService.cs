@@ -2,13 +2,14 @@ using Hestia.Modules.People.Contracts;
 using Hestia.Modules.People.Domain;
 using Hestia.Modules.People.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Hestia.Platform.Paging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hestia.Modules.People.Application;
 
 /// <summary>The records of a person: contacts, gift ideas, and loans. A contact moves the last contact of the person.</summary>
-public sealed class PeopleRecordService(PeopleDbContext db, PeopleReader reader, PeopleDays days)
+public sealed class PeopleRecordService(PeopleDbContext db, PeopleReader reader, HestiaDays days)
 {
     // ---- Contacts ----
 
@@ -38,18 +39,6 @@ public sealed class PeopleRecordService(PeopleDbContext db, PeopleReader reader,
         db.Interactions.Add(interaction);
         await db.RefreshLastContactAsync(person, cancellationToken);
         db.RaiseEvent(InteractionEvent(interaction, person, PeopleRecordChange.Added, now));
-        await db.SaveChangesAsync(cancellationToken);
-        return PeopleReader.Interaction(interaction);
-    }
-
-    public async Task<InteractionDto> UpdateInteractionAsync(Guid id, InteractionRequest request, CancellationToken cancellationToken)
-    {
-        var interaction = await db.Interactions.FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
-            ?? throw new NotFoundException("Interaction", id);
-        var person = await db.PersonAsync(interaction.PersonId, cancellationToken);
-        Apply(interaction, request);
-        await db.RefreshLastContactAsync(person, cancellationToken);
-        db.RaiseEvent(InteractionEvent(interaction, person, PeopleRecordChange.Changed, days.Now));
         await db.SaveChangesAsync(cancellationToken);
         return PeopleReader.Interaction(interaction);
     }

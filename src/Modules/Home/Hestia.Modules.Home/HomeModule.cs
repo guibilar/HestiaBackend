@@ -6,7 +6,6 @@ using Hestia.Modules.Home.Endpoints;
 using Hestia.Modules.Home.Infrastructure;
 using Hestia.Modules.Search.Contracts;
 using Hestia.Modules.Timeline.Contracts;
-using Hestia.Platform.Hosting;
 using Hestia.Platform.Modules;
 using Hestia.Platform.Persistence;
 using Microsoft.AspNetCore.Routing;
@@ -38,14 +37,11 @@ public static class HomeModuleExtensions
     {
         services.AddOptions<HomeOptions>()
             .Bind(configuration.GetSection(HomeOptions.SectionName))
-            // The shared zone (Hestia:TimeZone, T85), unless Home:TimeZone overrides it.
-            .PostConfigure(options => options.TimeZone = HestiaTimeZone.For(configuration, HomeOptions.SectionName))
             .Validate(options => options.IsValid(), HomeOptions.ValidationMessage)
             .ValidateOnStart();
 
         // Durable events from the first migration (T38): Documents and Tasks remove their links on ItemDeleted.
         services.AddModuleDbContext<HomeDbContext>(HomeDbContext.SchemaName, database => database.UseDurableEvents());
-        services.AddSingleton<HomeDays>();
         services.AddScoped<ItemLinkTargets>();
         services.AddScoped<ItemRelations>();
         services.AddScoped<RoomService>();

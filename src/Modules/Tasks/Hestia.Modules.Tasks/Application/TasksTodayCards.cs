@@ -4,7 +4,7 @@ namespace Hestia.Modules.Tasks.Application;
 
 /// <summary>
 /// The Tasks tile on Today (T19): the count of open tasks due today, and the overdue count as a second value. The day is
-/// the day of the Tasks module (<c>Tasks:TimeZone</c>), so the tile and <c>GET /api/tasks/summary</c> agree.
+/// the day of the host (<c>Hestia:TimeZone</c>), so the tile and <c>GET /api/tasks/summary</c> agree.
 /// </summary>
 public sealed class TasksTodayCards(TaskService tasks) : ITodayCardProvider
 {

@@ -32,7 +32,7 @@ years; `nextBirthday` is today or later.
 | `GET /groups` | The groups in use with `count`. |
 | `GET /?group=&q=&sort=name\|contact&page=1&pageSize=20` | A page of people. `q`: words in the name, nickname, relationship, groups, email, phone, notes. `sort=contact`: reach-out day first. |
 | `POST /`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` | A person (`PUT` replaces all details; with `basedOn`, the `updatedAt` of the version that was edited, it is 409 when the person changed since then). `GET` has the latest 20 contacts, the gift ideas, the loans, the links, and `linkedFrom` (documents and tasks that link to the person, T93). |
-| `GET /{id}/interactions`, `POST /{id}/interactions`, `PUT /interactions/{id}`, `DELETE /interactions/{id}` | Contacts (`occurredOn`, default today; not in the future). |
+| `GET /{id}/interactions`, `POST /{id}/interactions`, `DELETE /interactions/{id}` | Contacts (`occurredOn`, default today; not in the future). |
 | `POST /{id}/gifts`, `PUT /gifts/{id}`, `DELETE /gifts/{id}` | Gift ideas. |
 | `GET /loans?status=open\|returned\|all`, `POST /{id}/loans`, `PUT /loans/{id}`, `DELETE /loans/{id}` | Loans of all people. |
 | `POST /{id}/links`, `DELETE /{id}/links/{linkId}`, `GET /by-link?kind=&id=` | Links: `Documents.Document`, `Money.Transaction`, `Tasks.Task`, `Home.Item`. |
@@ -59,7 +59,6 @@ and `people.loan-overdue.<loan id>` (an open loan after its due day). Each check
 
 | Setting (`People` section) | Default | Description |
 | --- | --- | --- |
-| `TimeZone` | (shared) | An override of `Hestia:TimeZone`. Leave it empty. |
 | `BirthdayAlertDays` | `7` | A birthday in these days is an alert. |
 | `UpcomingDays` | `30` | The birthdays in the summary. |
 

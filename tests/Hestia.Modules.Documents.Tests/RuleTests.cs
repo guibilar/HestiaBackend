@@ -1,6 +1,7 @@
 using Hestia.Modules.Documents.Application;
 using Hestia.Modules.Documents.Domain;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Text;
 
 namespace Hestia.Modules.Documents.Tests;
 
@@ -31,21 +32,21 @@ public class RuleTests
     [Fact]
     public void Tags_AreTrimmed_LowerCase_SplitOnCommas_WithoutRepeats()
     {
-        var tags = DocumentTags.Normalize(["  Kitchen ", "home,  Small   Appliances", "", null, "KITCHEN"]);
+        var tags = DocumentDetails.CleanTags(["  Kitchen ", "home,  Small   Appliances", "", null, "KITCHEN"]);
 
         Assert.Equal(new[] { "kitchen", "home", "small appliances" }, tags);
-        Assert.Equal("|kitchen|home|small appliances|", DocumentTags.Store(tags));
-        Assert.Equal(tags, DocumentTags.Read(DocumentTags.Store(tags)));
-        Assert.Equal(string.Empty, DocumentTags.Store([]));
-        Assert.Empty(DocumentTags.Read(string.Empty));
+        Assert.Equal("|kitchen|home|small appliances|", TagText.Store(tags));
+        Assert.Equal(tags, TagText.Read(TagText.Store(tags)));
+        Assert.Equal(string.Empty, TagText.Store([]));
+        Assert.Empty(TagText.Read(string.Empty));
     }
 
     [Fact]
     public void ALongTag_IsRefused()
     {
-        var error = Assert.Throws<InvalidInputException>(() => DocumentTags.Normalize([new string('a', 51)]));
+        var error = Assert.Throws<InvalidInputException>(() => DocumentDetails.CleanTags([new string('a', 51)]));
         Assert.Equal("tags", error.Field);
-        Assert.Single(DocumentTags.Normalize([new string('a', 50)]));
+        Assert.Single(DocumentDetails.CleanTags([new string('a', 50)]));
     }
 
     [Theory]

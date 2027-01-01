@@ -2,13 +2,14 @@ using Hestia.Modules.Home.Contracts;
 using Hestia.Modules.Home.Domain;
 using Hestia.Modules.Home.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Hestia.Modules.Home.Application;
 
 /// <summary>The rooms: add, rename, order, and delete (only a room without items).</summary>
-public sealed class RoomService(HomeDbContext db, HomeDays days, ILogger<RoomService> logger)
+public sealed class RoomService(HomeDbContext db, HestiaDays days, ILogger<RoomService> logger)
 {
     /// <summary>All rooms in list order (sort order, then name), with the item count and the total value of each.</summary>
     public async Task<List<RoomDto>> ListAsync(CancellationToken cancellationToken)

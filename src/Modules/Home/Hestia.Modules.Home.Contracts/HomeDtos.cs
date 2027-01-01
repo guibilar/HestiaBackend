@@ -243,7 +243,7 @@ public sealed record MaintenanceDto(
     string? RoomName);
 
 /// <summary>The numbers of the Home screen (<c>GET /api/home/summary</c>).</summary>
-/// <param name="Date">Today, in the time zone of the module (<c>Home:TimeZone</c>).</param>
+/// <param name="Date">Today, in the time zone of the host (<c>Hestia:TimeZone</c>).</param>
 /// <param name="ItemCount">How many items (rows) the home has.</param>
 /// <param name="TotalValue">The total value of all items.</param>
 /// <param name="Rooms">

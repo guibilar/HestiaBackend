@@ -36,15 +36,11 @@ public static class TaskEndpoints
             .WithDescription(
                 "Filters: status (Open, Done), tag, due (today; overdue: open and due before today; upcoming: the next 7 " +
                 "days after today; later: after those days; none: no due date), q (words in the title, the notes, or the tags). \"Today\" is in " +
-                "the time zone of the host (Tasks:TimeZone).");
+                "the time zone of the host (Hestia:TimeZone).");
 
         tasks.MapGet("/summary", (TaskService service, CancellationToken cancellationToken) => service.CountAsync(cancellationToken))
             .WithName("GetTaskSummary")
             .WithSummary("The counts of open tasks due today, overdue, and upcoming (7 days), for the badges.");
-
-        tasks.MapGet("/tags", (TaskService service, CancellationToken cancellationToken) => service.TagsAsync(cancellationToken))
-            .WithName("ListTaskTags")
-            .WithSummary("The tags in use, by name, with the count of tasks (open and done) that have each one.");
 
         tasks.MapGet("/by-link", (TaskService service, CancellationToken cancellationToken, string? kind, string? id) =>
                 service.ListByLinkAsync(kind, id, cancellationToken))

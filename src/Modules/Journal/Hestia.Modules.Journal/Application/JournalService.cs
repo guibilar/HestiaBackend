@@ -2,6 +2,7 @@ using Hestia.Modules.Journal.Contracts;
 using Hestia.Modules.Journal.Domain;
 using Hestia.Modules.Journal.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
 using Hestia.Platform.Paging;
 using Hestia.Platform.Persistence;
 using Hestia.Platform.Text;
@@ -15,7 +16,7 @@ namespace Hestia.Modules.Journal.Application;
 public sealed record JournalQuery(string? Text, DateOnly? From, DateOnly? To, int Page = 1, int PageSize = 20);
 
 /// <summary>The journal: one entry per day, the streak, and "On this day" (T21).</summary>
-public sealed class JournalService(JournalDbContext db, JournalDays days)
+public sealed class JournalService(JournalDbContext db, HestiaDays days)
 {
     /// <summary>How far back "On this day" looks.</summary>
     public const int OnThisDayYears = 30;

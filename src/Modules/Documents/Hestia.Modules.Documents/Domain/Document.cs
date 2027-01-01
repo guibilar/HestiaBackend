@@ -1,5 +1,6 @@
 using Hestia.Modules.Documents.Contracts;
 using Hestia.Platform.Domain;
+using Hestia.Platform.Text;
 using NpgsqlTypes;
 
 namespace Hestia.Modules.Documents.Domain;
@@ -17,7 +18,7 @@ public class Document : BaseEntity
     public string Title { get; set; } = string.Empty;
     public DocumentKind Kind { get; set; }
 
-    /// <summary>The tags, stored as <c>|tag1|tag2|</c> (see <see cref="DocumentTags"/>), or empty.</summary>
+    /// <summary>The tags, stored as <c>|tag1|tag2|</c> (see <see cref="TagText"/>), or empty.</summary>
     public string Tags { get; set; } = string.Empty;
 
     public DateOnly? IssuedOn { get; set; }

@@ -19,6 +19,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hestia.Api\Hestia.Api.csproj" />
     <ProjectReference Include="..\Hestia.Testing\Hestia.Testing.csproj" />
+    <!-- The host does not reference the Sample module (it is a template). The build copies it next to these tests, and
+         the host finds it there (ModuleLoader). -->
+    <ProjectReference Include="..\..\src\Modules\Sample\Hestia.Modules.Sample\Hestia.Modules.Sample.csproj" />
   </ItemGroup>
 
 </Project>

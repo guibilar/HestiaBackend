@@ -16,8 +16,8 @@ logic is in one place, here, and not in the web and Android clients.
 - **Finance (Money) comes first** (D11). Its tile provider is in the Today module.
   It reads six finance reports with `IFinanceQueries`, and never reads the finance
   database. The four tiles: spent this month (against a usual month by now, or against last month so far in January),
-  left over this month, net worth and its change since last month, and budgets over their limit. The rules are the same
-  as the web dashboard (`dashboard-stats.ts`). A fifth tile, the GICs (their value today, and the next one that
+  left over this month, net worth and its change since last month, and budgets over their limit. The Money
+  pages of the web and Android apps show these tiles too, so the rules are only in `FinanceCards.cs`. A fifth tile, the GICs (their value today, and the next one that
   matures), shows only when a GIC is held today (bought, and not paid out).
 - **Links.** Each card can have a `link`, a client route (D11). The clients keep the query string and the fragment.
 
@@ -45,6 +45,5 @@ logic is in one place, here, and not in the web and Android clients.
 
 | Setting (`Today` section) | Default | Description |
 | --- | --- | --- |
-| `TimeZone` | (shared) | An override of `Hestia:TimeZone` (see [Run locally](../README.md#run-locally)). Leave it empty. |
 | `CacheDuration` | `00:00:30` | How long a complete answer stays for a user. `00:00:00` turns the cache off. |
 | `ProviderTimeout` | `00:00:15` | How long the host waits for one module's cards. |

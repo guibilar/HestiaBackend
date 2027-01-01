@@ -14,9 +14,6 @@ namespace Hestia.Api.Tests;
 [Collection(StartedHostCollection.Name)]
 public class DurableModuleEventsTests(StartedHost host)
 {
-    /// <summary>The Sample module shows both modes (the setting <c>Sample:DurableEvents</c>). No other module is here.</summary>
-    private static readonly HashSet<string> InMemoryAllowed = ["Sample"];
-
     [Fact]
     public void EveryModuleWithEvents_UsesDurableEvents()
     {
@@ -31,7 +28,6 @@ public class DurableModuleEventsTests(StartedHost host)
         Assert.Contains(withEvents, module => module.Name == "Tasks");
 
         var problems = withEvents
-            .Where(module => !InMemoryAllowed.Contains(module.Name))
             .Select(module => (module, database: databases.SingleOrDefault(d => d.ContextType.Assembly == module.GetType().Assembly)))
             .Where(pair => pair.database is not { DurableEvents: true })
             .Select(pair => $"{pair.module.Name} has events, but its DbContext does not use durable events. Register it with " +

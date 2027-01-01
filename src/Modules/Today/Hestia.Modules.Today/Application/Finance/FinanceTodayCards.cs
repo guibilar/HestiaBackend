@@ -18,7 +18,6 @@ public sealed class FinanceTodayCards(IFinanceQueries finance, ILogger<FinanceTo
 
     public async Task<TodayModuleCards> GetCardsAsync(TodayContext context, CancellationToken cancellationToken)
     {
-        // The same reports as the web dashboard.
         var month = Load(async () => Categorized(await finance.GetCurrentMonthSpendingAsync(cancellationToken)));
         var year = Load(async () => Categorized(await finance.GetMonthlySpendingAsync(cancellationToken)));
         var cashFlow = Load(async () => CashFlow(await finance.GetCashFlowAsync(cancellationToken)));

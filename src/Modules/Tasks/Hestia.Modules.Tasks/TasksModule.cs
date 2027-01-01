@@ -7,7 +7,6 @@ using Hestia.Modules.Tasks.Endpoints;
 using Hestia.Modules.Tasks.Infrastructure;
 using Hestia.Modules.Timeline.Contracts;
 using Hestia.Modules.Today.Contracts;
-using Hestia.Platform.Hosting;
 using Hestia.Platform.Modules;
 using Hestia.Platform.Persistence;
 using Microsoft.AspNetCore.Routing;
@@ -38,14 +37,11 @@ public static class TasksModuleExtensions
     {
         services.AddOptions<TasksOptions>()
             .Bind(configuration.GetSection(TasksOptions.SectionName))
-            // The shared zone (Hestia:TimeZone, T85), unless Tasks:TimeZone overrides it.
-            .PostConfigure(options => options.TimeZone = HestiaTimeZone.For(configuration, TasksOptions.SectionName))
             .Validate(options => options.IsValid(), TasksOptions.ValidationMessage)
             .ValidateOnStart();
 
         // Durable events from the first migration (T38): Timeline (T16) depends on them.
         services.AddModuleDbContext<TasksDbContext>(TasksDbContext.SchemaName, database => database.UseDurableEvents());
-        services.AddSingleton<TaskDays>();
         services.AddScoped<TaskLinkTargets>();
         services.AddScoped<TaskService>();
         services.AddScoped<ITaskQueries, TaskQueries>();

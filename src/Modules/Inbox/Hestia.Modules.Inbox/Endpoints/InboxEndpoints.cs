@@ -32,10 +32,6 @@ public static class InboxEndpoints
             .WithName("AddInboxNote")
             .WithSummary("Adds a note (at most 4000 characters).");
 
-        inbox.MapGet("/{id:guid}", (Guid id, InboxService service, CancellationToken cancellationToken) =>
-                service.GetAsync(id, cancellationToken))
-            .WithName("GetInboxNote");
-
         inbox.MapPut("/{id:guid}", (Guid id, InboxTextRequest request, InboxService service, CancellationToken cancellationToken) =>
                 service.UpdateAsync(id, request, cancellationToken))
             .WithName("UpdateInboxNote")

@@ -39,7 +39,7 @@ public sealed class TodayEndpointTests
     private static HestiaApiFactory Host(FakeFinance finance, DateTimeOffset? now = null,
         Dictionary<string, string?>? settings = null, Action<IServiceCollection>? services = null)
     {
-        var all = new Dictionary<string, string?> { ["Today:TimeZone"] = FinanceData.TimeZone };
+        var all = new Dictionary<string, string?> { ["Hestia:TimeZone"] = FinanceData.TimeZone };
         foreach (var (key, value) in settings ?? [])
         {
             all[key] = value;
@@ -403,17 +403,6 @@ public sealed class TodayEndpointTests
         var today = await GetTodayAsync(factory.CreateClient());
 
         Assert.Equal(new DateOnly(2026, 9, 30), today.Date);
-    }
-
-    [Fact]
-    public async Task AnUnknownTimeZone_StopsTheHost()
-    {
-        await using var finance = new FakeFinance();
-        await using var factory = Host(finance, settings: new() { ["Today:TimeZone"] = "Mars/Olympus" });
-
-        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
-
-        Assert.Contains("Today:TimeZone", error.ToString());
     }
 
     [Fact]

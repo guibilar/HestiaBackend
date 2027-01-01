@@ -34,10 +34,6 @@ public sealed class InboxService(InboxDbContext db, TimeProvider time)
     public Task<int> OpenCountAsync(CancellationToken cancellationToken) =>
         db.Items.CountAsync(i => i.DoneAt == null, cancellationToken);
 
-    public async Task<InboxItemDto> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        Dto(await db.Items.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
-            ?? throw new NotFoundException("Inbox note", id));
-
     public async Task<InboxItemDto> AddAsync(InboxTextRequest request, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();

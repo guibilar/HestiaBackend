@@ -19,7 +19,7 @@ public class ModuleBoundaryTests
     {
         var assemblies = Solution.BuiltProjects();
 
-        Assert.Contains(assemblies, assembly => assembly.Name == "Hestia.Modules.Sample.Contracts");
+        Assert.Contains(assemblies, assembly => assembly.Name == "Hestia.Modules.Tasks.Contracts");
         Assert.Empty(ModuleRules.Check(assemblies));
     }
 

@@ -5,7 +5,6 @@ using Hestia.Modules.Finance.Contracts;
 using Hestia.Modules.Finance.Endpoints;
 using Hestia.Modules.Finance.Infrastructure;
 using Hestia.Modules.Finance.Infrastructure.Persistence;
-using Hestia.Platform.Hosting;
 using Hestia.Platform.Modules;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -32,20 +31,11 @@ public sealed class FinanceModule : IModule
 
 public static class FinanceModuleExtensions
 {
-    /// <summary>The settings section of the module. <c>Finance:TimeZone</c> overrides the shared zone (T85).</summary>
-    public const string SectionName = "Finance";
-
     /// <summary>Registers everything the Finance module needs, with one call.</summary>
     public static IServiceCollection AddFinanceModule(this IServiceCollection services, IConfiguration configuration)
     {
         // Before the platform's handler (the host adds that one after the modules).
         services.AddExceptionHandler<AccountMismatchHandler>();
-
-        services.AddOptions<ReportOptions>()
-            // The shared zone (Hestia:TimeZone, T85), unless Finance:TimeZone overrides it.
-            .Configure(options => options.TimeZone = HestiaTimeZone.For(configuration, SectionName))
-            .Validate(options => options.IsValid(), $"{HestiaTimeZone.SettingKey} (or {SectionName}:TimeZone) is not a known time zone id.")
-            .ValidateOnStart();
 
         services
             .AddApplication()

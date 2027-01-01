@@ -34,7 +34,7 @@ src/
     Identity/                       sign-in: users, sessions, the read-only token, /api/Auth (T03)
     Tasks/                          to-dos and repeated home tasks: due dates, completions, links, alerts (T19)
     Today/                          the Today screen: /api/today, the cards of all modules (T08)
-    Sample/
+    Sample/                         the template for new modules; the host does not have it
       Hestia.Modules.Sample/            internal: Domain, Application, Infrastructure, Endpoints
       Hestia.Modules.Sample.Contracts/  public: DTOs, events, query interfaces
 tests/
@@ -65,9 +65,9 @@ The rules:
 - A module never references the internal project of another module. It uses the other module's `.Contracts`.
 - Each module has its own `DbContext` (a `ModuleDbContext`) and its own schema: the lower-case module name.
   The migration history of a module is in its schema too. No module reads another module's tables.
-- Each module registers itself with one call (`services.AddSampleModule(config)`, `app.MapSampleModule()`),
+- Each module registers itself with one call (`services.AddTasksModule(config)`, `app.MapTasksModule()`),
   and has one `IModule` class that makes these calls.
-- Each module maps its endpoints under its own prefix, for example `/api/sample`. (One exception: the Identity module
+- Each module maps its endpoints under its own prefix, for example `/api/tasks`. (One exception: the Identity module
   keeps the finance sign-in path `/api/Auth`, so the clients do not change.)
 - Every endpoint needs a signed-in user by default (see [Sign-in](docs/sign-in.md)). A module does nothing for this.
 - A module reads finance data only through `IFinanceQueries` (see [Finance](docs/finance.md)).
@@ -87,16 +87,15 @@ as in `appsettings.Development.json`). In Development, the host applies the migr
 It also makes the account `dev` with the password `development-only`.
 
 **Time zone (T85).** One setting decides which day it is for all modules: `Hestia:TimeZone` (IANA, for example
-`America/Edmonton`; appsettings: `America/Toronto`; Docker: `TZ` in `.env`). A module setting (`Finance:TimeZone`, `Today:TimeZone`, `Alerts:TimeZone`, `Tasks:TimeZone`,
-`Home:TimeZone`, `People:TimeZone`) still works as an override; the host logs the zone at start and a warning for each override that
-differs.
+`America/Edmonton`; appsettings: `America/Toronto`; Docker: `TZ` in `.env`). A module has no zone of its own. The host
+logs the zone at start, and does not start with an unknown one.
 
 ```bash
 dotnet run --project src/Hestia.Api        # http://localhost:5097
 curl http://localhost:5097/health/ready
 curl -c cookies -H 'Content-Type: application/json' -d '{"username":"dev","password":"development-only"}' \
   http://localhost:5097/api/Auth/login
-curl -b cookies http://localhost:5097/api/sample/items
+curl -b cookies http://localhost:5097/api/tasks
 ```
 
 Endpoints now:
@@ -106,9 +105,6 @@ Endpoints now:
 | `GET /health/live` | The process answers. No sign-in. |
 | `GET /health/ready` | The host can serve requests: each module can connect to its database, and the host can write to the documents folder (`documents-storage`, T59). JSON with the status of each check (see [Health checks](#health-checks)). No sign-in. |
 | `POST /api/Auth/login`, `logout`, `change-password`, `sign-out-others`, `GET /api/Auth/me` | Identity module: sign-in (see [Sign-in](docs/sign-in.md)). |
-| `GET /api/sample/items?page=1&pageSize=20` | Sample module: a page of items. |
-| `POST /api/sample/items` | Sample module: make an item, `{ "name": "Kettle" }`. |
-| `GET /api/sample/activity` | Sample module: what its event consumer saw since the host started (`itemsCreated`, `lastItemName`). |
 | `/api/documents/...` | Documents module: upload, list and search, download, links (see [Documents](docs/documents.md)). |
 | `GET /api/today`, `GET /api/alerts` | The Today screen (see [Today](docs/today.md)), and the open "Needs attention" items (see [Alerts](docs/alerts.md)). |
 | `/api/Accounts`, `/api/Transaction`, and the other finance paths | Finance module (see [Finance](docs/finance.md)). |

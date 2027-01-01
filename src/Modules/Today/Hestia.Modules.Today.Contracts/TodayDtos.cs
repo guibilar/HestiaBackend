@@ -4,7 +4,7 @@ namespace Hestia.Modules.Today.Contracts;
 /// The answer of <c>GET /api/today</c>: all cards of the Today screen, from all modules, in display order.
 /// The finance cards come first (D11).
 /// </summary>
-/// <param name="Date">The day that the cards are for, in the time zone of the host (<c>Today:TimeZone</c>).</param>
+/// <param name="Date">The day that the cards are for, in the time zone of the host (<c>Hestia:TimeZone</c>).</param>
 /// <param name="GeneratedAt">When the host made this answer. The host keeps it for a short time (<c>Today:CacheDuration</c>).</param>
 /// <param name="Modules">Each module that gives cards, with its status. A failed module gives no cards.</param>
 /// <param name="Cards">The cards: first the tiles, then the "Needs attention" items, each group in module order.</param>

@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Hestia.Api.Tests;
+namespace Hestia.Modules.Sample.Tests;
 
 /// <summary>
 /// In-process module events (D7): a module raises an event on its DbContext, and its consumers get it only after the

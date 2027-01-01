@@ -2,9 +2,9 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using Hestia.Modules.Alerts.Contracts;
-using Hestia.Modules.Sample.Contracts;
-using Hestia.Modules.Sample.Domain;
-using Hestia.Modules.Sample.Infrastructure;
+using Hestia.Modules.Tasks.Contracts;
+using Hestia.Modules.Tasks.Domain;
+using Hestia.Modules.Tasks.Infrastructure;
 using Hestia.Platform.Events;
 using Hestia.Platform.Persistence;
 using Hestia.Testing;
@@ -45,7 +45,7 @@ public class ConsumerInboxTests(StartedHost host)
 
         // The check sees the consumers of all modules (a guard against an empty list).
         var types = methods.Select(method => method.DeclaringType!.Name).ToHashSet();
-        Assert.Contains("SampleItemCreatedConsumer", types);
+        Assert.Contains("DocumentDeletedConsumer", types);
         Assert.Contains("FinanceAlertsConsumer", types);
         Assert.Contains("DocumentAlertsConsumer", types);
 
@@ -71,7 +71,7 @@ public class ConsumerInboxTests(StartedHost host)
         var problem = InboxCheck.Problem(Method<NoInboxConsumer>());
 
         Assert.NotNull(problem);
-        Assert.Contains($"{typeof(NoInboxConsumer).FullName}.Consume({nameof(SampleItemCreated)})", problem);
+        Assert.Contains($"{typeof(NoInboxConsumer).FullName}.Consume({nameof(TaskDeleted)})", problem);
         Assert.Contains("TryReceiveAsync", problem);
         Assert.Contains(nameof(ChangesNoDataAttribute), problem);
     }
@@ -87,22 +87,22 @@ public class ConsumerInboxTests(StartedHost host)
 
     // Test consumers for the check itself. Wolverine does not see them.
 
-    public sealed class InboxConsumer(SampleDbContext db)
+    public sealed class InboxConsumer(TasksDbContext db)
     {
-        public async Task Consume(SampleItemCreated message, CancellationToken cancellationToken)
+        public async Task Consume(TaskDeleted message, CancellationToken cancellationToken)
         {
             if (!await db.TryReceiveAsync(message.EventId, "Tests.InboxConsumer", cancellationToken))
             {
                 return;
             }
-            db.Activity.Add(new SampleActivityEntry { Id = Guid.CreateVersion7(), ItemId = message.ItemId, Name = message.Name });
+            db.Tasks.Add(new TaskItem { Title = message.Title });
             await db.SaveChangesAsync(cancellationToken);
         }
     }
 
-    public sealed class HelperInboxConsumer(SampleDbContext db)
+    public sealed class HelperInboxConsumer(TasksDbContext db)
     {
-        public Task Consume(SampleItemCreated message) => SaveAsync(message.EventId);
+        public Task Consume(TaskDeleted message) => SaveAsync(message.EventId);
 
         private async Task SaveAsync(Guid eventId)
         {
@@ -115,21 +115,21 @@ public class ConsumerInboxTests(StartedHost host)
 
     public sealed class AlertConsumer(IAlertChecks alerts)
     {
-        public Task Consume(SampleItemCreated message) =>
-            alerts.CheckAsync("source", message.ItemId.ToString(), new AlertTrigger(message.EventId, "Tests.AlertConsumer"));
+        public Task Consume(TaskDeleted message) =>
+            alerts.CheckAsync("source", message.TaskId.ToString(), new AlertTrigger(message.EventId, "Tests.AlertConsumer"));
     }
 
     public sealed class MarkedConsumer(IAlertChecks alerts)
     {
         [ChangesNoData("It only asks for a check.")]
-        public void Consume(SampleItemCreated message) => alerts.RequestCheck("source");
+        public void Consume(TaskDeleted message) => alerts.RequestCheck("source");
     }
 
-    public sealed class NoInboxConsumer(SampleDbContext db)
+    public sealed class NoInboxConsumer(TasksDbContext db)
     {
-        public async Task Consume(SampleItemCreated message)
+        public async Task Consume(TaskDeleted message)
         {
-            db.Activity.Add(new SampleActivityEntry { Id = Guid.CreateVersion7(), ItemId = message.ItemId, Name = message.Name });
+            db.Tasks.Add(new TaskItem { Title = message.Title });
             await db.SaveChangesAsync();
         }
     }

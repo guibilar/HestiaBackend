@@ -36,7 +36,7 @@ public class ReadOnlyTokenTests
         await using var factory = WithToken(finance);
         var client = ClientWith(factory, Token);
 
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/sample/items")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/tasks")).StatusCode);
         // The clients hide their write actions for this scope (T60).
         Assert.Equal(new CurrentUserDto("read-only token", "read-only"),
             await (await client.GetAsync("/api/Auth/me")).ReadAsync<CurrentUserDto>());
@@ -52,7 +52,7 @@ public class ReadOnlyTokenTests
         await using var factory = WithToken(finance);
         var client = ClientWith(factory, Token);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/sample/items", new { name = "Sneaky" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/tasks", new { title = "Sneaky" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await client.PostAsJsonAsync("/api/Auth/change-password", new { currentPassword = "x", newPassword = "y" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
@@ -109,7 +109,7 @@ public class ReadOnlyTokenTests
         await using var finance = new FakeFinance();
         await using var factory = WithToken(finance);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, token).GetAsync("/api/sample/items")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, token).GetAsync("/api/tasks")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, token).GetAsync("/api/Accounts")).StatusCode);
     }
 
@@ -119,7 +119,7 @@ public class ReadOnlyTokenTests
         await using var finance = new FakeFinance();
         await using var factory = WithToken(finance, null);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, Token).GetAsync("/api/sample/items")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await ClientWith(factory, Token).GetAsync("/api/tasks")).StatusCode);
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using Hestia.Modules.Sample.Contracts;
+using Hestia.Modules.Tasks.Contracts;
 using Hestia.Platform.Events;
 using Hestia.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,12 +16,12 @@ public class ModuleOutboxTests
     {
         using var factory = new HestiaApiFactory();
         var serializer = factory.Services.GetRequiredService<IModuleEventSerializer>();
-        var sent = new SampleItemCreated(Guid.NewGuid(), "Kettle", DateTimeOffset.UtcNow);
+        var sent = new TaskDeleted(Guid.NewGuid(), "Water the plants", DateTimeOffset.UtcNow);
 
         var typeName = serializer.TypeName(sent);
         var received = serializer.Deserialize(typeName, serializer.Serialize(sent));
 
-        Assert.Equal(typeof(SampleItemCreated).FullName, typeName);
+        Assert.Equal(typeof(TaskDeleted).FullName, typeName);
         Assert.Equal(sent, received);
     }
 

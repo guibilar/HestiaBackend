@@ -33,7 +33,7 @@ public class ExpiryAlertTests
 
     private static DocumentsHost Start(Dictionary<string, string?>? settings = null)
     {
-        var all = new Dictionary<string, string?> { ["Today:TimeZone"] = "America/Toronto", ["Alerts:TimeZone"] = "America/Toronto" };
+        var all = new Dictionary<string, string?> { ["Hestia:TimeZone"] = "America/Toronto" };
         foreach (var (key, value) in settings ?? [])
         {
             all[key] = value;

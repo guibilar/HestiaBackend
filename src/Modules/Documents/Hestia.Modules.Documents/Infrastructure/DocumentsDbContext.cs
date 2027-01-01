@@ -1,6 +1,7 @@
 using Hestia.Modules.Documents.Domain;
 using Hestia.Platform.Events;
 using Hestia.Platform.Persistence;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -38,7 +39,7 @@ public class DocumentsDbContext(DbContextOptions<DocumentsDbContext> options) : 
             document.HasKey(d => d.Id);
             document.Property(d => d.Title).HasMaxLength(Document.MaxTitleLength).IsRequired();
             document.Property(d => d.Kind).HasConversion<string>().HasMaxLength(20);
-            document.Property(d => d.Tags).HasMaxLength(DocumentTags.MaxStoredLength).IsRequired();
+            document.Property(d => d.Tags).HasMaxLength(TagText.MaxStoredLength).IsRequired();
             document.Property(d => d.Notes).HasMaxLength(Document.MaxNotesLength);
             document.Property(d => d.OcrStatus).HasConversion<string>().HasMaxLength(20);
             document.Property(d => d.OcrError).HasMaxLength(Document.MaxOcrErrorLength);

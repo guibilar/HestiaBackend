@@ -2,6 +2,8 @@ using Hestia.Modules.People.Contracts;
 using Hestia.Modules.People.Domain;
 using Hestia.Modules.People.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -12,7 +14,7 @@ namespace Hestia.Modules.People.Application;
 /// a person (the same email, then the same phone, then the same name) only fills the empty details of that person and adds
 /// its groups: the import never overwrites what the user wrote. A dry run gives the preview.
 /// </summary>
-public sealed class PeopleImport(PeopleDbContext db, PeopleDays days, ILogger<PeopleImport> logger)
+public sealed class PeopleImport(PeopleDbContext db, HestiaDays days, ILogger<PeopleImport> logger)
 {
     public async Task<PeopleImportResultDto> ImportAsync(PeopleImportRequest request, CancellationToken cancellationToken)
     {
@@ -86,11 +88,11 @@ public sealed class PeopleImport(PeopleDbContext db, PeopleDays days, ILogger<Pe
             foreach (var person in added)
             {
                 db.People.Add(person);
-                db.RaiseEvent(new PersonAdded(person.Id, person.Name, PersonGroups.Read(person.Groups), now));
+                db.RaiseEvent(new PersonAdded(person.Id, person.Name, TagText.Read(person.Groups), now));
             }
             foreach (var person in changed)
             {
-                db.RaiseEvent(new PersonChanged(person.Id, PersonChange.Details, person.Name, PersonGroups.Read(person.Groups), now));
+                db.RaiseEvent(new PersonChanged(person.Id, PersonChange.Details, person.Name, TagText.Read(person.Groups), now));
             }
             await db.SaveChangesAsync(cancellationToken);
             logger.LogInformation("People: imported {Added} new and {Merged} merged people", added.Count, changed.Count);
@@ -179,14 +181,14 @@ public sealed class PeopleImport(PeopleDbContext db, PeopleDays days, ILogger<Pe
             person.BirthDay = details.Birthday.Day;
             person.BirthYear = details.Birthday.Year;
         });
-        var groups = PersonGroups.Read(person.Groups);
+        var groups = TagText.Read(person.Groups);
         var newGroups = details.Groups.Where(g => !groups.Contains(g)).ToList();
-        if (newGroups.Count > 0 && groups.Count + newGroups.Count <= PersonGroups.MaxGroups)
+        if (newGroups.Count > 0 && groups.Count + newGroups.Count <= TagText.MaxTags)
         {
             fields.Add("groups");
             if (apply)
             {
-                person.Groups = PersonGroups.Store(groups.Concat(newGroups).ToList());
+                person.Groups = TagText.Store(groups.Concat(newGroups).ToList());
             }
         }
         return fields;
@@ -217,7 +219,7 @@ public sealed class PeopleImport(PeopleDbContext db, PeopleDays days, ILogger<Pe
             {
                 _phones.TryAdd(phone, person);
             }
-            _names.TryAdd(PersonGroups.OneLine(person.Name), person);
+            _names.TryAdd(TagText.OneLine(person.Name), person);
         }
 
         public (Person? Person, string? By) Find(PersonDetails details)

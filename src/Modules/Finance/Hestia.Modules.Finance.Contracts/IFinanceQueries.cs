@@ -33,7 +33,7 @@ public interface IFinanceQueries
     /// <summary><c>GET /api/Accounts</c>: all accounts, by kind then name.</summary>
     Task<List<AccountOutputDto>> GetAccountsAsync(CancellationToken cancellationToken = default);
 
-    /// <summary><c>GET /api/Reports/recurring</c>.</summary>
+    /// <summary>The payments that come again and again. No endpoint: <c>GET /api/subscriptions</c> shows them.</summary>
     Task<RecurringReport> GetRecurringAsync(CancellationToken cancellationToken = default);
 
     /// <summary><c>GET /api/Reports/uncategorised</c>.</summary>

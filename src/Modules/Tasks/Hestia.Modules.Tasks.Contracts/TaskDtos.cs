@@ -149,14 +149,11 @@ public sealed record UpdateTaskRequest(
 public sealed record CreateTaskLinkRequest(string? Kind, string? TargetId);
 
 /// <summary>The counts of open tasks, for the badges of the clients (<c>GET /api/tasks/summary</c>).</summary>
-/// <param name="Date">Today, in the time zone of the module (<c>Tasks:TimeZone</c>).</param>
+/// <param name="Date">Today, in the time zone of the host (<c>Hestia:TimeZone</c>).</param>
 /// <param name="DueToday">Open tasks due today.</param>
 /// <param name="Overdue">Open tasks due before today.</param>
 /// <param name="Upcoming">Open tasks due after today, in the next 7 days (<c>Tasks:UpcomingDays</c>).</param>
 public sealed record TaskCountsDto(DateOnly Date, int DueToday, int Overdue, int Upcoming);
-
-/// <summary>A tag in use and how many tasks (open and done) have it (<c>GET /api/tasks/tags</c>, T86).</summary>
-public sealed record TagCountDto(string Name, int Count);
 
 /// <summary>The kinds of link that the Tasks module knows.</summary>
 public static class TaskLinkKinds

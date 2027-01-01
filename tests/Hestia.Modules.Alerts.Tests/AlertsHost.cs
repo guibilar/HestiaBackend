@@ -21,8 +21,7 @@ public static class AlertsHost
     {
         var all = new Dictionary<string, string?>
         {
-            ["Alerts:TimeZone"] = FinanceData.TimeZone,
-            ["Today:TimeZone"] = FinanceData.TimeZone
+            ["Hestia:TimeZone"] = FinanceData.TimeZone,
         };
         foreach (var (key, value) in settings ?? [])
         {

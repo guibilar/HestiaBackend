@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Modules.Alerts.Domain;
 using Hestia.Modules.Alerts.Infrastructure;
+using Hestia.Platform.Hosting;
 using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,7 +35,7 @@ public sealed record AlertSourceState(AlertModuleStatus Last, DateTimeOffset Che
 /// </remarks>
 public sealed class AlertsRunner(
     IServiceScopeFactory scopes,
-    TimeProvider time,
+    HestiaDays days,
     IOptions<AlertsOptions> options,
     ILogger<AlertsRunner> logger)
 {
@@ -166,7 +167,7 @@ public sealed class AlertsRunner(
             await Task.WhenAll(names.Select(name => CheckInBackgroundAsync(name, cancellationToken)));
             if (all || known.All(s => names.Contains(s.Name)))
             {
-                Interlocked.Exchange(ref _checkedAllTicks, time.GetUtcNow().UtcTicks);
+                Interlocked.Exchange(ref _checkedAllTicks, days.Now.UtcTicks);
             }
         }
         finally
@@ -226,12 +227,10 @@ public sealed class AlertsRunner(
                 return;
             }
 
-            var now = time.GetUtcNow();
-            var timeZone = options.Value.GetTimeZone();
-            var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timeZone).DateTime);
+            var now = days.Now;
             try
             {
-                var result = await source.CheckAsync(new AlertCheckContext(date, timeZone, now, target), cancellationToken);
+                var result = await source.CheckAsync(new AlertCheckContext(days.DayOf(now), days.TimeZone, now, target), cancellationToken);
                 await ApplyAsync(db, info, result, now, cancellationToken);
                 if (target is null)
                 {
@@ -268,7 +267,7 @@ public sealed class AlertsRunner(
                 logger.LogDebug("Alerts: event {EventId} came again; {Consumer} handled it already", trigger.EventId, trigger.Consumer);
                 return;
             }
-            await ApplyAsync(db, source, new AlertCheckResult([alert], Covered: []), time.GetUtcNow(), cancellationToken);
+            await ApplyAsync(db, source, new AlertCheckResult([alert], Covered: []), days.Now, cancellationToken);
         }
         finally
         {
@@ -397,7 +396,7 @@ public sealed class AlertsRunner(
     /// <summary>Deletes the alerts that were resolved more than <c>Alerts:KeepResolvedDays</c> ago.</summary>
     public async Task PurgeAsync(CancellationToken cancellationToken)
     {
-        var before = time.GetUtcNow().AddDays(-options.Value.KeepResolvedDays);
+        var before = days.Now.AddDays(-options.Value.KeepResolvedDays);
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
         var old = await db.Alerts.Where(a => a.ResolvedAt != null && a.ResolvedAt < before).ToListAsync(cancellationToken);

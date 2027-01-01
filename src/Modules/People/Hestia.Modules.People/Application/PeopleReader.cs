@@ -2,19 +2,21 @@ using Hestia.Modules.People.Contracts;
 using Hestia.Modules.People.Domain;
 using Hestia.Modules.People.Infrastructure;
 using Hestia.Platform.Exceptions;
+using Hestia.Platform.Hosting;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hestia.Modules.People.Application;
 
-/// <summary>Makes the DTOs of the module. The dates that depend on today (next birthday, reach-out day) use <see cref="PeopleDays"/>.</summary>
-public sealed class PeopleReader(PeopleDays days)
+/// <summary>Makes the DTOs of the module. The dates that depend on today (next birthday, reach-out day) use <see cref="HestiaDays"/>.</summary>
+public sealed class PeopleReader(HestiaDays days)
 {
     public PersonSummaryDto Summary(Person person) => Summary(person, days.Today);
 
     public PersonSummaryDto Summary(Person person, DateOnly today)
     {
         var due = ContactDueOn(person);
-        return new PersonSummaryDto(person.Id, person.Name, person.Nickname, person.Relationship, PersonGroups.Read(person.Groups),
+        return new PersonSummaryDto(person.Id, person.Name, person.Nickname, person.Relationship, TagText.Read(person.Groups),
             person is { BirthMonth: { } month, BirthDay: { } day } ? new BirthdayDto(month, day, person.BirthYear) : null,
             Birthdays.Next(person, today), person.Email, person.Phone, person.ContactEveryDays, person.LastContactOn, due,
             due < today, person.CreatedAt, person.UpdatedAt);

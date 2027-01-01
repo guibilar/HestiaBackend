@@ -4,6 +4,7 @@ using Hestia.Modules.Home.Contracts;
 using Hestia.Modules.Home.Domain;
 using Hestia.Modules.Home.Infrastructure;
 using Hestia.Modules.Tasks.Contracts;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -83,7 +84,7 @@ public sealed class ItemLinkCleanupConsumer(HomeDbContext db, TimeProvider time,
             foreach (var item in items)
             {
                 db.RaiseEvent(new ItemChanged(item.Id, ItemChange.Links, item.Name, item.RoomId, item.Category, item.Quantity,
-                    item.Value, item.WarrantyUntil, ItemTags.Read(item.Tags), now));
+                    item.Value, item.WarrantyUntil, TagText.Read(item.Tags), now));
             }
             logger.LogInformation("Home: removed {Links} link(s) to the deleted {Kind} {TargetId}", links.Count, kind, targetId);
         }

@@ -1,6 +1,7 @@
 using Hestia.Modules.Home.Domain;
 using Hestia.Platform.Events;
 using Hestia.Platform.Persistence;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -53,7 +54,7 @@ public class HomeDbContext(DbContextOptions<HomeDbContext> options) : ModuleDbCo
             item.Property(i => i.Model).HasMaxLength(Item.MaxModelLength);
             item.Property(i => i.SerialNumber).HasMaxLength(Item.MaxSerialNumberLength);
             item.Property(i => i.Notes).HasMaxLength(Item.MaxNotesLength);
-            item.Property(i => i.Tags).HasMaxLength(ItemTags.MaxStoredLength).IsRequired();
+            item.Property(i => i.Tags).HasMaxLength(TagText.MaxStoredLength).IsRequired();
             item.Property(i => i.PurchasePrice).HasPrecision(Item.AmountPrecision, Item.AmountScale);
             item.Property(i => i.CurrentValue).HasPrecision(Item.AmountPrecision, Item.AmountScale);
             item.Ignore(i => i.Value);

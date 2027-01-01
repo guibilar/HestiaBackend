@@ -1,6 +1,7 @@
 using Hestia.Modules.Tasks.Domain;
 using Hestia.Platform.Events;
 using Hestia.Platform.Persistence;
+using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -27,7 +28,7 @@ public class TasksDbContext(DbContextOptions<TasksDbContext> options) : ModuleDb
             task.HasKey(t => t.Id);
             task.Property(t => t.Title).HasMaxLength(TaskItem.MaxTitleLength).IsRequired();
             task.Property(t => t.Notes).HasMaxLength(TaskItem.MaxNotesLength);
-            task.Property(t => t.Tags).HasMaxLength(TaskTags.MaxStoredLength).IsRequired();
+            task.Property(t => t.Tags).HasMaxLength(TagText.MaxStoredLength).IsRequired();
             task.Property(t => t.Status).HasConversion<string>().HasMaxLength(EnumLength);
             task.Property(t => t.RepeatUnit).HasConversion<string>().HasMaxLength(EnumLength);
             task.Property(t => t.RepeatMode).HasConversion<string>().HasMaxLength(EnumLength);

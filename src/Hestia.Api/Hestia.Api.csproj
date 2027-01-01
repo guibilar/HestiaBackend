@@ -23,7 +23,8 @@
     <ProjectReference Include="..\Modules\Alerts\Hestia.Modules.Alerts.Contracts\Hestia.Modules.Alerts.Contracts.csproj" />
   </ItemGroup>
 
-  <!-- The modules. The host finds them at start (ModuleLoader); a reference here is all it needs. -->
+  <!-- The modules. The host finds them at start (ModuleLoader); a reference here is all it needs.
+       Not here: Sample, the template for new modules. Only its tests run it. -->
   <ItemGroup Label="Modules">
     <ProjectReference Include="..\Modules\Alerts\Hestia.Modules.Alerts\Hestia.Modules.Alerts.csproj" />
     <ProjectReference Include="..\Modules\Documents\Hestia.Modules.Documents\Hestia.Modules.Documents.csproj" />
@@ -37,7 +38,6 @@
     <ProjectReference Include="..\Modules\Timeline\Hestia.Modules.Timeline\Hestia.Modules.Timeline.csproj" />
     <ProjectReference Include="..\Modules\Search\Hestia.Modules.Search\Hestia.Modules.Search.csproj" />
     <ProjectReference Include="..\Modules\Inbox\Hestia.Modules.Inbox\Hestia.Modules.Inbox.csproj" />
-    <ProjectReference Include="..\Modules\Sample\Hestia.Modules.Sample\Hestia.Modules.Sample.csproj" />
     <ProjectReference Include="..\Modules\Tasks\Hestia.Modules.Tasks\Hestia.Modules.Tasks.csproj" />
     <ProjectReference Include="..\Modules\Today\Hestia.Modules.Today\Hestia.Modules.Today.csproj" />
   </ItemGroup>

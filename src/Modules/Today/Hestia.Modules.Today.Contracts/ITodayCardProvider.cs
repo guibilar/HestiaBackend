@@ -26,7 +26,7 @@ public interface ITodayCardProvider
     Task<TodayModuleCards> GetCardsAsync(TodayContext context, CancellationToken cancellationToken);
 }
 
-/// <param name="Date">The day of the Today screen, in the time zone of the host (<c>Today:TimeZone</c>).</param>
+/// <param name="Date">The day of the Today screen, in the time zone of the host (<c>Hestia:TimeZone</c>).</param>
 /// <param name="TimeZone">That time zone, to change a moment (UTC) to a local day.</param>
 /// <param name="User">The signed-in user of the request. A read-only user can only read.</param>
 public sealed record TodayContext(DateOnly Date, TimeZoneInfo TimeZone, ClaimsPrincipal User);

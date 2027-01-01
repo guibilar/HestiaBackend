@@ -5,8 +5,8 @@ Each module has its own migrations, in `Infrastructure/Migrations` of its intern
 ```bash
 dotnet tool restore
 dotnet ef migrations add <Name> \
-  --project src/Modules/Sample/Hestia.Modules.Sample \
+  --project src/Modules/Tasks/Hestia.Modules.Tasks \
   --startup-project src/Hestia.Api \
-  --context SampleDbContext \
+  --context TasksDbContext \
   --output-dir Infrastructure/Migrations
 ```

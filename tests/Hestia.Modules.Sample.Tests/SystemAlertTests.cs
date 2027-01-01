@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Hestia.Api.Tests;
+namespace Hestia.Modules.Sample.Tests;
 
 /// <summary>
 /// T80: the alerts of the host itself (module <c>System</c>): a stuck module outbox. The other
@@ -45,7 +45,7 @@ public class SystemAlertTests
             [SampleModuleExtensions.DurableEventsSetting] = "true",
             // The sender is off, so the test controls the row.
             ["Events:Outbox:Enabled"] = "false",
-            ["Alerts:TimeZone"] = "America/Edmonton"
+            ["Hestia:TimeZone"] = "America/Edmonton"
         });
         var client = factory.CreateClient();
         var row = await AddRowAsync(factory, attempts: 10);
