@@ -199,7 +199,7 @@ public class InvestmentTests
     }
 
     [Fact]
-    public async Task InvestmentMovements_AreTransfers_KeepTheirCategory_AndCountAsSavingsInTheCashFlow()
+    public async Task InvestmentMovements_AreTransfers_KeepTheirCategory_AndCountAsInvestedInTheCashFlow()
     {
         await using var factory = FactoryOnOctober15();
         var client = factory.CreateClient();
@@ -214,6 +214,7 @@ public class InvestmentTests
 
         Assert.Equal((Flow.Transfer, DefaultCategories.Other), (added.Flow, added.Category.Id));
         Assert.Equal(DefaultCategories.Other, await factory.QueryAsync(db => db.Transactions.Where(t => t.Id == added.Id).Select(t => t.CategoryId).SingleAsync()));
-        Assert.Equal(500m, cashFlow.Months.Single(m => m.Month == "Oct 2026").SavingsChange);
+        var october = cashFlow.Months.Single(m => m.Month == "Oct 2026");
+        Assert.Equal((0m, 500m), (october.SavingsChange, october.Invested));
     }
 }

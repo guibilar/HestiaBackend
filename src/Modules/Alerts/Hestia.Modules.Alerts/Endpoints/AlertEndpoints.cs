@@ -1,3 +1,4 @@
+using Hestia.Modules.Alerts.Application;
 using Hestia.Modules.Alerts.Application.Push;
 using Hestia.Modules.Alerts.Contracts;
 using Hestia.Platform.Exceptions;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace Hestia.Modules.Alerts.Endpoints;
 
-/// <summary>The Alerts endpoint, under /api/alerts.</summary>
+/// <summary>The Alerts endpoints, under /api/alerts.</summary>
 public static class AlertEndpoints
 {
     public const string Prefix = "/api/alerts";
@@ -26,7 +27,31 @@ public static class AlertEndpoints
             .WithDescription(
                 "Most severe first, then newest first; order=module gives the Today order (module order, then the order of " +
                 "each module's rules, T74). Each alert has the fields of a Today attention card, and raisedAt. " +
-                "The host checks the rules in the background; refresh=true checks them first (at most Alerts:RefreshWait).");
+                "The host checks the rules in the background; refresh=true checks them first (at most Alerts:RefreshWait). " +
+                "A dismissed alert is not in the list.");
+
+        endpoints.MapPost($"{Prefix}/{{alertId:guid}}/dismiss", async Task<NoContent> (Guid alertId, AlertDismissal dismissal,
+                CancellationToken cancellationToken) =>
+            {
+                await dismissal.DismissAsync(alertId, cancellationToken);
+                return TypedResults.NoContent();
+            })
+            .WithName("DismissAlert")
+            .WithTags("Alerts")
+            .WithSummary("Dismisses one alert (its alertId): Today, the alert list, and the push leave it out.")
+            .WithDescription(
+                "It comes back as a new alert when there is news: it is more severe, it counts more things, it is about another " +
+                "day, or its condition ended and started again. To dismiss it twice changes nothing. 404 for an unknown id.");
+
+        endpoints.MapDelete($"{Prefix}/{{alertId:guid}}/dismiss", async Task<NoContent> (Guid alertId, AlertDismissal dismissal,
+                CancellationToken cancellationToken) =>
+            {
+                await dismissal.RestoreAsync(alertId, cancellationToken);
+                return TypedResults.NoContent();
+            })
+            .WithName("RestoreAlert")
+            .WithTags("Alerts")
+            .WithSummary("Takes a dismissal back: the alert shows again while its condition holds. 404 for an unknown id.");
     }
 
     /// <summary>Maps <c>POST /api/alerts/push/test</c>: one test notification, to check the push settings.</summary>

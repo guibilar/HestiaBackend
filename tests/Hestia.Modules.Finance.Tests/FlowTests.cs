@@ -254,6 +254,32 @@ public class FlowTests
     }
 
     [Fact]
+    public async Task CashFlow_MoneyFromSavingsToAnInvestment_LeavesTheSavings_AndIsInvested()
+    {
+        await using var factory = FactoryAt("2026-03-15T17:00:00Z");
+        await factory.SeedAsync(db =>
+        {
+            var tfsa = new Account { Id = Guid.NewGuid(), Name = "TFSA", Type = AccountType.Investment, Format = StatementFormat.Manual };
+            db.Accounts.Add(tfsa);
+            var into = Stored("FROM SAVINGS", 800, TransactionType.Credit, AccountType.Savings, Day(1, 16), flow: Flow.Transfer);
+            into.AccountId = tfsa.Id;
+            // Inside the account: no money goes in or out.
+            var buy = Stored("BUY XEQT", 700, TransactionType.Debit, AccountType.Savings, Day(1, 17), flow: Flow.Ignored);
+            buy.AccountId = tfsa.Id;
+            db.Transactions.AddRange(
+                Stored("FROM CHEQUING", 1000, TransactionType.Credit, AccountType.Savings, Day(1, 15), flow: Flow.Transfer),
+                Stored("TO TFSA", 800, TransactionType.Debit, AccountType.Savings, Day(1, 16), flow: Flow.Transfer),
+                into, buy);
+        });
+
+        var report = await (await factory.CreateClient().GetAsync("/api/Reports/cash-flow")).ReadAsync<CashFlowReport>();
+
+        var january = Assert.Single(report.Months);
+        Assert.Equal((200m, 800m), (january.SavingsChange, january.Invested));
+        Assert.Equal((200m, 800m), (report.AverageMonthlySavingsChange, report.AverageMonthlyInvested));
+    }
+
+    [Fact]
     public async Task CashFlow_WithoutASavingsAccount_StillSaysWhatWasLeftOver()
     {
         await using var factory = FactoryAt("2026-03-15T17:00:00Z");

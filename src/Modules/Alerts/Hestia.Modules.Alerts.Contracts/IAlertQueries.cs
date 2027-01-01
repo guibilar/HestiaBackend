@@ -12,6 +12,12 @@ public interface IAlertQueries
     /// (at most <c>Alerts:RefreshWait</c>). After that time, it answers with the stored alerts.
     /// </summary>
     Task<AlertList> GetOpenAsync(AlertListOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A number that changes each time a person dismisses an alert or takes that back. Put it in the key of a cache that
+    /// has alerts, so a dismissed alert does not come back from the cache.
+    /// </summary>
+    long DismissalVersion { get; }
 }
 
 /// <param name="Refresh">True: check all sources first (for example pull to refresh on Today).</param>

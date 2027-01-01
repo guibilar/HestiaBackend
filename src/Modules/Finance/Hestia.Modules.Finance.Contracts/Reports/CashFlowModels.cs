@@ -1,6 +1,6 @@
 namespace Hestia.Modules.Finance.Contracts;
 
-/// <summary>Income, spending, what was left over and what happened to savings, per month of the current year.</summary>
+/// <summary>Income, spending, what was left over, and what went to savings and investments, per month of the current year.</summary>
 public class CashFlowReport
 {
     /// <summary>Months with anything that counts, oldest first.</summary>
@@ -14,6 +14,7 @@ public class CashFlowReport
     public decimal AverageMonthlyNet { get; set; }
 
     public decimal AverageMonthlySavingsChange { get; set; }
+    public decimal AverageMonthlyInvested { get; set; }
 
     /// <summary>How many months the averages are over.</summary>
     public int AveragedMonths { get; set; }
@@ -38,7 +39,14 @@ public class CashFlowMonth
 
     /// <summary>
     /// How the savings accounts changed: money into them minus money out of them (interest included), whatever it
-    /// was. 0 when nothing was recorded on a savings account, which is not the same as nothing being saved.
+    /// was. 0 when nothing was recorded on a savings account, which is not the same as nothing being saved. Investment
+    /// accounts are not in it: see <see cref="Invested"/>.
     /// </summary>
     public decimal SavingsChange { get; set; }
+
+    /// <summary>
+    /// The money that went into investments minus the money that came out: the transfers of the investment accounts, and
+    /// the GICs bought from and paid back to a cash account. Negative when more came out.
+    /// </summary>
+    public decimal Invested { get; set; }
 }

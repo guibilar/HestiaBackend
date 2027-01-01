@@ -49,4 +49,7 @@ public class Alert : BaseEntity
 
     /// <summary>When a push notification of it was sent (Alerts:Push), or null.</summary>
     public DateTimeOffset? NotifiedAt { get; set; }
+
+    /// <summary>When a person dismissed it, or null. It stays open, but no list and no push shows it.</summary>
+    public DateTimeOffset? DismissedAt { get; set; }
 }

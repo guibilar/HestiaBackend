@@ -101,16 +101,18 @@ public sealed class PushTests
                     ["day"] = AlertValue.Day(new DateOnly(2026, 12, 1))
                 }),
             Row("warning", AlertSeverity.Warning, Now.AddMinutes(-1)),
-            // Not sent: below the limit, resolved, too old, or sent already.
+            // Not sent: below the limit, resolved, too old, sent already, or dismissed.
             Row("neutral", AlertSeverity.Neutral, Now.AddMinutes(-1)),
             Row("resolved", AlertSeverity.Bad, Now.AddMinutes(-3)),
             Row("old", AlertSeverity.Bad, Now.AddDays(-2)),
-            Row("sent", AlertSeverity.Bad, Now.AddMinutes(-2)));
+            Row("sent", AlertSeverity.Bad, Now.AddMinutes(-2)),
+            Row("dismissed", AlertSeverity.Bad, Now.AddMinutes(-2)));
         await factory.WithScopeAsync(async services =>
         {
             var db = services.GetRequiredService<AlertsDbContext>();
             (await db.Alerts.SingleAsync(a => a.Key == "resolved")).ResolvedAt = Now;
             (await db.Alerts.SingleAsync(a => a.Key == "sent")).NotifiedAt = Now.AddMinutes(-1);
+            (await db.Alerts.SingleAsync(a => a.Key == "dismissed")).DismissedAt = Now.AddMinutes(-1);
             return await db.SaveChangesAsync();
         });
 

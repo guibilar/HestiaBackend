@@ -100,6 +100,7 @@ public enum TodayModuleStatus
 /// <param name="Severity">How the card looks: neutral, good, warning, or bad.</param>
 /// <param name="Trend">An arrow next to the text, or null for none.</param>
 /// <param name="Link">A client route that opens the matching page, for example <c>/money/budgets</c> or <c>/money/rules#unsorted</c>. Null for none.</param>
+/// <param name="AlertId">For an attention item: its alert, for <c>POST /api/alerts/{alertId}/dismiss</c>. Null for a tile.</param>
 public sealed record TodayCard(
     string Id,
     string Module,
@@ -111,7 +112,8 @@ public sealed record TodayCard(
     IReadOnlyDictionary<string, TodayValue> Values,
     TodaySeverity Severity,
     TodayTrend? Trend,
-    string? Link);
+    string? Link,
+    Guid? AlertId = null);
 
 public enum TodayCardType
 {

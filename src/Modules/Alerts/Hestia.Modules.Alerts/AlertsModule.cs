@@ -46,6 +46,7 @@ public static class AlertsModuleExtensions
         services.AddSingleton<IAlertChecks, AlertChecks>();
         services.AddSingleton<IAlertQueries, AlertQueries>();
         services.AddHostedService<AlertsWorker>();
+        services.AddScoped<AlertDismissal>();
 
         // Push notifications of new alerts (ntfy), off until Alerts:Push:Enabled.
         services.AddOptions<PushOptions>()

@@ -12,7 +12,7 @@ public sealed record PushResult(int Sent, int Failed);
 
 /// <summary>
 /// Sends a push notification for each new alert (<see cref="PushOptions"/>): open, raised in the last
-/// <see cref="PushOptions.MaxAge"/>, at least <see cref="PushOptions.MinSeverity"/>, and not sent yet. A sent alert gets
+/// <see cref="PushOptions.MaxAge"/>, at least <see cref="PushOptions.MinSeverity"/>, not sent yet, and not dismissed. A sent alert gets
 /// <c>NotifiedAt</c>, so it is sent once. A failed send is tried again at the next pass. An alert that becomes more
 /// severe later is sent then (when it was below the limit before).
 /// </summary>
@@ -39,7 +39,7 @@ public sealed class PushNotifier(
         var cutoff = now - settings.MaxAge;
         var severities = settings.SentSeverities.ToList();
         var pending = await db.Alerts
-            .Where(a => a.NotifiedAt == null && a.ResolvedAt == null && a.RaisedAt >= cutoff && severities.Contains(a.Severity))
+            .Where(a => a.NotifiedAt == null && a.ResolvedAt == null && a.DismissedAt == null && a.RaisedAt >= cutoff && severities.Contains(a.Severity))
             .OrderBy(a => a.RaisedAt).ThenBy(a => a.Id)
             .Take(MaxPerPass)
             .ToListAsync(cancellationToken);

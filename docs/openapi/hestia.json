@@ -11,7 +11,7 @@
           "Alerts"
         ],
         "summary": "The open \"Needs attention\" items of all modules.",
-        "description": "Most severe first, then newest first; order=module gives the Today order (module order, then the order of each module's rules, T74). Each alert has the fields of a Today attention card, and raisedAt. The host checks the rules in the background; refresh=true checks them first (at most Alerts:RefreshWait).",
+        "description": "Most severe first, then newest first; order=module gives the Today order (module order, then the order of each module's rules, T74). Each alert has the fields of a Today attention card, and raisedAt. The host checks the rules in the background; refresh=true checks them first (at most Alerts:RefreshWait). A dismissed alert is not in the list.",
         "operationId": "GetAlerts",
         "parameters": [
           {
@@ -40,6 +40,55 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/alerts/{alertId}/dismiss": {
+      "post": {
+        "tags": [
+          "Alerts"
+        ],
+        "summary": "Dismisses one alert (its alertId): Today, the alert list, and the push leave it out.",
+        "description": "It comes back as a new alert when there is news: it is more severe, it counts more things, it is about another day, or its condition ended and started again. To dismiss it twice changes nothing. 404 for an unknown id.",
+        "operationId": "DismissAlert",
+        "parameters": [
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Alerts"
+        ],
+        "summary": "Takes a dismissal back: the alert shows again while its condition holds. 404 for an unknown id.",
+        "operationId": "RestoreAlert",
+        "parameters": [
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -2298,7 +2347,7 @@
         "tags": [
           "Finance"
         ],
-        "summary": "Income, spending, what was left over and how the savings accounts changed, per month of the current year.",
+        "summary": "Income, spending, what was left over and what went to savings and investments, per month of the current year.",
         "operationId": "GetCashFlowReport",
         "responses": {
           "200": {
@@ -6812,6 +6861,14 @@
               "string"
             ],
             "format": "double"
+          },
+          "invested": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -6849,6 +6906,14 @@
             "format": "double"
           },
           "averageMonthlySavingsChange": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "averageMonthlyInvested": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "number",
@@ -12994,6 +13059,13 @@
               "null",
               "string"
             ]
+          },
+          "alertId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

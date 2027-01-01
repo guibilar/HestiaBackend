@@ -9,7 +9,7 @@ public static class AlertCards
     public static TodayCard Card(AlertDto alert) =>
         new(alert.Id, alert.Module, TodayCardType.Attention, alert.Kind, alert.Title, null, alert.Text,
             alert.Values.ToDictionary(pair => pair.Key, pair => Value(pair.Value), StringComparer.Ordinal),
-            Severity(alert.Severity), null, alert.Link);
+            Severity(alert.Severity), null, alert.Link, alert.AlertId);
 
     public static TodayValue Value(AlertValue value) => value.Type switch
     {
