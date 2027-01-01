@@ -21,10 +21,13 @@ public sealed class EventRecorder
         _signal.Release();
     }
 
-    /// <summary>Waits for the first event of type <typeparamref name="T"/> that matches. Fails after the timeout.</summary>
+    /// <summary>
+    /// Waits for the first event of type <typeparamref name="T"/> that matches. Fails after the timeout (60 seconds: on a
+    /// busy CI machine, Wolverine can need more than 15 to compile the handlers at the first event of a host).
+    /// </summary>
     public async Task<T> WaitForAsync<T>(Func<T, bool>? match = null, TimeSpan? timeout = null)
     {
-        var deadline = DateTimeOffset.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
+        var deadline = DateTimeOffset.UtcNow + (timeout ?? TimeSpan.FromSeconds(60));
         while (true)
         {
             if (_events.OfType<T>().FirstOrDefault(e => match?.Invoke(e) ?? true) is { } found)
