@@ -79,6 +79,35 @@ services:
       retries: 3
       start_period: 30s
 
+  # Optional: the read-only tools for a chat model (docs/assistant.md). It starts only with the profile "assistant".
+  # A chat client on the "hestia" network calls http://hestia-mcp:8080/mcp with HESTIA_MCP_TOKEN.
+  hestia-mcp:
+    profiles: ["assistant"]
+    build:
+      context: .
+      dockerfile: src/Hestia.Mcp/Dockerfile
+    container_name: hestia-mcp
+    ports:
+      - "127.0.0.1:5098:8080"
+    networks:
+      - hestia
+    environment:
+      Hestia__Url: http://hestia-api:8080
+      Hestia__ReadOnlyToken: "${HESTIA_READONLY_TOKEN:-}"
+      Hestia__TimeZone: ${TZ:-America/Toronto}
+      Mcp__Token: "${HESTIA_MCP_TOKEN:-}"
+    depends_on:
+      hestia-api:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
   hestia-db:
     image: postgres:17
     container_name: hestia-db

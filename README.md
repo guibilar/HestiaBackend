@@ -16,6 +16,7 @@ one ASP.NET Core host, `Hestia.Api`, with all Hestia modules inside it (a modula
 ```
 src/
   Hestia.Api/                       host: composition root, health checks, event setup
+  Hestia.Mcp/                       optional: read-only tools for a chat model, a process of its own (docs/assistant.md)
   Hestia.Platform/                  shared kernel: base entity, paging, exceptions, error handler,
                                     health check, forwarded headers, IModule, module database setup
   Hestia.Contracts/                 the base contract of all events (IIntegrationEvent)
@@ -42,6 +43,7 @@ tests/
   Hestia.Architecture.Tests/        the module rules
   Hestia.Platform.Tests/
   Hestia.Api.Tests/
+  Hestia.Mcp.Tests/
   Hestia.Modules.<Name>.Tests/      one test project per module
                                     (Documents has small sample files in Samples/ for the upload and OCR tests)
 tools/
@@ -149,6 +151,7 @@ The details are in `docs/`. Each file describes one topic.
 | Migrations | [docs/migrations.md](docs/migrations.md) |
 | Docker, deployment, backups | [docs/deployment.md](docs/deployment.md) |
 | How to add a module | [docs/new-module.md](docs/new-module.md) |
+| Chat with a local model: the read-only tool server | [docs/assistant.md](docs/assistant.md) |
 
 | Module | File |
 | --- | --- |

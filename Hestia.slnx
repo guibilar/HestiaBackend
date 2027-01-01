@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Hestia.Api/Hestia.Api.csproj" />
     <Project Path="src/Hestia.Contracts/Hestia.Contracts.csproj" />
+    <Project Path="src/Hestia.Mcp/Hestia.Mcp.csproj" />
     <Project Path="src/Hestia.Platform/Hestia.Platform.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
@@ -71,6 +72,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Hestia.Api.Tests/Hestia.Api.Tests.csproj" />
     <Project Path="tests/Hestia.Architecture.Tests/Hestia.Architecture.Tests.csproj" />
+    <Project Path="tests/Hestia.Mcp.Tests/Hestia.Mcp.Tests.csproj" />
     <Project Path="tests/Hestia.Modules.Alerts.Tests/Hestia.Modules.Alerts.Tests.csproj" />
     <Project Path="tests/Hestia.Modules.Documents.Tests/Hestia.Modules.Documents.Tests.csproj" />
     <Project Path="tests/Hestia.Modules.Finance.Tests/Hestia.Modules.Finance.Tests.csproj" />
