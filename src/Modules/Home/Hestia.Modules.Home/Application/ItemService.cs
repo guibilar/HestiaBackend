@@ -3,6 +3,7 @@ using Hestia.Modules.Home.Domain;
 using Hestia.Modules.Home.Infrastructure;
 using Hestia.Platform.Exceptions;
 using Hestia.Platform.Paging;
+using Hestia.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -132,12 +133,15 @@ public sealed class ItemService(
         if (db.Database.IsNpgsql())
         {
             // The full-text index: web search syntax ("two words", "exact phrase", -not), in the "english" and the
-            // "simple" configurations, best match first.
+            // "simple" configurations, or the start of each word; best match first.
+            var (web, prefix) = FullText.Query(text);
             return items
                 .Where(i => i.SearchVector!.Matches(
-                    EF.Functions.WebSearchToTsQuery("english", text).Or(EF.Functions.WebSearchToTsQuery("simple", text))))
+                    EF.Functions.WebSearchToTsQuery("english", web).Or(EF.Functions.WebSearchToTsQuery("simple", web))
+                        .Or(EF.Functions.ToTsQuery("simple", prefix))))
                 .OrderByDescending(i => i.SearchVector!.Rank(
-                    EF.Functions.WebSearchToTsQuery("english", text).Or(EF.Functions.WebSearchToTsQuery("simple", text))))
+                    EF.Functions.WebSearchToTsQuery("english", web).Or(EF.Functions.WebSearchToTsQuery("simple", web))
+                        .Or(EF.Functions.ToTsQuery("simple", prefix))))
                 .ThenBy(i => i.Name)
                 .ThenBy(i => i.Id);
         }
@@ -200,6 +204,7 @@ public sealed class ItemService(
             request.WarrantyUntil, request.Notes, request.Tags);
         var item = await db.Items.FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
             ?? throw new NotFoundException("Item", id);
+        EditConflict.ThrowIfChanged(request.BasedOn, item.UpdatedAt, "item");
         await EnsureRoomExistsAsync(details.RoomId, cancellationToken);
         var now = days.Now;
         details.ApplyTo(item);
@@ -233,7 +238,6 @@ public sealed class ItemService(
         var now = days.Now;
         var link = new ItemLink { Id = Guid.CreateVersion7(), ItemId = id, Kind = kind, TargetId = targetId, CreatedAt = now };
         db.Links.Add(link);
-        item.UpdatedAt = now;
         db.RaiseEvent(Changed(item, ItemChange.Links, now));
         await db.SaveChangesAsync(cancellationToken);
         return new ItemLinkDto(link.Id, link.Kind, link.TargetId, link.CreatedAt);
@@ -246,7 +250,6 @@ public sealed class ItemService(
         var item = await db.Items.FirstAsync(i => i.Id == id, cancellationToken);
         var now = days.Now;
         db.Links.Remove(link);
-        item.UpdatedAt = now;
         db.RaiseEvent(Changed(item, ItemChange.Links, now));
         await db.SaveChangesAsync(cancellationToken);
     }

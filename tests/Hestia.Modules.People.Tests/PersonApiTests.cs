@@ -92,6 +92,20 @@ public class PersonApiTests
     }
 
     [Fact]
+    public async Task AChange_BasedOnAnOlderVersion_IsRefused()
+    {
+        await using var host = PeopleHost.Start();
+        var opened = (await host.CreateAsync("Marco")).Person;
+        Task<HttpResponseMessage> Save(string name, DateTimeOffset? basedOn) =>
+            host.Client.PutAsJsonAsync($"{People}/{opened.Id}", new UpdatePersonRequest(name, BasedOn: basedOn), HestiaApiFactory.Json);
+
+        host.Clock.Now = host.Clock.Now.AddMinutes(5);
+        Assert.Equal(HttpStatusCode.OK, (await Save("From the phone", opened.UpdatedAt)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Save("From the web", opened.UpdatedAt)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Save("From the web", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task AChange_ReplacesTheDetails_AndADelete_RemovesEverything()
     {
         await using var host = PeopleHost.Start();

@@ -180,6 +180,36 @@ public class JournalApiTests
         var found = await ListAsync(host, "?q=walking%20river");
         Assert.Equal([Today.AddDays(-1)], found.Items.Select(e => e.Day));
         Assert.Empty((await ListAsync(host, "?q=river%20-walked")).Items);
+        // The start of a word, and words with or without accents.
+        await host.WriteAsync(Today.AddDays(-2), "Dîner au café à Québec");
+        foreach (var q in new[] { "queb", "québec", "QUEBEC", "cafe diner", "que%CC%81bec" })
+        {
+            Assert.Equal([Today.AddDays(-2)], (await ListAsync(host, $"?q={q}")).Items.Select(e => e.Day));
+        }
+    }
+
+    [Fact]
+    public async Task ASave_BasedOnAnOlderVersion_IsRefused_AndLosesNothing()
+    {
+        await using var host = JournalHost.Start();
+        async Task<HttpResponseMessage> Save(string text, DateTimeOffset? basedOn, bool isNew = false) =>
+            await host.Client.PutAsJsonAsync(JournalHost.EntryUrl(Today), new SaveJournalEntryRequest(text, basedOn, isNew), HestiaApiFactory.Json);
+
+        var first = await (await Save("From the phone", null, isNew: true)).ReadAsync<JournalEntryDto>();
+        // The web page was open before the phone wrote.
+        Assert.Equal(HttpStatusCode.Conflict, (await Save("From the web", null, isNew: true)).StatusCode);
+        host.Clock.Now = host.Clock.Now.AddMinutes(5);
+        var second = await (await Save("From the phone, longer", first.UpdatedAt)).ReadAsync<JournalEntryDto>();
+        Assert.Equal("From the phone, longer", second.Text);
+
+        var refused = await Save("From the web", first.UpdatedAt);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("somewhere else", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var kept = await host.Client.GetAsync(JournalHost.EntryUrl(Today));
+        Assert.Equal("From the phone, longer", (await kept.ReadAsync<JournalEntryDto>()).Text);
+
+        // Without basedOn (an older client, or "keep mine"), the save replaces the text.
+        Assert.Equal(HttpStatusCode.OK, (await Save("From the web", null)).StatusCode);
     }
 
     [Fact]

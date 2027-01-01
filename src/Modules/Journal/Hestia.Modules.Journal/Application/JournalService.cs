@@ -3,6 +3,7 @@ using Hestia.Modules.Journal.Domain;
 using Hestia.Modules.Journal.Infrastructure;
 using Hestia.Platform.Exceptions;
 using Hestia.Platform.Paging;
+using Hestia.Platform.Persistence;
 using Hestia.Platform.Text;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -134,12 +135,15 @@ public sealed class JournalService(JournalDbContext db, JournalDays days)
         else if (db.Database.IsNpgsql())
         {
             // The full-text index: web search syntax ("two words", "exact phrase", -not), in the "english" and the
-            // "simple" configurations, best match first.
+            // "simple" configurations, or the start of each word; best match first.
+            var (web, prefix) = FullText.Query(text);
             entries = entries.Where(e => e.SearchVector!.Matches(
-                EF.Functions.WebSearchToTsQuery("english", text).Or(EF.Functions.WebSearchToTsQuery("simple", text))));
+                EF.Functions.WebSearchToTsQuery("english", web).Or(EF.Functions.WebSearchToTsQuery("simple", web))
+                    .Or(EF.Functions.ToTsQuery("simple", prefix))));
             ordered = entries
                 .OrderByDescending(e => e.SearchVector!.Rank(
-                    EF.Functions.WebSearchToTsQuery("english", text).Or(EF.Functions.WebSearchToTsQuery("simple", text))))
+                    EF.Functions.WebSearchToTsQuery("english", web).Or(EF.Functions.WebSearchToTsQuery("simple", web))
+                    .Or(EF.Functions.ToTsQuery("simple", prefix))))
                 .ThenByDescending(e => e.Day);
         }
         else
@@ -201,6 +205,11 @@ public sealed class JournalService(JournalDbContext db, JournalDays days)
         }
         else
         {
+            if (request.IsNew)
+            {
+                throw new ConflictException("The entry of this day was written somewhere else. Your text is not saved.");
+            }
+            EditConflict.ThrowIfChanged(request.BasedOn, entry.UpdatedAt, "entry");
             entry.Text = text;
             entry.UpdatedAt = now;
         }

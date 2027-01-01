@@ -15,15 +15,16 @@ public class HomeDbContext(DbContextOptions<HomeDbContext> options) : ModuleDbCo
     /// most (A), then the category (B), then the notes (C). The name, the category, and the notes are in two
     /// configurations: "english" (stems, so "chairs" finds "chair") and "simple" (every word as it is). The brand, the
     /// model, the serial number, and the tags are names and numbers: "simple" only.
+    /// The texts are without accents (<see cref="FullText"/>).
     /// </summary>
-    public const string SearchVectorSql =
-        "setweight(to_tsvector('english'::regconfig, \"Name\"), 'A') || " +
-        "setweight(to_tsvector('simple'::regconfig, \"Name\" || ' ' || coalesce(\"Brand\", '') || ' ' || " +
-        "coalesce(\"Model\", '') || ' ' || coalesce(\"SerialNumber\", '') || ' ' || \"Tags\"), 'A') || " +
-        "setweight(to_tsvector('english'::regconfig, coalesce(\"Category\", '')), 'B') || " +
-        "setweight(to_tsvector('simple'::regconfig, coalesce(\"Category\", '')), 'B') || " +
-        "setweight(to_tsvector('english'::regconfig, coalesce(\"Notes\", '')), 'C') || " +
-        "setweight(to_tsvector('simple'::regconfig, coalesce(\"Notes\", '')), 'C')";
+    public static readonly string SearchVectorSql =
+        $"setweight({FullText.VectorSql("english", "\"Name\"")}, 'A') || " +
+        $"setweight({FullText.VectorSql("simple", "\"Name\" || ' ' || coalesce(\"Brand\", '') || ' ' || " +
+            "coalesce(\"Model\", '') || ' ' || coalesce(\"SerialNumber\", '') || ' ' || \"Tags\"")}, 'A') || " +
+        $"setweight({FullText.VectorSql("english", "coalesce(\"Category\", '')")}, 'B') || " +
+        $"setweight({FullText.VectorSql("simple", "coalesce(\"Category\", '')")}, 'B') || " +
+        $"setweight({FullText.VectorSql("english", "coalesce(\"Notes\", '')")}, 'C') || " +
+        $"setweight({FullText.VectorSql("simple", "coalesce(\"Notes\", '')")}, 'C')";
 
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<Item> Items => Set<Item>();

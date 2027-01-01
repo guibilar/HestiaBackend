@@ -187,6 +187,7 @@ public sealed class PersonService(
         var details = PersonDetails.Create(request.Name, request.Nickname, request.Relationship, request.Groups, request.Birthday,
             request.Email, request.Phone, request.Notes, request.ContactEveryDays, days.Today);
         var person = await db.PersonAsync(id, cancellationToken);
+        EditConflict.ThrowIfChanged(request.BasedOn, person.UpdatedAt, "person");
         var now = days.Now;
         details.ApplyTo(person);
         person.UpdatedAt = now;
@@ -221,7 +222,6 @@ public sealed class PersonService(
         var now = days.Now;
         var link = new PersonLink { Id = Guid.CreateVersion7(), PersonId = id, Kind = kind, TargetId = targetId, CreatedAt = now };
         db.Links.Add(link);
-        person.UpdatedAt = now;
         db.RaiseEvent(Changed(person, PersonChange.Links, now));
         await db.SaveChangesAsync(cancellationToken);
         return PeopleReader.Link(link);
@@ -234,7 +234,6 @@ public sealed class PersonService(
         var person = await db.PersonAsync(id, cancellationToken);
         var now = days.Now;
         db.Links.Remove(link);
-        person.UpdatedAt = now;
         db.RaiseEvent(Changed(person, PersonChange.Links, now));
         await db.SaveChangesAsync(cancellationToken);
     }

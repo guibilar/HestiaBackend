@@ -14,14 +14,15 @@ public class DocumentsDbContext(DbContextOptions<DocumentsDbContext> options) : 
     /// The full-text index of a document (PostgreSQL): the title and the tags weigh most (A), then the notes (B), then the
     /// OCR text (C). Each text is in two configurations: "english" (stems, so "warranties" finds "warranty") and "simple"
     /// (every word as it is, for names, numbers, and other languages).
+    /// The texts are without accents (<see cref="FullText"/>).
     /// </summary>
-    public const string SearchVectorSql =
-        "setweight(to_tsvector('english'::regconfig, \"Title\"), 'A') || " +
-        "setweight(to_tsvector('simple'::regconfig, \"Title\" || ' ' || \"Tags\"), 'A') || " +
-        "setweight(to_tsvector('english'::regconfig, coalesce(\"Notes\", '')), 'B') || " +
-        "setweight(to_tsvector('simple'::regconfig, coalesce(\"Notes\", '')), 'B') || " +
-        "setweight(to_tsvector('english'::regconfig, coalesce(\"OcrText\", '')), 'C') || " +
-        "setweight(to_tsvector('simple'::regconfig, coalesce(\"OcrText\", '')), 'C')";
+    public static readonly string SearchVectorSql =
+        $"setweight({FullText.VectorSql("english", "\"Title\"")}, 'A') || " +
+        $"setweight({FullText.VectorSql("simple", "\"Title\" || ' ' || \"Tags\"")}, 'A') || " +
+        $"setweight({FullText.VectorSql("english", "coalesce(\"Notes\", '')")}, 'B') || " +
+        $"setweight({FullText.VectorSql("simple", "coalesce(\"Notes\", '')")}, 'B') || " +
+        $"setweight({FullText.VectorSql("english", "coalesce(\"OcrText\", '')")}, 'C') || " +
+        $"setweight({FullText.VectorSql("simple", "coalesce(\"OcrText\", '')")}, 'C')";
 
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<DocumentFile> Files => Set<DocumentFile>();

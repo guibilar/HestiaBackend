@@ -23,7 +23,7 @@ the purchase price, else 0, multiplied by the quantity. The totals and the expor
 | `POST /items` | A new item, JSON: `name` (required), `roomId`, `category`, `brand`, `model`, `serialNumber`, `quantity`, `purchasedOn`, `purchasePrice`, `currentValue`, `warrantyUntil`, `notes`, `tags`, `links` (`[{ "kind": "Documents.Document", "targetId": "<id>" }]`). Answers 201. |
 | `GET /items?room=&category=&tag=&q=&warranty=&page=1&pageSize=20` | A page of items, by name (with `q`: best match first). `room`: a room id, or `none`. `category`: any letter case. `q`: full-text search. `warranty`: `active` (ends today or later), `expiring` (ends in the next 30 days), `expired` (ended before today). |
 | `GET /items/{id}` | One item, with `links`, `documents` (from both sides of the link), and `maintenance` (the tasks, from both sides, by due date). |
-| `PUT /items/{id}` | New details (all of them, as for `POST /items` without `links`). The links stay. |
+| `PUT /items/{id}` | New details (all of them, as for `POST /items` without `links`). The links stay. `basedOn` (optional): the `updatedAt` of the version that was edited; 409 when it changed since then, and nothing is saved. |
 | `DELETE /items/{id}` | Deletes the item and its links. Documents and tasks lose their links to it. |
 | `POST /items/{id}/links`, `DELETE /items/{id}/links/{linkId}` | A link: `Documents.Document`, `Money.Transaction`, or `Tasks.Task`. |
 | `GET /items/by-link?kind=Documents.Document&id=<document id>` | The items of one thing: the items that link to it, and the items that the document or the task links to. |
@@ -41,7 +41,7 @@ curl -b cookies -o inventory.csv http://localhost:5097/api/home/items/export.csv
 ```
 
 **Search.** `q` is a full-text search (a generated `tsvector` column with a GIN index, as Documents) in the name, the
-brand, the model, the serial number, the category, the notes, and the tags, with the web search syntax.
+brand, the model, the serial number, the category, the notes, and the tags, with the web search syntax, the start of each word, and no accents, as Documents.
 
 **Links.** As in Documents and Tasks: a kind and an id, both text. The host checks that the thing exists: a document
 with `IDocumentQueries`, a task with `ITaskQueries`, a transaction with `IFinanceQueries` (a failed query:

@@ -5,6 +5,7 @@ using Hestia.Modules.Documents.Domain;
 using Hestia.Modules.Documents.Infrastructure;
 using Hestia.Platform.Exceptions;
 using Hestia.Platform.Paging;
+using Hestia.Platform.Persistence;
 using Hestia.Platform.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -249,12 +250,15 @@ public sealed class DocumentService(
         else if (db.Database.IsNpgsql())
         {
             // The full-text index: web search syntax ("two words", "exact phrase", -not), in the "english" and the
-            // "simple" configurations, best match first.
+            // "simple" configurations, or the start of each word; best match first.
+            var (web, prefix) = FullText.Query(text);
             documents = documents.Where(d => d.SearchVector!.Matches(
-                EF.Functions.WebSearchToTsQuery("english", text).Or(EF.Functions.WebSearchToTsQuery("simple", text))));
+                EF.Functions.WebSearchToTsQuery("english", web).Or(EF.Functions.WebSearchToTsQuery("simple", web))
+                    .Or(EF.Functions.ToTsQuery("simple", prefix))));
             ordered = documents
                 .OrderByDescending(d => d.SearchVector!.Rank(
-                    EF.Functions.WebSearchToTsQuery("english", text).Or(EF.Functions.WebSearchToTsQuery("simple", text))))
+                    EF.Functions.WebSearchToTsQuery("english", web).Or(EF.Functions.WebSearchToTsQuery("simple", web))
+                    .Or(EF.Functions.ToTsQuery("simple", prefix))))
                 .ThenByDescending(d => d.CreatedAt)
                 .ThenByDescending(d => d.Id);
         }
@@ -292,6 +296,7 @@ public sealed class DocumentService(
         var details = DocumentDetails.Create(request.Title, request.Kind, request.Tags, request.IssuedOn, request.ExpiresOn, request.Notes);
         var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
             ?? throw new NotFoundException("Document", id);
+        EditConflict.ThrowIfChanged(request.BasedOn, document.UpdatedAt, "document");
         var now = time.GetUtcNow();
         details.ApplyTo(document);
         document.UpdatedAt = now;

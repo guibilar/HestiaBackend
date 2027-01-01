@@ -82,7 +82,6 @@ public sealed class ItemLinkCleanupConsumer(HomeDbContext db, TimeProvider time,
             db.Links.RemoveRange(links);
             foreach (var item in items)
             {
-                item.UpdatedAt = now;
                 db.RaiseEvent(new ItemChanged(item.Id, ItemChange.Links, item.Name, item.RoomId, item.Category, item.Quantity,
                     item.Value, item.WarrantyUntil, ItemTags.Read(item.Tags), now));
             }

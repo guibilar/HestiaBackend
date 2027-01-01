@@ -82,7 +82,6 @@ public sealed class PersonLinkCleanupConsumer(PeopleDbContext db, TimeProvider t
             db.Links.RemoveRange(links);
             foreach (var person in people)
             {
-                person.UpdatedAt = now;
                 db.RaiseEvent(new PersonChanged(person.Id, PersonChange.Links, person.Name, PersonGroups.Read(person.Groups), now));
             }
             logger.LogInformation("People: removed {Links} link(s) to the deleted {Kind} {TargetId}", links.Count, kind, targetId);

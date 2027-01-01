@@ -12239,6 +12239,17 @@
               "null",
               "string"
             ]
+          },
+          "basedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isNew": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14492,6 +14503,13 @@
               "null",
               "string"
             ]
+          },
+          "basedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -14593,6 +14611,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "basedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -14665,6 +14690,13 @@
               "string"
             ],
             "format": "int32"
+          },
+          "basedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
