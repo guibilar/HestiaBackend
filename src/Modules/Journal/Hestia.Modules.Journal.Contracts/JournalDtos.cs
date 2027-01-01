@@ -36,7 +36,9 @@ public sealed record JournalSummaryDto(
     int EntryCount);
 
 /// <summary>The body of <c>PUT /api/journal/entries/{day}</c>: the whole text of the day.</summary>
-public sealed record SaveJournalEntryRequest(string? Text);
+/// <param name="BasedOn">The <c>updatedAt</c> of the version that was edited: 409 when it changed since then. Null: no check.</param>
+/// <param name="IsNew">True when the day had no entry when the person started to write: 409 when it has one now.</param>
+public sealed record SaveJournalEntryRequest(string? Text, DateTimeOffset? BasedOn = null, bool IsNew = false);
 
 /// <summary>The limits of the Journal module, for the clients.</summary>
 public static class JournalLimits

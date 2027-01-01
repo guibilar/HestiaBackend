@@ -15,9 +15,9 @@ of a common year, February 29 of the leap years counts too.
 | Endpoint | Description |
 | --- | --- |
 | `GET /summary` | `date`, `streak`, `week` (the last 7 days, oldest first, `{day, written}`), `today` (the entry or null), `onThisDay` (`{yearsAgo, entry}`, the latest year first), `entryCount`. |
-| `GET /entries?q=&from=&to=&page=1&pageSize=20` | A page of entries, newest first (`excerpt`: 200 characters on one line; `length`). `q`: full-text search (PostgreSQL, "english" and "simple"), best match first. |
+| `GET /entries?q=&from=&to=&page=1&pageSize=20` | A page of entries, newest first (`excerpt`: 200 characters on one line; `length`). `q`: full-text search (PostgreSQL, "english" and "simple"; the start of each word, and no accents), best match first. |
 | `GET /entries/{day}` | The entry of a day (`yyyy-MM-dd`), or 404. |
-| `PUT /entries/{day}` | Writes the whole text of the day: 201 for a new entry, 200 for a change (the same text: no change, no event). |
+| `PUT /entries/{day}` | Writes the whole text of the day: 201 for a new entry, 200 for a change (the same text: no change, no event). `basedOn` (optional): the `updatedAt` of the version that was edited; 409 when it changed since then, and nothing is saved. `isNew: true`: the day had no entry when the person started; 409 when it has one now. |
 | `DELETE /entries/{day}` | Deletes the entry of the day. |
 
 ```bash

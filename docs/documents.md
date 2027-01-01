@@ -24,7 +24,7 @@ every value is null; when the finance query fails, `transactionsComplete` is fal
 | `POST /` | Upload, as `multipart/form-data`: `files` (one or more), `title` (default: the first file name), `kind` (`Receipt`, `Warranty`, `Lease`, `Tax`, `Insurance`, `Manual`, `Other`; default `Other`), `tags` (repeat the field, or use commas), `issuedOn` and `expiresOn` (`yyyy-MM-dd`), `notes`. Answers 201 at once, with `ocrStatus` `Pending`. |
 | `GET /?kind=&tag=&q=&expiresFrom=&expiresTo=&expiring=&page=1&pageSize=20` | A page of documents, newest first. `q` is a full-text search (best match first). `expiring=soon`: from today (the host's time zone) to `Expiry:SoonDays` ahead (T86). |
 | `GET /{id}` | One document, with its OCR text. |
-| `PUT /{id}` | New details (all of them, JSON). The files stay. |
+| `PUT /{id}` | New details (all of them, JSON). The files stay. `basedOn` (optional): the `updatedAt` of the version that was edited; 409 when it changed since then, and nothing is saved. |
 | `DELETE /{id}` | Deletes the document, its links, and its files. |
 | `GET /{id}/files/{fileId}` | The file, as a download. `?inline=true` shows it in the browser. Files and thumbnails come with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and a `Content-Security-Policy` with `frame-ancestors 'self'` (an image also gets `sandbox` and no scripts; a PDF does not, because the browsers' PDF viewers do not open a sandboxed PDF). |
 | `GET /{id}/files/{fileId}/thumbnail` | A JPEG preview, at most 480 pixels on its longest side (T61): the first page of a PDF (`pdftoppm`), or the photo the right way up (SkiaSharp; HEIC through `heif-convert`). Made at the first request and kept in `thumbs/` on the documents volume; `documents-clean-files` removes the thumbnails of unused files. 404 when no preview can be made. |
@@ -61,7 +61,8 @@ upload wakes it at once. The status is in the database, so a restart loses no wo
 **Search.** A PostgreSQL full-text index (a generated `tsvector` column with a GIN index) has the title and the tags
 (weight A), the notes (B), and the OCR text (C), each in the `english` configuration (stems: "warranties" finds
 "warranty") and the `simple` configuration (names, numbers, other languages). `q` uses the web search syntax
-(`"exact phrase"`, `-word`). The in-memory test database searches the plain text instead.
+(`"exact phrase"`, `-word`). Without these operators, `q` also finds the start of each word ("toast" finds "Toaster").
+The index and `q` have no accents ("quebec" finds "Québec"): `FullText` in Hestia.Platform, for Home and Journal too. The in-memory test database searches the plain text instead.
 
 **Links.** A link has a kind and an id, both text, so later modules (Home inventory, People) can use the same table.
 The first kind is `Money.Transaction`: the host asks the Finance module whether the transaction exists

@@ -53,6 +53,21 @@ public class DocumentApiTests
     }
 
     [Fact]
+    public async Task Update_BasedOnAnOlderVersion_IsRefused()
+    {
+        await using var host = DocumentsHost.Start();
+        var opened = await host.UploadOkAsync();
+        Task<HttpResponseMessage> Save(string title, DateTimeOffset? basedOn) => host.Client.PutAsJsonAsync($"{Documents}/{opened.Id}",
+            new UpdateDocumentRequest(title, DocumentKind.Other, null, null, null, null, basedOn), HestiaApiFactory.Json);
+
+        Assert.Equal(HttpStatusCode.OK, (await Save("From the phone", opened.UpdatedAt)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Save("From the web", opened.UpdatedAt)).StatusCode);
+        var kept = await (await host.Client.GetAsync($"{Documents}/{opened.Id}")).ReadAsync<DocumentDto>();
+        Assert.Equal("From the phone", kept.Title);
+        Assert.Equal(HttpStatusCode.OK, (await Save("From the web", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task Update_WithoutATitle_IsABadRequest_And404ForAnUnknownId()
     {
         await using var host = DocumentsHost.Start();
@@ -222,6 +237,31 @@ public class DocumentApiTests
         Assert.Equal(new[] { withTitle.Id, withText.Id }, (await ListAsync(host, "q=warranty")).Items.Select(d => d.Id));
         // Web search syntax: "-fridge" leaves out the documents with the word.
         Assert.Equal(new[] { withText.Id }, (await ListAsync(host, "q=warranty -fridge")).Items.Select(d => d.Id));
+    }
+
+    [Fact]
+    public async Task Search_InPostgres_FindsTheStartOfAWord_AndIgnoresAccents()
+    {
+        Assert.SkipUnless(TestDatabase.OnPostgres, $"Needs PostgreSQL: set {TestDatabase.Variable}.");
+        await using var host = DocumentsHost.Start();
+        var toaster = await host.UploadOkAsync("Toaster warranty", "Warranty");
+        var hydro = await host.UploadOkAsync("Hydro-Québec facture", "Other");
+
+        foreach (var (q, id) in new[]
+                 {
+                     ("toast", toaster.Id), ("warr toa", toaster.Id), ("quebec", hydro.Id), ("Québec", hydro.Id),
+                     ("queb", hydro.Id), ("hydro-que", hydro.Id)
+                 })
+        {
+            Assert.Equal(new[] { id }, (await ListAsync(host, $"q={Uri.EscapeDataString(q)}")).Items.Select(d => d.Id));
+        }
+        // An exact phrase and "-not" stay exact. Characters that are operators of PostgreSQL are only text.
+        Assert.Empty((await ListAsync(host, $"q={Uri.EscapeDataString("\"toast\"")}")).Items);
+        Assert.Empty((await ListAsync(host, $"q={Uri.EscapeDataString("warranty -toaster")}")).Items);
+        foreach (var q in new[] { "'", "\\", "a'b\\", "& | !", ":*", "toast:* &", "(", "<->" })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync($"{Documents}?q={Uri.EscapeDataString(q)}")).StatusCode);
+        }
     }
 
     [Fact]

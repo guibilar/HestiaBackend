@@ -94,13 +94,15 @@ public sealed record DocumentDto(
 /// The new details of a document (<c>PUT /api/documents/{id}</c>). All values replace the old ones: a value that is not
 /// sent becomes empty. The files do not change.
 /// </summary>
+/// <param name="BasedOn">The <c>updatedAt</c> of the version that was edited: 409 when it changed since then. Null: no check.</param>
 public sealed record UpdateDocumentRequest(
     string? Title,
     DocumentKind? Kind,
     IReadOnlyList<string>? Tags,
     DateOnly? IssuedOn,
     DateOnly? ExpiresOn,
-    string? Notes);
+    string? Notes,
+    DateTimeOffset? BasedOn = null);
 
 /// <summary>
 /// How many documents link to each of some things (<c>POST /api/documents/by-link/counts</c>, T72), for example the

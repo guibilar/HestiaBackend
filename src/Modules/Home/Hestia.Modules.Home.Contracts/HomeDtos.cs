@@ -59,7 +59,7 @@ public sealed record ItemLinkDto(Guid Id, string Kind, string TargetId, DateTime
 /// <param name="Notes">Free text, or null.</param>
 /// <param name="Tags">The tags, in lower case.</param>
 /// <param name="CreatedAt">When the item was added.</param>
-/// <param name="UpdatedAt">When the item last changed.</param>
+/// <param name="UpdatedAt">When the details of the item last changed (not its links).</param>
 /// <param name="Links">The links of the item, oldest first.</param>
 public sealed record ItemSummaryDto(
     Guid Id,
@@ -124,7 +124,7 @@ public sealed record ItemTaskDto(
 /// <param name="Notes">Free text, or null.</param>
 /// <param name="Tags">The tags, in lower case.</param>
 /// <param name="CreatedAt">When the item was added.</param>
-/// <param name="UpdatedAt">When the item last changed.</param>
+/// <param name="UpdatedAt">When the details of the item last changed (not its links).</param>
 /// <param name="Links">The links of the item, oldest first.</param>
 /// <param name="Documents">The documents of the item (from both sides of the link), by title.</param>
 /// <param name="Maintenance">The tasks of the item (from both sides of the link), by due date.</param>
@@ -186,6 +186,7 @@ public sealed record CreateItemRequest(
 /// The new details of an item (<c>PUT /api/home/items/{id}</c>). All values replace the old ones: a value that is not
 /// sent becomes empty (the quantity becomes 1). The links do not change.
 /// </summary>
+/// <param name="BasedOn">The <c>updatedAt</c> of the version that was edited: 409 when it changed since then. Null: no check.</param>
 public sealed record UpdateItemRequest(
     string? Name,
     Guid? RoomId = null,
@@ -199,7 +200,8 @@ public sealed record UpdateItemRequest(
     decimal? CurrentValue = null,
     DateOnly? WarrantyUntil = null,
     string? Notes = null,
-    IReadOnlyList<string>? Tags = null);
+    IReadOnlyList<string>? Tags = null,
+    DateTimeOffset? BasedOn = null);
 
 /// <summary>A new link (<c>POST /api/home/items/{id}/links</c>).</summary>
 /// <param name="Kind">What to link to: <c>Documents.Document</c>, <c>Money.Transaction</c>, or <c>Tasks.Task</c>.</param>

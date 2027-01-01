@@ -35,7 +35,7 @@ public sealed record PersonLinkedFromDto(string Kind, string TargetId, string Ti
 /// </param>
 /// <param name="ContactOverdue">True when <paramref name="ContactDueOn"/> is before today.</param>
 /// <param name="CreatedAt">When the person was added.</param>
-/// <param name="UpdatedAt">When the person last changed.</param>
+/// <param name="UpdatedAt">When the details of the person last changed (not its links).</param>
 public sealed record PersonSummaryDto(
     Guid Id,
     string Name,
@@ -162,6 +162,7 @@ public sealed record CreatePersonRequest(
 /// The new details of a person (<c>PUT /api/people/{id}</c>). All values replace the old ones: a value that is not sent
 /// becomes empty. The contacts, the gift ideas, the loans, and the links do not change.
 /// </summary>
+/// <param name="BasedOn">The <c>updatedAt</c> of the version that was edited: 409 when it changed since then. Null: no check.</param>
 public sealed record UpdatePersonRequest(
     string? Name,
     string? Nickname = null,
@@ -171,7 +172,8 @@ public sealed record UpdatePersonRequest(
     string? Email = null,
     string? Phone = null,
     string? Notes = null,
-    int? ContactEveryDays = null);
+    int? ContactEveryDays = null,
+    DateTimeOffset? BasedOn = null);
 
 /// <summary>A new link (<c>POST /api/people/{id}/links</c>).</summary>
 /// <param name="Kind"><c>Documents.Document</c>, <c>Money.Transaction</c>, <c>Tasks.Task</c>, or <c>Home.Item</c>.</param>

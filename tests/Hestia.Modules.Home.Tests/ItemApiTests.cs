@@ -141,6 +141,38 @@ public class ItemApiTests
     }
 
     [Fact]
+    public async Task Update_BasedOnAnOlderVersion_IsRefused()
+    {
+        await using var host = HomeHost.Start();
+        var opened = await host.CreateAsync(new CreateItemRequest("Laptop"));
+        Task<HttpResponseMessage> Save(string name, DateTimeOffset? basedOn) =>
+            host.Client.PutAsJsonAsync($"{Items}/{opened.Id}", new UpdateItemRequest(name, BasedOn: basedOn), HestiaApiFactory.Json);
+
+        host.Clock.Now = host.Clock.Now.AddMinutes(5);
+        // A link is not a detail: a link that is added while the form is open does not refuse the save.
+        var receipt = await host.UploadDocumentAsync("Receipt");
+        var link = await host.Client.PostAsJsonAsync($"{Items}/{opened.Id}/links",
+            new CreateItemLinkRequest(ItemLinkKinds.DocumentsDocument, receipt.Id.ToString()), HestiaApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Created, link.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Save("From the phone", opened.UpdatedAt)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Save("From the web", opened.UpdatedAt)).StatusCode);
+        Assert.Equal("From the phone", Assert.Single((await host.ListAsync("")).Items).Name);
+        Assert.Equal(HttpStatusCode.OK, (await Save("From the web", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Search_InPostgres_FindsTheStartOfAWord_AndIgnoresAccents()
+    {
+        Assert.SkipUnless(TestDatabase.OnPostgres, $"Needs PostgreSQL: set {TestDatabase.Variable}.");
+        await using var host = HomeHost.Start();
+        await host.CreateAsync(new CreateItemRequest("Toaster", Brand: "Électrolux"));
+        foreach (var q in new[] { "toast", "electro", "électrolux toa" })
+        {
+            Assert.Single((await host.ListAsync($"q={Uri.EscapeDataString(q)}")).Items);
+        }
+    }
+
+    [Fact]
     public async Task Search_FindsWordsInTheName_Brand_Model_SerialNumber_Category_Notes_AndTags()
     {
         await using var host = HomeHost.Start();

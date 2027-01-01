@@ -10,9 +10,9 @@ public class JournalDbContext(DbContextOptions<JournalDbContext> options) : Modu
 {
     public const string SchemaName = "journal";
 
-    /// <summary>The full-text index of an entry: the text, in the "english" and the "simple" configurations.</summary>
-    public const string SearchVectorSql =
-        "to_tsvector('english'::regconfig, \"Text\") || to_tsvector('simple'::regconfig, \"Text\")";
+    /// <summary>The full-text index of an entry: the text, in the "english" and the "simple" configurations. Without accents (<see cref="FullText"/>).</summary>
+    public static readonly string SearchVectorSql =
+        $"{FullText.VectorSql("english", "\"Text\"")} || {FullText.VectorSql("simple", "\"Text\"")}";
 
     public DbSet<JournalEntry> Entries => Set<JournalEntry>();
 
