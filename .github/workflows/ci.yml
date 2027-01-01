@@ -300,6 +300,18 @@ jobs:
           done
           echo "$body"
           exit 1
+      # The tool server for a chat model (docs/assistant.md), in its image: 401 without its token, and a tool reads Hestia.
+      - name: The assistant tool server reads Hestia
+        run: |
+          export HESTIA_READONLY_TOKEN=ci-read-only-token-long-enough-for-hestia
+          export HESTIA_MCP_TOKEN=ci-access-token-long-enough-for-the-tools
+          docker compose --profile assistant up -d --build --wait hestia-mcp
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:5098/mcp)" = 401
+          curl -sf -H "Authorization: Bearer $HESTIA_MCP_TOKEN" -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' http://localhost:5098/mcp \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"words":"toaster"}}}' \
+            | tee /dev/stderr | grep -q 'CI toaster'
+          test "$(docker exec hestia-mcp id -u)" != 0
       - name: The host runs as a non-root user
         run: test "$(docker exec hestia-api id -u)" != 0
       # T24: the backup container wrote a dump at start; a new dump restores into an empty database and with docker/restore.sh.
@@ -314,4 +326,4 @@ jobs:
           echo "::error title=hestia-api log (last 30 lines)::$(docker logs --tail 30 hestia-api 2>&1 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')"
       - name: Stop the stack
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile assistant down -v

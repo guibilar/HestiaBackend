@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The read-only tool server for a chat model (docs/assistant.md). A process of its own: it reads Hestia only through
+       the HTTP API with the read-only token, so it references no other Hestia project. -->
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+  </ItemGroup>
+
+</Project>
