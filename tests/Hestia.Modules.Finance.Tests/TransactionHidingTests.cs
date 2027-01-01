@@ -51,7 +51,8 @@ public class TransactionHidingTests
     {
         await using var factory = new FinanceApiFactory();
         var budgetId = Guid.NewGuid();
-        var today = DateTime.UtcNow.Date;
+        // The month of the reports (appsettings.json): late on the last day, UTC is already in the next month.
+        var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Toronto")).Date;
         Transaction Spent(string description, decimal amount, bool hidden) => new()
         {
             Id = Guid.NewGuid(), Date = DateTime.SpecifyKind(today, DateTimeKind.Utc), Description = description, Amount = amount,

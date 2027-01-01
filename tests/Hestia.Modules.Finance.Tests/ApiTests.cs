@@ -61,7 +61,8 @@ public class ApiTests : IAsyncLifetime
     [Fact]
     public async Task CurrentMonthReport_IncludesTheLastDayOfTheMonth()
     {
-        var now = DateTime.UtcNow;
+        // The month of the reports (appsettings.json): late on the last day, UTC is already in the next month.
+        var now = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Toronto"));
         var lastDayEvening = new DateTime(now.Year, now.Month, DateTime.DaysInMonth(now.Year, now.Month), 23, 59, 59, 500);
         await _factory.SeedAsync(db => db.Transactions.Add(NewTransaction("Late dinner", 40, lastDayEvening)));
 
