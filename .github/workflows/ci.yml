@@ -45,10 +45,12 @@ jobs:
           echo "::notice title=OCR programs::$(ocrmypdf --version), $(tesseract --version 2>&1 | head -n 1), $(pdftotext -v 2>&1 | head -n 1)"
 
       # Includes the architecture tests (tests/Hestia.Architecture.Tests): the module rules of D6.
+      # --max-parallel-test-modules 2: each project runs its own tests in parallel too. With one project per core, the
+      # large projects slow each other down so much that a test can time out.
       # --report-xunit-trx: xUnit v3 writes one TRX file per test project, for the annotations (T26).
       - name: Tests (in-memory database)
         id: tests-in-memory
-        run: dotnet test --no-build --results-directory TestResults/in-memory --report-xunit-trx
+        run: dotnet test --no-build --max-parallel-test-modules 2 --results-directory TestResults/in-memory --report-xunit-trx
       # Totals and failed tests as annotations: task sessions cannot read the logs, only the annotations.
       - name: Test results (in-memory database)
         if: always() && steps.tests-in-memory.outcome != 'skipped'
@@ -57,7 +59,7 @@ jobs:
       # The tests start PostgreSQL themselves in Docker (Testcontainers) and remove it afterwards.
       - name: Tests (PostgreSQL migrated from scratch)
         id: tests-postgres
-        run: dotnet test --no-build --results-directory TestResults/postgres --report-xunit-trx
+        run: dotnet test --no-build --max-parallel-test-modules 2 --results-directory TestResults/postgres --report-xunit-trx
         env:
           HESTIA_TEST_POSTGRES: container
       - name: Test results (PostgreSQL)
