@@ -22,6 +22,12 @@ module rules (IAlertSource) ──check──> alert store (raise, update, resol
   or severity is updated (`updatedAt`); an open key that the check covers but did not find is resolved (`resolvedAt`).
   When the condition comes back, it is a new alert with a new `alertId`. A report that does not load covers nothing,
   so its alerts stay as they are. Resolved alerts stay for `Alerts:KeepResolvedDays`, then the timer deletes them.
+- **Dismiss.** `POST /api/alerts/{alertId}/dismiss` hides one alert: Today, `GET /api/alerts`, and the push leave it out
+  (`dismissedAt` in the store). `DELETE` on the same path takes it back. The alert stays open in the store, so the next
+  check does not raise it again. It comes back as a new alert when there is news: it is more severe, its `count` is
+  higher, or a day in its values is another one (the next renewal, the next price change). A value that only moves with
+  time (`days`, the percentage of a budget) is no news. When the condition ends, the alert is resolved as usual, and it
+  is a new alert the next time. A Today card has its `alertId`, so the clients can dismiss it there.
 - **When the rules run.** Always in the background (`AlertsWorker`), never in the request of a user:
   - every `Alerts:CheckInterval` (15 minutes): for rules without an event, for example a document that starts to expire;
   - when Today or `GET /api/alerts` asks with `refresh=true`, or when a source has no complete check since the host

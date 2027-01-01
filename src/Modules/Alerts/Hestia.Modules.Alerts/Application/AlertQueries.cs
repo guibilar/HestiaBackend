@@ -15,6 +15,8 @@ public sealed class AlertQueries(
     IOptions<AlertsOptions> options,
     ILogger<AlertQueries> logger) : IAlertQueries
 {
+    public long DismissalVersion => runner.DismissalVersion;
+
     public async Task<AlertList> GetOpenAsync(AlertListOptions request, CancellationToken cancellationToken = default)
     {
         var sources = runner.Sources;
@@ -48,12 +50,13 @@ public sealed class AlertQueries(
         // Only the alerts of the registered sources: a source that is gone (renamed or removed) shows nothing.
         var orderOf = sources.ToDictionary(s => s.Name, s => s.Order, StringComparer.Ordinal);
         var known = rows.Where(a => orderOf.ContainsKey(a.Source)).ToList();
+        var shown = known.Where(a => a.DismissedAt == null).ToList();
         IEnumerable<Alert> ordered = request.Order == AlertOrder.Module
-            ? known.OrderBy(a => orderOf[a.Source])
+            ? shown.OrderBy(a => orderOf[a.Source])
                 .ThenBy(a => a.Module, StringComparer.Ordinal)
                 .ThenBy(a => a.SortKey, StringComparer.Ordinal)
                 .ThenBy(a => a.Key, StringComparer.Ordinal)
-            : known.OrderByDescending(a => a.Severity)
+            : shown.OrderByDescending(a => a.Severity)
                 .ThenByDescending(a => a.RaisedAt)
                 .ThenBy(a => orderOf[a.Source])
                 .ThenBy(a => a.SortKey, StringComparer.Ordinal)
@@ -63,7 +66,7 @@ public sealed class AlertQueries(
         var modules = sources
             .GroupBy(s => s.Module, StringComparer.Ordinal)
             .Select(group => new AlertModuleDto(group.Key, group.Min(s => s.Order),
-                ModuleStatus(group.Select(s => runner.StateOf(s.Name)).ToList(), alerts.Any(a => a.Module == group.Key))))
+                ModuleStatus(group.Select(s => runner.StateOf(s.Name)).ToList(), known.Any(a => a.Module == group.Key))))
             .OrderBy(m => m.Order)
             .ThenBy(m => m.Module, StringComparer.Ordinal)
             .ToList();

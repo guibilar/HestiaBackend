@@ -157,7 +157,9 @@ public static class FinanceAlertRules
                 {
                     ["payment"] = AlertValue.Plain(payment.Name),
                     ["from"] = AlertValue.Money(change.From),
-                    ["to"] = AlertValue.Money(change.To)
+                    ["to"] = AlertValue.Money(change.To),
+                    // Not in the text: with it, the next price change of a dismissed alert shows (AlertDismissal.HasNews).
+                    ["since"] = AlertValue.Day(Day(change.Since))
                 },
                 AlertSeverity.Warning, SubscriptionsLink, $"4|{index++:D4}");
         }

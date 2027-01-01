@@ -18,7 +18,8 @@ Statements are imported into accounts. Every database starts with three, one per
 card or bank account, rename them, or delete one that has no transactions (deleted ones included: they are
 what keeps a re-import from adding them back). An account's kind (`Chequing`, `Savings`, `CreditCard`,
 `Investment`) never changes; it decides what its transactions mean when no flow rule says otherwise. Savings and
-investment movements are transfers by default, keep their category, and make the cash-flow report's savings change.
+investment movements are transfers by default and keep their category. They
+make the savings change and the invested amount of the cash-flow report.
 
 - `GET /api/Accounts`: `{id, name, type, format, transactionCount, lastTransactionDate, plan, contributionRoom,
   contributionRoomYear, depositedThisYear, withdrawnThisYear, roomLeft, balance}`, by kind then name.
@@ -271,8 +272,12 @@ Spending is every `Spending` transaction minus every `Refund`, whichever account
 `GET /api/Reports/cash-flow` gives, per month of the current year: `income` (`Income` flows), `spending`, `net` (income
 minus spending: what was left over, negative when more went out than came in) and `savingsChange` (money into savings
 accounts minus money out of them, interest included; 0 when nothing is recorded on a savings account, which is not the
-same as nothing being saved, so `net` is the number to read for "how much did I keep"). A month is listed when
-something in it counts (income, spending or refunds, or a savings account row); a month of nothing but transfers and
+same as nothing being saved, so `net` is the number to read for "how much did I keep") and `invested` (money into
+investments minus money out of them: the transfers of the investment accounts, and the principal of each GIC that leaves
+or comes back to its cash account; buying and selling inside an account do not count). Money that goes from savings to
+an investment lowers `savingsChange` and raises `invested`. A GIC that the statement of its own account shows too
+counts once. A month is listed when something in it counts (income, spending or refunds, a savings account row, or
+money into or out of an investment); a month of nothing but transfers and
 ignored rows isn't a month. The averages (`averageMonthly…`) are over the finished months, or over the running one
 while none is finished; `averagedMonths` and `averagesIncludeCurrentMonth` say which. Which month is running follows
 `Hestia:TimeZone`.

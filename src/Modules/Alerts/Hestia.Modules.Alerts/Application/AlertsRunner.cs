@@ -49,6 +49,7 @@ public sealed class AlertsRunner(
     private readonly ConcurrentDictionary<string, AlertSourceState> _states = new(StringComparer.Ordinal);
     private IReadOnlyList<AlertSourceInfo>? _sources;
     private long _checkedAllTicks;
+    private long _dismissals;
 
     /// <summary>When the last check of all sources finished, or null when none did since the host started.</summary>
     public DateTimeOffset? CheckedAll
@@ -59,6 +60,11 @@ public sealed class AlertsRunner(
             return ticks == 0 ? null : new DateTimeOffset(ticks, TimeSpan.Zero);
         }
     }
+
+    /// <summary>How many dismissals (and undos) there were since the host started: <see cref="IAlertQueries.DismissalVersion"/>.</summary>
+    public long DismissalVersion => Interlocked.Read(ref _dismissals);
+
+    public void DismissalChanged() => Interlocked.Increment(ref _dismissals);
 
     /// <summary>The registered sources, in module order. Read once: the registrations do not change while the host runs.</summary>
     public IReadOnlyList<AlertSourceInfo> Sources
@@ -282,7 +288,8 @@ public sealed class AlertsRunner(
 
     /// <summary>
     /// Stores a result: a new key raises an alert, a known key updates its fields when they changed, and an open alert
-    /// whose key the result covers but does not have is resolved. One save.
+    /// whose key the result covers but does not have is resolved. A dismissed alert stays dismissed while it has no news
+    /// (<see cref="AlertDismissal.HasNews"/>); with news, a new alert takes its place.
     /// </summary>
     private async Task ApplyAsync(AlertsDbContext db, AlertSourceInfo source, AlertCheckResult result, DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -301,6 +308,7 @@ public sealed class AlertsRunner(
         }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var backAgain = new List<Alert>();
         foreach (var candidate in result.Alerts)
         {
             if (Problem(source, candidate) is { } problem)
@@ -317,7 +325,9 @@ public sealed class AlertsRunner(
 
             var values = AlertValuesJson.Write(candidate.Values);
             var sortKey = TextCut.Start(candidate.SortKey, Alert.MaxSortKeyLength);
-            if (byKey.TryGetValue(candidate.Key, out var existing))
+            byKey.TryGetValue(candidate.Key, out var existing);
+            var back = existing is { DismissedAt: not null } && AlertDismissal.HasNews(existing, candidate);
+            if (existing is not null && !back)
             {
                 if (existing.Kind != candidate.Kind || existing.Title != candidate.Title || existing.Text != candidate.Text ||
                     existing.Values != values || existing.Severity != candidate.Severity || existing.Link != candidate.Link ||
@@ -335,7 +345,7 @@ public sealed class AlertsRunner(
                 continue;
             }
 
-            db.Alerts.Add(new Alert
+            var raised = new Alert
             {
                 Id = Guid.CreateVersion7(),
                 Source = source.Name,
@@ -350,7 +360,15 @@ public sealed class AlertsRunner(
                 SortKey = sortKey,
                 RaisedAt = now,
                 UpdatedAt = now
-            });
+            };
+            if (back)
+            {
+                // A new alert takes the place of the dismissed one: with a new id, the clients and the push see it as new.
+                existing!.ResolvedAt = now;
+                backAgain.Add(raised);
+                continue;
+            }
+            db.Alerts.Add(raised);
         }
 
         foreach (var alert in byKey.Values.Where(a => !seen.Contains(a.Key) &&
@@ -360,6 +378,13 @@ public sealed class AlertsRunner(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        if (backAgain.Count > 0)
+        {
+            // One key has one open alert (a unique index), so the dismissed alerts are resolved first. If this save fails,
+            // the next check raises these alerts.
+            db.Alerts.AddRange(backAgain);
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     /// <summary>Why an alert cannot be stored, or null.</summary>

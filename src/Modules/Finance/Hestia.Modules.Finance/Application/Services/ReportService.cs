@@ -1,6 +1,7 @@
 using System.Globalization;
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Import;
+using Hestia.Modules.Finance.Application.Investments;
 using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Application.Services.Interfaces;
 using Hestia.Modules.Finance.Contracts;
@@ -13,6 +14,7 @@ namespace Hestia.Modules.Finance.Application.Services;
 public class ReportService(
     ITransactionRepository transactionRepository,
     ICategoryRuleRepository categoryRuleRepository,
+    IGicRepository gicRepository,
     ReportingCalendar calendar) : IReportService
 {
     // A few years of weeks; more is a chart nobody can read, and a request that asked for the wrong interval.
@@ -187,10 +189,12 @@ public class ReportService(
         var filter = new TransactionFilterDto { StartDate = yearStart, EndDate = yearStart.AddYears(1) };
         var transactions = await transactionRepository.FilterNoPaginationAsync(filter, cancellationToken);
 
+        var invested = InvestedMovements.Of(transactions, await gicRepository.GetAllAsync(cancellationToken));
+
         // A month is listed when something in it counts: a month of nothing but transfers and ignored rows would
         // only be a row of zeros that pulls the averages down.
         var months = transactions
-            .Where(CountsInCashFlow)
+            .Where(t => CountsInCashFlow(t) || invested.ContainsKey(t.Id))
             .GroupBy(t => new DateTime(t.Date.Year, t.Date.Month, 1))
             .OrderBy(g => g.Key)
             .Select(g =>
@@ -198,7 +202,7 @@ public class ReportService(
                 var income = g.Where(t => t.Flow == Flow.Income).Sum(t => t.Amount);
                 var spending = g.Sum(MonthlyRecordsCalculator.SpendingAmount);
                 // What went into savings accounts, from anywhere, minus what came out.
-                var savingsChange = g.Where(t => t.Account!.Type.HoldsSavings())
+                var savingsChange = g.Where(MovesSavings)
                     .Sum(t => t.TransactionType == TransactionType.Credit ? t.Amount : -t.Amount);
                 return (YearMonth: g.Key, Month: new CashFlowMonth
                 {
@@ -206,7 +210,8 @@ public class ReportService(
                     Income = income,
                     Spending = spending,
                     Net = income - spending,
-                    SavingsChange = savingsChange
+                    SavingsChange = savingsChange,
+                    Invested = g.Sum(t => invested.GetValueOrDefault(t.Id))
                 });
             })
             .ToList();
@@ -221,15 +226,19 @@ public class ReportService(
             AverageMonthlySpending = averaged.Count > 0 ? averaged.Average(m => m.Spending) : 0,
             AverageMonthlyNet = averaged.Count > 0 ? averaged.Average(m => m.Net) : 0,
             AverageMonthlySavingsChange = averaged.Count > 0 ? averaged.Average(m => m.SavingsChange) : 0,
+            AverageMonthlyInvested = averaged.Count > 0 ? averaged.Average(m => m.Invested) : 0,
             AveragedMonths = averaged.Count,
             AveragesIncludeCurrentMonth = complete.Count == 0 && averaged.Count > 0
         };
     }
 
-    /// <summary>Whether a transaction changes any of the cash-flow figures: income, spending, or savings and investments.</summary>
+    /// <summary>Whether a transaction changes the income, the spending, or the savings. Investments have <see cref="InvestedMovements"/>.</summary>
     private static bool CountsInCashFlow(Transaction transaction) =>
         transaction.Flow is Flow.Spending or Flow.Refund or Flow.Income
-        || (transaction.Account!.Type.HoldsSavings() && transaction.Flow != Flow.Ignored);
+        || MovesSavings(transaction);
+
+    private static bool MovesSavings(Transaction transaction) =>
+        transaction.Account!.Type == AccountType.Savings && transaction.Flow != Flow.Ignored;
 
     /// <summary>Spending and refunds (which reduce spending), on any account; income and transfers stay out.</summary>
     private async Task<List<Transaction>> SpendingAsync(DateTime start, DateTime end, CancellationToken cancellationToken)

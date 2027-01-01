@@ -344,6 +344,23 @@ public sealed class TodayEndpointTests
     }
 
     [Fact]
+    public async Task ADismissedAlert_IsNotInTheNextAnswer_AndUndoBringsItBack()
+    {
+        await using var finance = FinanceData.Fake();
+        await using var factory = Host(finance, FinanceData.Now);
+        var client = factory.CreateClient();
+        var card = (await GetTodayAsync(client)).Cards.First(c => c.Type == TodayCardType.Attention);
+        var dismissal = $"/api/alerts/{card.AlertId}/dismiss";
+
+        // No refresh, and within the time that an answer is kept.
+        (await client.PostAsync(dismissal, null)).EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await GetTodayAsync(client)).Cards, c => c.Id == card.Id);
+
+        (await client.DeleteAsync(dismissal)).EnsureSuccessStatusCode();
+        Assert.Contains((await GetTodayAsync(client)).Cards, c => c.AlertId == card.AlertId);
+    }
+
+    [Fact]
     public async Task APartialAnswer_IsNotKept_AndThePartialAlertsAreCheckedAgain()
     {
         await using var finance = FinanceData.Fake();
@@ -368,6 +385,8 @@ public sealed class TodayEndpointTests
     private sealed class FlakyAlerts : IAlertQueries
     {
         public int Calls;
+
+        public long DismissalVersion => 0;
 
         public Task<AlertList> GetOpenAsync(AlertListOptions options, CancellationToken cancellationToken = default) =>
             Interlocked.Increment(ref Calls) == 1

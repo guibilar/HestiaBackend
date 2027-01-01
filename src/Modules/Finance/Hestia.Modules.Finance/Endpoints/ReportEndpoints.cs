@@ -67,7 +67,7 @@ public static class ReportEndpoints
 
         reports.MapGet("/cash-flow", (IReportService service, CancellationToken cancellationToken) => service.GenerateCashFlowReportAsync(cancellationToken))
             .WithName("GetCashFlowReport")
-            .WithSummary("Income, spending, what was left over and how the savings accounts changed, per month of the current year.");
+            .WithSummary("Income, spending, what was left over and what went to savings and investments, per month of the current year.");
 
         reports.MapGet("/gic-ladder", (IGicService service, CancellationToken cancellationToken) => service.GetLadderAsync(cancellationToken))
             .WithName("GetGicLadder")

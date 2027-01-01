@@ -82,6 +82,35 @@ public class GicCashTests
         Assert.True(purchase.FlowLocked);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AGicBoughtFromSavings_LowersTheSavings_AndIsInvestedOnce(bool onTheStatementOfTheHolder)
+    {
+        await using var factory = FactoryOnOctober15();
+        var client = factory.CreateClient();
+        var holding = await HoldingAccountAsync(client);
+        if (onTheStatementOfTheHolder)
+        {
+            var deposit = await client.PostAsJsonAsync("/api/Transaction", new
+            {
+                date = "2026-07-02", description = "Deposit", amount = 10_000m, transactionType = TransactionType.Credit, accountId = holding,
+            }, FinanceApiFactory.Json);
+            Assert.Equal(HttpStatusCode.Created, deposit.StatusCode);
+        }
+        await AddAsync(client, Gic(holding, 10_000m, 6m, "2026-07-01", "2026-09-01", GicInterest.Simple, TestAccounts.Id(AccountType.Savings)));
+
+        var months = (await (await client.GetAsync("/api/Reports/cash-flow")).ReadAsync<CashFlowReport>()).Months;
+
+        var july = months.Single(m => m.Month == "Jul 2026");
+        Assert.Equal((-10_000m, 10_000m), (july.SavingsChange, july.Invested));
+        // The maturity: the principal comes back out of the investments, and the interest is income in the savings.
+        var september = months.Single(m => m.Month == "Sep 2026");
+        Assert.Equal(-10_000m, september.Invested);
+        Assert.Equal(10_000m + september.Income, september.SavingsChange);
+        Assert.True(september.Income > 0m);
+    }
+
     [Fact]
     public async Task AMaturedGic_HasItsPrincipalAndInterestBack_AndWithoutACashAccountNoRows()
     {

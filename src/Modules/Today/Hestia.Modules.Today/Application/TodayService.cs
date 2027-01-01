@@ -38,7 +38,8 @@ public sealed class TodayService(
         var date = days.DayOf(now);
 
         // Per user and scope: a read-only user never gets the answer of a full user from the cache, and the reverse.
-        var key = $"today:{user.FindFirstValue(ClaimTypes.NameIdentifier)}:{HestiaUser.ScopeOf(user)}:{date:yyyy-MM-dd}";
+        // After a dismissal, the key is another one, so the dismissed alert does not come back from the cache.
+        var key = $"today:{user.FindFirstValue(ClaimTypes.NameIdentifier)}:{HestiaUser.ScopeOf(user)}:{date:yyyy-MM-dd}:{alerts.DismissalVersion}";
         if (!refresh && cache.TryGetValue(key, out TodayDto? cached) && cached is not null)
         {
             return cached;
