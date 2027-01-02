@@ -22,6 +22,7 @@ public sealed class AssistantFixture : IAsyncLifetime
 
     private readonly HestiaApiFactory _hestia = new(new Dictionary<string, string?>
     {
+        ["Documents:Ocr:Enabled"] = "false",
         ["Identity:ReadOnlyToken"] = ReadOnlyToken,
         ["Identity:InitialUser:Username"] = "owner",
         ["Identity:InitialUser:Password"] = Password
@@ -102,6 +103,20 @@ public sealed class AssistantFixture : IAsyncLifetime
         var response = await Owner.PostAsJsonAsync(path, body);
         Assert.True(response.IsSuccessStatusCode, $"{path}: {response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         return (await response.Content.ReadFromJsonAsync<JsonNode>())!;
+    }
+
+    /// <summary>Uploads a document as the user, and gives its id.</summary>
+    public async Task<string> AddDocumentAsync(string title, string kind)
+    {
+        var file = new ByteArrayContent("%PDF-1.4\n%%EOF"u8.ToArray());
+        file.Headers.ContentType = new("application/pdf");
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(title), "title" }, { new StringContent(kind), "kind" }, { file, "files", "file.pdf" }
+        };
+        var response = await Owner.PostAsync("/api/documents", form);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        return (string)(await response.Content.ReadFromJsonAsync<JsonNode>())!["id"]!;
     }
 
     private sealed class RecordRequests(ConcurrentQueue<(string, string, int)> requests) : DelegatingHandler
