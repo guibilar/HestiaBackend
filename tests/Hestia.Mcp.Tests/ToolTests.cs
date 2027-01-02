@@ -15,7 +15,9 @@ public class ToolTests(AssistantFixture hestia) : IClassFixture<AssistantFixture
         var tools = await hestia.Mcp.ListToolsAsync();
         var person = await hestia.AddAsync("/api/people", new { name = "Every Tool" });
 
-        Assert.Equal(17, tools.Count);
+        var document = await hestia.AddDocumentAsync("Every Tool Manual", "Manual");
+
+        Assert.Equal(18, tools.Count);
         foreach (var tool in tools)
         {
             Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint, tool.Name);
@@ -26,6 +28,11 @@ public class ToolTests(AssistantFixture hestia) : IClassFixture<AssistantFixture
                     break;
                 case "get_details":
                     await hestia.CallAsync(tool.Name, new { kind = "person", id = (string?)person["person"]!["id"] });
+                    break;
+                case "read_document":
+                    Assert.Equal("Every Tool Manual", (string?)(await hestia.CallAsync(tool.Name, new { document }))["title"]);
+                    Assert.Equal(document, (string?)(await hestia.CallAsync(tool.Name, new { document = "manual" }))["id"]);
+                    Assert.Equal(document, (string?)(await hestia.CallAsync(tool.Name, new { document = "every tool" }))["id"]);
                     break;
                 case "calculate":
                     await hestia.CallAsync(tool.Name, new { expression = "1 + 1" });

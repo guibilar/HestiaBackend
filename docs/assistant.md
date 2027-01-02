@@ -40,7 +40,8 @@ Another MCP client works in the same way.
 | --- | --- |
 | `today_overview` | The Today screen: what needs attention, the agenda, the key numbers. |
 | `search` | Words in all modules. |
-| `get_details` | One document (with its text), task, home item, or person. |
+| `get_details` | One document, task, home item, or person. |
+| `read_document` | The text of one document: the passages with some words, or part by part. |
 | `spending_totals` | Spending and income for a period, a category, or a store. |
 | `month_review` | The categories of a month or a year, against the one before. |
 | `list_transactions` | Single transactions. |
@@ -55,6 +56,8 @@ Another MCP client works in the same way.
   only the result. They do not read Hestia.
 - Each result has `today`, because a model does not know the date. Periods such as `last_month` need no dates.
 - Results have no empty values and no fields for the screens. Long texts and long results are cut, and say so.
+- A search needs all words in the same row. An empty result has a hint for the next step, because a small model takes it
+  as an answer. `read_document` looks for each word alone.
 - An error is a text that the model can use, for example the names of the categories.
 
 ## Safety

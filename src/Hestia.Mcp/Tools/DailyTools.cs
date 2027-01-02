@@ -20,6 +20,7 @@ public enum DetailKind
 public sealed class DailyTools(HestiaClient hestia)
 {
     private const int PageSize = 20;
+    private static readonly string[] DocumentKinds = ["Receipt", "Warranty", "Lease", "Tax", "Insurance", "Manual", "Other"];
 
     [McpServerTool(Name = "today_overview", ReadOnly = true, OpenWorld = false)]
     [Description("The Today screen: what needs attention, the agenda, the tasks due, and the key numbers of all modules. "
@@ -34,10 +35,10 @@ public sealed class DailyTools(HestiaClient hestia)
         [Description("One to three key words, for example: kettle warranty.")] string words,
         [Description("Only one module: Money, Documents, Tasks, Home, People, Journal, or Inbox.")] string? module = null,
         CancellationToken cancellationToken = default) =>
-        Result(await hestia.GetAsync("api/search", cancellationToken, ("q", words), ("module", Arguments.Optional(module))));
+        Result(WithHint(await hestia.GetAsync("api/search", cancellationToken, ("q", words), ("module", Arguments.Optional(module))), "total", words));
 
     [McpServerTool(Name = "get_details", ReadOnly = true, OpenWorld = false)]
-    [Description("Everything about one document (with its scanned text), task, home item, or person (with contacts, gift ideas, and loans). "
+    [Description("Everything about one document (for its text, read_document is better), task, home item, or person (with contacts, gift ideas, and loans). "
         + "Take the id from an earlier result.")]
     public async Task<string> Details(
         [Description("What the id belongs to.")] DetailKind kind,
@@ -137,22 +138,125 @@ public sealed class DailyTools(HestiaClient hestia)
             });
 
     [McpServerTool(Name = "documents", ReadOnly = true, OpenWorld = false)]
-    [Description("The stored documents: receipts, warranties, leases, tax slips, insurance, and manuals. Use get_details for the text of one.")]
+    [Description("The list of the stored documents: receipts, warranties, leases, tax slips, insurance, and manuals. It does not have their text. "
+        + "For a question about what a document says, use read_document.")]
     public async Task<string> Documents(
-        [Description("Words in the title, the notes, or the scanned text.")] string? text = null,
+        [Description("One or two words in the title, the notes, or the scanned text. A document must have all of them.")] string? text = null,
         [Description("Only one of: Receipt, Warranty, Lease, Tax, Insurance, Manual, Other.")] string? kind = null,
         [Description("true: only documents that expire soon.")] bool expiring_soon = false,
         [Description("The page, from 1.")] int page = 1,
         CancellationToken cancellationToken = default) =>
-        Result(await hestia.GetAsync("api/documents", cancellationToken, ("q", Arguments.Optional(text)), ("kind", Arguments.Optional(kind)),
-            ("expiring", expiring_soon ? "soon" : null), ("page", Math.Max(page, 1)), ("pageSize", PageSize)));
+        Result(WithHint(await hestia.GetAsync("api/documents", cancellationToken, ("q", Arguments.Optional(text)), ("kind", Arguments.Optional(kind)),
+            ("expiring", expiring_soon ? "soon" : null), ("page", Math.Max(page, 1)), ("pageSize", PageSize)), "totalCount", text,
+            "This is only the list. To know what a document says, call read_document with its id."));
 
+    [McpServerTool(Name = "read_document", ReadOnly = true, OpenWorld = false)]
+    [Description("Reads the text of one document. Use it for every question about what a document says or allows, for example: does my lease "
+        + "allow a sticker on the door? With find: the passages that have one or more of the words. Without find: the text, part by part.")]
+    public async Task<string> ReadDocument(
+        [Description("The id from an earlier result, or a kind (Lease), or one or two words of the title.")] string document,
+        [Description("3 to 10 single words. Each word is looked for alone, so add related words. "
+            + "For a sticker on a door: sticker sign notice door alteration damage.")] string? find = null,
+        [Description("The part of the text, from 1. Only without find.")] int part = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var details = await hestia.GetAsync($"api/documents/{await DocumentIdAsync(document, cancellationToken)}", cancellationToken);
+        var text = (string?)details?["ocrText"] ?? "";
+        var result = new JsonObject
+        {
+            ["id"] = (string?)details?["id"],
+            ["title"] = (string?)details?["title"],
+            ["kind"] = (string?)details?["kind"],
+            ["notes"] = (string?)details?["notes"]
+        };
+        if ((string?)details?["ocrStatus"] is not "Done" and var status)
+        {
+            result["warning"] = $"The text recognition of this document is {status}. Text can be missing.";
+        }
+        if (text.Length == 0)
+        {
+            result["hint"] = "Hestia has no text of this document. Tell the user to open the file. Do not say what the document allows.";
+            return Result(result);
+        }
+
+        var parts = DocumentText.Parts(text);
+        result["parts"] = parts.Count;
+        if (Arguments.Optional(find) is { } wanted)
+        {
+            var found = DocumentText.Find(text, DocumentText.Words(wanted));
+            result["timesInTheText"] = new JsonObject([.. found.Words.Select(word => KeyValuePair.Create(word.Key, (JsonNode?)word.Value))]);
+            // A short text comes as a whole: then nothing can be missed.
+            if (parts.Count > 1)
+            {
+                result["passages"] = new JsonArray([.. found.Passages.Select(passage => (JsonNode)passage)]);
+                result["hint"] = found.Passages.Count == 0
+                    ? $"No passage has these words. The document can use other words: try them, or read the parts 1 to {parts.Count} without find."
+                    : "Quote the passage that answers the question. If none does, try other words, or read the parts 1 to "
+                        + $"{parts.Count} without find, before you say that the document has no rule about it."
+                        + (found.Matches > DocumentText.MaxPassages ? " More passages have these words: these are the best ones." : "");
+                return Result(result);
+            }
+            part = 1;
+        }
+        if (part < 1 || part > parts.Count)
+        {
+            throw new McpException($"This document has the parts 1 to {parts.Count}.");
+        }
+        result["part"] = part;
+        result["text"] = parts[part - 1];
+        result["hint"] = parts.Count == 1
+            ? "This is the whole text. Quote the words that answer the question."
+            : $"This is part {part} of {parts.Count}. Do not say that something is not in the document before you read all parts.";
+        return ToolResult.Of(hestia.Today, result, DocumentText.PartLength);
+    }
     [McpServerTool(Name = "inbox", ReadOnly = true, OpenWorld = false)]
     [Description("The quick notes and emails that the user did not sort yet, newest first.")]
     public async Task<string> Inbox(
         [Description("The page, from 1.")] int page = 1,
         CancellationToken cancellationToken = default) =>
         Result(await hestia.GetAsync("api/inbox", cancellationToken, ("page", Math.Max(page, 1)), ("pageSize", PageSize)));
+
+    /// <summary>The id of the one document that the model means: by its id, its kind, or its words.</summary>
+    private async Task<Guid> DocumentIdAsync(string? document, CancellationToken cancellationToken)
+    {
+        if (Arguments.Optional(document) is not { } wanted)
+        {
+            throw new McpException("document must be an id, a kind such as Lease, or words of the title.");
+        }
+        if (Guid.TryParse(wanted.Split('.')[^1], out var id))
+        {
+            return id;
+        }
+        var kind = DocumentKinds.FirstOrDefault(known => known.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+        var list = await hestia.GetAsync("api/documents", cancellationToken,
+            ("kind", kind), ("q", kind is null ? wanted : null), ("page", 1), ("pageSize", PageSize));
+        var found = (list?["items"] as JsonArray ?? []).Select(row => (Id: (string?)row?["id"], Title: (string?)row?["title"])).ToList();
+        return found.Count switch
+        {
+            1 => Arguments.Id(found[0].Id),
+            0 => throw new McpException($"There is no document '{wanted}'. Use the documents tool without text to see the list."),
+            _ => throw new McpException($"More than one document fits '{wanted}'. Call read_document with one of these ids: "
+                + string.Join("; ", found.Select(row => $"{row.Title} = {row.Id}")))
+        };
+    }
+
+    /// <summary>Tells the model what to do next, because a small model takes an empty list as an answer.</summary>
+    private static JsonNode? WithHint(JsonNode? result, string total, string? words, string? found = null)
+    {
+        if (result is JsonObject answer)
+        {
+            var hint = (int?)answer[total] != 0 ? found
+                : Arguments.Optional(words)?.Contains(' ') == true
+                    ? "Nothing has ALL of these words. This is not an answer to the question: search again with one word only."
+                    : Arguments.Optional(words) is null ? null
+                    : "Nothing has this word. This does not prove that it does not exist: try another word.";
+            if (hint is not null)
+            {
+                answer["hint"] = hint;
+            }
+        }
+        return result;
+    }
 
     private string Result(JsonNode? result) => ToolResult.Of(hestia.Today, result);
 }
