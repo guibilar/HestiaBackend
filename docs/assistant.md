@@ -45,10 +45,14 @@ Another MCP client works in the same way.
 | `month_review` | The categories of a month or a year, against the one before. |
 | `list_transactions` | Single transactions. |
 | `finance_report` | Net worth, accounts, cash flow, budgets, forecast, subscriptions, and the GIC reports. |
+| `project_investment` | What an amount grows to at an assumed return, with a table per year. |
+| `calculate` | An exact calculator for all other arithmetic. |
 | `calendar`, `timeline` | What comes, and what happened. |
 | `list_tasks`, `journal`, `home_items`, `people`, `documents`, `inbox` | The lists of the modules. |
 
 - Hestia calculates all totals. The tools tell the model not to add up rows.
+- A model estimates arithmetic, so it must use `calculate` and `project_investment`. They use decimal numbers, and round
+  only the result. They do not read Hestia.
 - Each result has `today`, because a model does not know the date. Periods such as `last_month` need no dates.
 - Results have no empty values and no fields for the screens. Long texts and long results are cut, and say so.
 - An error is a text that the model can use, for example the names of the categories.
@@ -75,5 +79,5 @@ Another MCP client works in the same way.
 | `Hestia:TimeZone` | `TZ` | `America/Toronto` |
 | `Mcp:Token` | `HESTIA_MCP_TOKEN` | – (required) |
 
-To add a tool, add a method to `FinanceTools` or `DailyTools` (`src/Hestia.Mcp/Tools`). Keep the number small: a local
+To add a tool, add a method to `FinanceTools`, `DailyTools`, or `CalculationTools` (`src/Hestia.Mcp/Tools`). Keep the number small: a local
 model selects the right tool less often from a long list. `ToolTests` calls every tool against the real host.
