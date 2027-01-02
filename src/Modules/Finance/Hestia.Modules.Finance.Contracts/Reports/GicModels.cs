@@ -162,5 +162,8 @@ public class GicInsuranceGroup
     /// <summary>The part of the maturity value above the limit, 0 when the group is within it.</summary>
     public decimal OverLimit { get; set; }
 
+    /// <summary>True from 95% of the limit.</summary>
+    public bool NearLimit { get; set; }
+
     public List<Guid> GicIds { get; set; } = [];
 }

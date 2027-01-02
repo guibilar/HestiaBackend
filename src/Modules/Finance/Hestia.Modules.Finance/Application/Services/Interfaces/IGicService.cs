@@ -11,8 +11,14 @@ public interface IGicService
     /// <summary>True when a GIC has this id.</summary>
     Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<GicOutputDto> AddAsync(GicInputDto input, CancellationToken cancellationToken = default);
+    /// <param name="input">The terms.</param>
+    /// <param name="goalId">The savings goal that the GIC counts for, or null.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<GicOutputDto> AddAsync(GicInputDto input, Guid? goalId = null, CancellationToken cancellationToken = default);
     Task<GicOutputDto> UpdateAsync(Guid id, GicInputDto input, CancellationToken cancellationToken = default);
+    /// <summary>Counts a GIC for a savings goal, or takes it off its goal (null).</summary>
+    Task<GicOutputDto> SetGoalAsync(Guid id, Guid? goalId, CancellationToken cancellationToken = default);
+
     Task RemoveAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>

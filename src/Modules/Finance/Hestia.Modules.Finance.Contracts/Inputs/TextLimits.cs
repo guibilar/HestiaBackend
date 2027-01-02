@@ -18,4 +18,6 @@ public static class TextLimits
     public const int TagName = 40;
     public const int GicIssuer = 100;
     public const int GicNote = 500;
+    public const int GoalName = 100;
+    public const int RateSource = 200;
 }

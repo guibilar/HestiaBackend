@@ -35,6 +35,11 @@ public class FinanceDbContext : ModuleDbContext
     public DbSet<Account> Accounts { get; set; } = null!;
     public DbSet<AccountBalance> AccountBalances { get; set; } = null!;
     public DbSet<Gic> Gics { get; set; } = null!;
+    public DbSet<SavingsGoal> SavingsGoals { get; set; } = null!;
+    public DbSet<GoalPlanVersion> GoalPlanVersions { get; set; } = null!;
+    public DbSet<SavingsRate> SavingsRates { get; set; } = null!;
+    public DbSet<SavingsProfile> SavingsProfiles { get; set; } = null!;
+    public DbSet<SavingsLimits> SavingsLimits { get; set; } = null!;
     public DbSet<PriceIndex> PriceIndexes { get; set; } = null!;
     public DbSet<Category> Categories { get; set; } = null!;
     public DbSet<Tag> Tags { get; set; } = null!;
@@ -181,6 +186,42 @@ public class FinanceDbContext : ModuleDbContext
             entity.HasOne<Gic>().WithMany().HasForeignKey(g => g.RenewedFromId).OnDelete(DeleteBehavior.SetNull);
             // Deleting the cash account is refused while it has transactions; without them, the GIC keeps no cash account.
             entity.HasOne(g => g.CashAccount).WithMany().HasForeignKey(g => g.CashAccountId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<SavingsGoal>().WithMany().HasForeignKey(g => g.GoalId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<SavingsGoal>(entity =>
+        {
+            entity.HasKey(g => g.Id);
+            entity.Property(g => g.Name).IsRequired().HasMaxLength(TextLimits.GoalName);
+            entity.Property(g => g.Issuer).IsRequired().HasMaxLength(TextLimits.GicIssuer);
+        });
+
+        modelBuilder.Entity<GoalPlanVersion>(entity =>
+        {
+            entity.HasKey(v => v.Id);
+            entity.Property(v => v.CalculationId).IsRequired().HasMaxLength(16);
+            entity.Property(v => v.Plan).IsRequired();
+            entity.HasIndex(v => new { v.GoalId, v.CreatedAt });
+            entity.HasOne<SavingsGoal>().WithMany().HasForeignKey(v => v.GoalId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SavingsRate>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Issuer).IsRequired().HasMaxLength(TextLimits.GicIssuer);
+            entity.Property(r => r.IssuerKey).IsRequired().HasMaxLength(TextLimits.GicIssuer);
+            entity.Property(r => r.Source).HasMaxLength(TextLimits.RateSource);
+            // One rate a day for each term of a bank: entering another for the day replaces it.
+            entity.HasIndex(r => new { r.IssuerKey, r.TermMonths, r.EffectiveDate }).IsUnique();
+        });
+
+        modelBuilder.Entity<SavingsProfile>().HasKey(p => p.Id);
+
+        modelBuilder.Entity<SavingsLimits>(entity =>
+        {
+            entity.HasKey(l => l.Year);
+            entity.Property(l => l.Year).ValueGeneratedNever();
+            entity.HasData(new SavingsLimits { Year = 2026, Fhsa = 8_000m, Tfsa = 7_000m, DepositInsurance = 100_000m });
         });
 
         modelBuilder.Entity<PriceIndex>(entity =>

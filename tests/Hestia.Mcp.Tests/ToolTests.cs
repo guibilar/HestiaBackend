@@ -16,8 +16,9 @@ public class ToolTests(AssistantFixture hestia) : IClassFixture<AssistantFixture
         var person = await hestia.AddAsync("/api/people", new { name = "Every Tool" });
 
         var document = await hestia.AddDocumentAsync("Every Tool Manual", "Manual");
+        await AddGoalAsync("Every Tool Goal");
 
-        Assert.Equal(18, tools.Count);
+        Assert.Equal(22, tools.Count);
         foreach (var tool in tools)
         {
             Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint, tool.Name);
@@ -33,6 +34,9 @@ public class ToolTests(AssistantFixture hestia) : IClassFixture<AssistantFixture
                     Assert.Equal("Every Tool Manual", (string?)(await hestia.CallAsync(tool.Name, new { document }))["title"]);
                     Assert.Equal(document, (string?)(await hestia.CallAsync(tool.Name, new { document = "manual" }))["id"]);
                     Assert.Equal(document, (string?)(await hestia.CallAsync(tool.Name, new { document = "every tool" }))["id"]);
+                    break;
+                case "ladder_plan" or "next_step":
+                    await hestia.CallAsync(tool.Name, new { goal = "every tool" });
                     break;
                 case "calculate":
                     await hestia.CallAsync(tool.Name, new { expression = "1 + 1" });
@@ -140,6 +144,42 @@ public class ToolTests(AssistantFixture hestia) : IClassFixture<AssistantFixture
         Assert.Contains("nothing with that id", missing.Text);
         Assert.True(refused.IsError);
         Assert.Contains("Hestia refused the request", refused.Text);
+    }
+
+    [Fact]
+    public async Task ASavingsGoal_HasItsPlanPerYear_ItsGicsOfAYear_AndItsNextStep()
+    {
+        await AddGoalAsync("Cottage");
+        (await hestia.Owner.PutAsJsonAsync("/api/SavingsRates", new
+        {
+            issuer = "Tool Bank",
+            rates = new[] { 0, 3, 6, 9, 12, 24, 36, 48, 60 }.Select(term => new { termMonths = term, rate = 3m })
+        })).EnsureSuccessStatusCode();
+
+        var plan = await hestia.CallAsync("ladder_plan", new { goal = "cottage" });
+        var step = await hestia.CallAsync("next_step", new { goal = "cottage" });
+        var year = (int)plan["perYear"]![1]!["year"]!;
+        var gics = await hestia.CallAsync("ladder_plan", new { goal = "cottage", year });
+        var unknown = await AssistantFixture.CallRawAsync(hestia.Mcp, "next_step", new { goal = "spaceship" });
+
+        Assert.Equal(16, ((string?)plan["calculationId"])!.Length);
+        Assert.Equal((decimal)plan["goal"]!["totalBeforeTax"]!, plan["perYear"]!.AsArray().Sum(row => (decimal)row!["valueAtPurchase"]!));
+        Assert.Equal(12, gics["gicsOfYear"]!.AsArray().Count);
+        Assert.Equal((string?)plan["calculationId"], (string?)step["calculationId"]);
+        Assert.Equal(60, (int)step["nextSteps"]![0]!["termMonths"]!);
+        // No tax rate is entered, so the tool asks for it.
+        Assert.Contains("marginal tax rate", step["missing"]!.ToJsonString());
+        Assert.True(unknown.IsError);
+        Assert.Contains("Cottage", unknown.Text);
+    }
+
+    private Task AddGoalAsync(string name)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return hestia.AddAsync("/api/Goals", new
+        {
+            name, targetAmount = 400_000, purchaseDate = today.AddYears(6), monthlyDeposit = 5_000, firstDepositDate = today, issuer = "Tool Bank"
+        });
     }
 
     private async Task AddPurchaseAsync(string date, string description, decimal amount, string? category = null)

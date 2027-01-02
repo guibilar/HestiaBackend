@@ -45,4 +45,7 @@ public class Gic : BaseEntity
     /// </summary>
     public Guid? CashAccountId { get; set; }
     public Account? CashAccount { get; set; }
+
+    /// <summary>The savings goal that it counts for (<see cref="SavingsGoal"/>), or null.</summary>
+    public Guid? GoalId { get; set; }
 }

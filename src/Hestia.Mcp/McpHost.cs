@@ -20,6 +20,9 @@ public static class McpHost
         - Never do arithmetic yourself, also not a simple sum or percentage. Use the totals that the tools return. For
           other calculations, use calculate. For the growth of an investment, use project_investment.
         - Copy figures from results exactly, with the cents. Do not round them, unless the user asks for it.
+        - For a savings goal (an amount to have on a date, with GICs), use savings_goals, ladder_plan, and next_step. When a value is
+          missing, ask the user for it; they enter it in Hestia. When a tool gives an error, say so, and give no estimate. Show the
+          calculationId with the figures.
         - A future return is an assumption. Say which return you used, and that the real one can be different.
         - Amounts are in Canadian dollars, unless a row says otherwise.
         - If you do not know where something is, start with search, with one or two words. Everything that it finds has all of the words.
@@ -56,6 +59,7 @@ public static class McpHost
             })
             .WithHttpTransport(http => http.Stateless = true)
             .WithTools<FinanceTools>()
+            .WithTools<GoalTools>()
             .WithTools<DailyTools>()
             .WithTools<CalculationTools>();
         configure?.Invoke(builder);

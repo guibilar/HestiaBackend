@@ -20,6 +20,7 @@ public static class FinanceEndpoints
         CategoryRuleEndpoints.Map(finance);
         FlowRuleEndpoints.Map(finance);
         GicEndpoints.Map(finance);
+        GoalEndpoints.Map(finance);
         InflationEndpoints.Map(finance);
         ReportEndpoints.Map(finance);
         TagEndpoints.Map(finance);

@@ -332,6 +332,9 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.Property<DateOnly?>("CashedOn")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("GoalId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Interest")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -372,12 +375,42 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
 
                     b.HasIndex("CashAccountId");
 
+                    b.HasIndex("GoalId");
+
                     b.HasIndex("MaturityDate");
 
                     b.HasIndex("RenewedFromId")
                         .IsUnique();
 
                     b.ToTable("Gics", "finance");
+                });
+
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.GoalPlanVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CalculationId")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GoalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Plan")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GoalId", "CreatedAt");
+
+                    b.ToTable("GoalPlanVersions", "finance");
                 });
 
             modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.PriceIndex", b =>
@@ -395,6 +428,136 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.HasKey("Month");
 
                     b.ToTable("PriceIndexes", "finance");
+                });
+
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.SavingsGoal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("BufferDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("FirstDepositDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("FirstHome")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("MonthlyDeposit")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly>("PurchaseDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("StartAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TargetAmount")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SavingsGoals", "finance");
+                });
+
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.SavingsLimits", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("DepositInsurance")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Fhsa")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Tfsa")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Year");
+
+                    b.ToTable("SavingsLimits", "finance");
+
+                    b.HasData(
+                        new
+                        {
+                            Year = 2026,
+                            DepositInsurance = 100000m,
+                            Fhsa = 8000m,
+                            Tfsa = 7000m
+                        });
+                });
+
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.SavingsProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("FhsaDeposits")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("FhsaDepositsYear")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("MarginalTaxRate")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SavingsProfiles", "finance");
+                });
+
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.SavingsRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("IssuerKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("TermMonths")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuerKey", "TermMonths", "EffectiveDate")
+                        .IsUnique();
+
+                    b.ToTable("SavingsRates", "finance");
                 });
 
             modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.Tag", b =>
@@ -614,6 +777,11 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                         .HasForeignKey("CashAccountId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Hestia.Modules.Finance.Domain.Entities.SavingsGoal", null)
+                        .WithMany()
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Hestia.Modules.Finance.Domain.Entities.Gic", null)
                         .WithMany()
                         .HasForeignKey("RenewedFromId")
@@ -622,6 +790,15 @@ namespace Hestia.Modules.Finance.Infrastructure.Migrations
                     b.Navigation("Account");
 
                     b.Navigation("CashAccount");
+                });
+
+            modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.GoalPlanVersion", b =>
+                {
+                    b.HasOne("Hestia.Modules.Finance.Domain.Entities.SavingsGoal", null)
+                        .WithMany()
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Hestia.Modules.Finance.Domain.Entities.Transaction", b =>
