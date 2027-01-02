@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IGicRepository, GicRepository>();
+        services.AddScoped<IGoalRepository, GoalRepository>();
         services.AddScoped<IPriceIndexRepository, PriceIndexRepository>();
         // The CPI from the Bank of Canada (Finance:Inflation).
         services.AddHttpClient<IInflationSource, BankOfCanadaValet>((provider, http) =>

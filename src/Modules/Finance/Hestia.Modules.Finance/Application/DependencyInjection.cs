@@ -1,4 +1,5 @@
 using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Application.Goals;
 using Hestia.Modules.Finance.Application.Investments;
 using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Application.Services;
@@ -28,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<INetWorthService, NetWorthService>();
         services.AddScoped<IGicService, GicService>();
         services.AddScoped<GicCash>();
+        services.AddScoped<IGoalService, GoalService>();
+        services.AddScoped<GoalPlans>();
         services.AddScoped<IInflationService, InflationService>();
         services.AddSingleton<InflationStatus>();
         services.AddSingleton<ReportingCalendar>();

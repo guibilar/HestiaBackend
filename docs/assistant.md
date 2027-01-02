@@ -46,6 +46,8 @@ Another MCP client works in the same way.
 | `month_review` | The categories of a month or a year, against the one before. |
 | `list_transactions` | Single transactions. |
 | `finance_report` | Net worth, accounts, cash flow, budgets, forecast, subscriptions, and the GIC reports. |
+| `savings_goals`, `savings_rates` | The savings goals with what is missing, and the entered bank rates. |
+| `ladder_plan`, `next_step` | The GIC plan of a goal (with its `calculationId`), and what to buy with the next deposit. |
 | `project_investment` | What an amount grows to at an assumed return, with a table per year. |
 | `calculate` | An exact calculator for all other arithmetic. |
 | `calendar`, `timeline` | What comes, and what happened. |

@@ -19,7 +19,7 @@ public static class GicEndpoints
             .WithSummary("All GICs, matured ones included, by maturity date, with their value and interest today.");
 
         gics.MapPost("", async Task<Created<GicOutputDto>> (GicInputDto gic, IGicService service, CancellationToken cancellationToken) =>
-                TypedResults.Created((string?)null, await service.AddAsync(gic, cancellationToken)))
+                TypedResults.Created((string?)null, await service.AddAsync(gic, cancellationToken: cancellationToken)))
             .WithName("AddGic")
             .WithSummary("Adds a GIC to a savings or investment account.");
 

@@ -395,9 +395,9 @@ Its terms are fixed, so the module calculates its value on each day. You do not 
   interest in the year, taxable ones first. The year is from 1900 to 2210 (400 otherwise). This is an estimate: an
   issuer can count days in another way.
 - `GET /api/Reports/gic-insurance`: the GICs and term deposits that are not matured (no bonds), by issuer and registered plan, against the CDIC limit
-  of 100,000 dollars for each depositor, institution and category (`limit`). Each group has `issuer`, `plan`, `count`,
-  `value` today, `maturityValue` (the most that it holds), `overLimit` (the part above the limit, 0 within it), and
-  `gicIds`. Issuer names that differ only in case or spaces are one issuer, named as the largest GIC of the group spells it. The module does not know other deposits at
+  for each depositor, institution and category (`limit`: 100,000 dollars, or the one entered in `SavingsLimits`). Each group has `issuer`, `plan`, `count`,
+  `value` today, `maturityValue` (the most that it holds), `overLimit` (the part above the limit, 0 within it),
+  `nearLimit` (from 95% of the limit), and `gicIds`. Issuer names that differ only in case or spaces are one issuer, named as the largest GIC of the group spells it. The module does not know other deposits at
   an issuer, joint deposits, or whether an issuer is a CDIC member (a credit union has provincial insurance).
 - `POST /api/Gics/ladder-preview` `{amount, startDate?, interest?, rungs: [{years, rate}]}`: a ladder to try before
   you buy. It splits the amount equally over the rungs (1 to 20 rungs of 1 to 10 years), and answers each rung with
@@ -493,6 +493,52 @@ one hour after a read that failed. The host must reach `www.bankofcanada.ca`. Th
 Settings (`Finance:Inflation`): `Enabled` (default `true`; `false` stops the daily read, the refresh endpoint still
 reads), `BaseAddress`, `Series`, `From` (default `1995-01-01`), `FirstDelay` (2 minutes), `Interval` (1 day),
 `RetryDelay` (1 hour), and `Timeout` (30 seconds).
+
+## Savings goals
+
+A savings goal is an amount to have on a purchase date, with one deposit a month. The module makes a GIC plan for it:
+what to buy with each deposit, in which account, and what there is on the purchase date. It buys nothing. The plan is an
+estimate and not advice. `GoalPlanner` has the rules.
+
+- `GET /api/Goals`: all goals by purchase date, archived ones too, each with the totals of its plan and `missing`.
+  `POST /api/Goals` and `PUT /api/Goals/{id}` `{name, targetAmount, purchaseDate, monthlyDeposit, firstDepositDate,
+  startAmount?, issuer, bufferDays?, firstHome?, archived?}`. `issuer` is the bank whose rates the plan uses. `bufferDays`
+  (5 by default) is how many business days before the purchase a GIC must mature. A goal is archived, not deleted.
+- `GET /api/Goals/{id}/plan`: the plan today. `nextSteps` is the next purchase (one row for each account), `steps` has all
+  GICs, and `extraMonthlyDeposit` and `laterPurchaseDate` are two ways to close the gap. Nothing is stored.
+- `POST /api/Goals/{id}/gics` with the body of a new GIC records a GIC that was bought. `PUT /api/Gics/{id}/goal`
+  `{goalId?}` does it for a GIC that is there already, or takes it off. 400 when the GIC matures after the purchase date,
+  for an RRSP, and for an FHSA when the goal is not a first home. Each GIC has `goalId`; a renewal stays in the goal.
+- `GET /api/Goals/{id}/versions` and `/versions/{versionId}`: the plans that were kept. A change to a goal, a rate, the
+  profile, a limit, or a GIC of a goal keeps the new plan when it is different. `calculationId` is a hash of the inputs
+  and the results: the same plan has the same id.
+- `GET /api/SavingsRates`, `PUT` `{issuer, effectiveDate?, source?, rates: [{termMonths, rate}]}`, `DELETE /{id}`: the
+  rates that you enter. `termMonths` is 3, 6, 9, 12, 24, 36, 48 or 60, or 0 for the notice account. The newest day counts.
+- `GET`/`PUT /api/SavingsProfile` `{marginalTaxRate?, fhsaDeposits?}`. `fhsaDeposits` is all that went into an FHSA
+  before this year; it is asked again each year.
+- `GET /api/SavingsLimits`, `PUT /api/SavingsLimits/{year}` `{fhsa, tfsa, depositInsurance}`. A year that is not entered
+  uses the last known one (`assumed`), and the plan says so.
+
+**A missing value is never a guess.** `missing` names it. With `stopsThePlan` (a rate, or the contribution room of this
+year), there are no totals. Without the marginal tax rate, only the figures after tax are missing.
+
+### The rules of a plan
+
+- Each deposit is its own GIC, with the longest term that matures in time. Then the money is in the notice account
+  (simple interest) until the purchase. A deposit without time for a GIC goes to the notice account.
+- A planned term counts in months: compound interest for full years, simple interest for a part of a year. A real GIC
+  counts by days, as above. Each value is rounded to the cent one time.
+- The FHSA is filled first (`firstHome` only), then the TFSA, then accounts outside a plan. A deposit that does not fit is
+  split. A plan without an account in Hestia is not used. All goals share the room: the earlier deposit goes first.
+- The room of this year is the one entered in the accounts, less the transfers into them (or the GICs of the goals, when
+  these are more). On January 1 the limit of the new year is added. The FHSA takes over at most one year of room, up to
+  the lifetime limit of 40,000 dollars. A withdrawal from a TFSA does not add room in the plan.
+- A real GIC takes the place of the oldest deposits up to its start. A past deposit that had time for a GIC and has none
+  does not count, with a warning.
+- The tax is the interest outside a registered plan x the marginal tax rate, taken off at the end.
+- `insurance` has what each bank holds in each category on the purchase date, with all goals and the other GICs. From 95%
+  of the limit there is a warning. The plan does not change the bank itself.
+- Rates of more than 7 days old give a warning.
 
 ## CLI
 

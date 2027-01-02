@@ -1,5 +1,6 @@
 using Hestia.Modules.Finance.Application.Abstractions;
 using Hestia.Modules.Finance.Application.Events;
+using Hestia.Modules.Finance.Application.Goals;
 using Hestia.Modules.Finance.Application.Investments;
 using Hestia.Modules.Finance.Application.Reports;
 using Hestia.Modules.Finance.Application.Services.Interfaces;
@@ -16,7 +17,9 @@ public class GicService(
     IPriceIndexRepository prices,
     ReportingCalendar calendar,
     FinanceChanges changes,
-    GicCash cash) : IGicService
+    GicCash cash,
+    IGoalRepository goals,
+    GoalPlans plans) : IGicService
 {
     public async Task<List<GicOutputDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
@@ -30,15 +33,17 @@ public class GicService(
     // Each change runs in FinanceChanges with the sync of the cash rows (GicCash): the GIC and its transactions commit
     // together, with their events.
 
-    public Task<GicOutputDto> AddAsync(GicInputDto input, CancellationToken cancellationToken = default) =>
+    public Task<GicOutputDto> AddAsync(GicInputDto input, Guid? goalId = null, CancellationToken cancellationToken = default) =>
         changes.RunAsync(ChangeEffect.Spending, async ct =>
         {
             var account = await HoldingAccountAsync(input.AccountId!.Value, ct);
             var cashAccount = await CashAccountAsync(input, ct);
-            var gic = new Gic { Id = Guid.CreateVersion7(), Issuer = input.Issuer.Trim() };
+            await CheckGoalAsync(goalId, input.MaturityDate!.Value, account, ct);
+            var gic = new Gic { Id = Guid.CreateVersion7(), Issuer = input.Issuer.Trim(), GoalId = goalId };
             Apply(gic, input);
             await gics.AddAsync(gic, ct);
             await cash.SyncAsync(cancellationToken: ct);
+            await KeepPlansAsync(goalId, ct);
             return ToOutput(gic, account, cashAccount, Today(), renewedToId: null);
         }, cancellationToken);
 
@@ -56,10 +61,16 @@ public class GicService(
                 var account = await HoldingAccountAsync(input.AccountId!.Value, ct);
                 var cashAccount = await CashAccountAsync(input, ct);
                 CheckRenewalStart(input.StartDate!.Value, renewed);
-                var gic = new Gic { Id = Guid.CreateVersion7(), Issuer = input.Issuer.Trim(), RenewedFromId = renewed.Id };
+                // The money stays in the goal.
+                await CheckGoalAsync(renewed.GoalId, input.MaturityDate!.Value, account, ct);
+                var gic = new Gic
+                {
+                    Id = Guid.CreateVersion7(), Issuer = input.Issuer.Trim(), RenewedFromId = renewed.Id, GoalId = renewed.GoalId
+                };
                 Apply(gic, input);
                 await gics.AddAsync(gic, ct);
                 await cash.SyncAsync(cancellationToken: ct);
+                await KeepPlansAsync(gic.GoalId, ct);
                 return ToOutput(gic, account, cashAccount, Today(), renewedToId: null);
             }, cancellationToken);
         }
@@ -102,9 +113,11 @@ public class GicService(
                     $"This GIC was cashed on {cashed:yyyy-MM-dd}: that day must be after the start and before the maturity. Undo the cash out first.");
             }
         }
+        await CheckGoalAsync(gic.GoalId, gic.CashedOn ?? input.MaturityDate!.Value, account, cancellationToken);
         Apply(gic, input);
         await gics.SaveChangesAsync(cancellationToken);
         await cash.SyncAsync(cancellationToken: cancellationToken);
+        await KeepPlansAsync(gic.GoalId, cancellationToken);
         return ToOutput(gic, account, cashAccount, Today(), renewal?.Id);
     }
 
@@ -125,6 +138,7 @@ public class GicService(
             {
                 await cash.SyncAsync(cancellationToken: ct);
             }
+            await KeepPlansAsync(gic.GoalId, ct);
         }, cancellationToken);
 
     public Task<GicOutputDto> CashOutAsync(Guid id, GicCashOutInputDto input, CancellationToken cancellationToken = default) =>
@@ -157,6 +171,7 @@ public class GicService(
             gic.CashedOn = day;
             await gics.SaveChangesAsync(ct);
             await cash.SyncAsync(cancellationToken: ct);
+            await KeepPlansAsync(gic.GoalId, ct);
             return await OutputAsync(gic, ct);
         }, cancellationToken);
 
@@ -173,11 +188,38 @@ public class GicService(
                 throw new ConflictException(
                     $"The renewal of this GIC starts on {renewal.StartDate:yyyy-MM-dd}, before its maturity. Change or delete the renewal first.");
             }
+            await CheckGoalAsync(gic.GoalId, gic.MaturityDate, (await accounts.GetByIdAsync(gic.AccountId, ct))!, ct);
             gic.CashedOn = null;
             await gics.SaveChangesAsync(ct);
             await cash.SyncAsync(cancellationToken: ct);
+            await KeepPlansAsync(gic.GoalId, ct);
             return await OutputAsync(gic, ct);
         }, cancellationToken);
+
+    public Task<GicOutputDto> SetGoalAsync(Guid id, Guid? goalId, CancellationToken cancellationToken = default) =>
+        changes.RunAsync(ChangeEffect.Other, async ct =>
+        {
+            var gic = await gics.GetByIdAsync(id, ct) ?? throw new NotFoundException(nameof(Gic), id);
+            await CheckGoalAsync(goalId, Terms(gic).MaturityDate, (await accounts.GetByIdAsync(gic.AccountId, ct))!, ct);
+            var before = gic.GoalId;
+            gic.GoalId = goalId;
+            await gics.SaveChangesAsync(ct);
+            await KeepPlansAsync(goalId ?? before, ct);
+            return await OutputAsync(gic, ct);
+        }, cancellationToken);
+
+    private async Task CheckGoalAsync(Guid? goalId, DateOnly maturityDate, Account account, CancellationToken cancellationToken)
+    {
+        if (goalId is { } id)
+        {
+            var goal = await goals.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(nameof(SavingsGoal), id);
+            GoalPlans.CheckFits(goal, maturityDate, account);
+        }
+    }
+
+    /// <summary>A GIC of a goal changes the plans of all goals: they share the contribution room.</summary>
+    private Task KeepPlansAsync(Guid? goalId, CancellationToken cancellationToken) =>
+        goalId is null ? Task.CompletedTask : plans.KeepVersionsAsync(cancellationToken);
 
     /// <summary>The output of one GIC, with its accounts and its renewal.</summary>
     private async Task<GicOutputDto> OutputAsync(Gic gic, CancellationToken cancellationToken)
@@ -277,42 +319,35 @@ public class GicService(
     public async Task<GicInsuranceReport> GetInsuranceAsync(CancellationToken cancellationToken = default)
     {
         var today = Today();
+        var limit = GoalPlanner.LimitsOf(await goals.GetLimitsAsync(cancellationToken), today.Year).Limits.DepositInsurance;
         var groups = Outputs(await gics.GetAllAsync(cancellationToken), today)
             // A bond is not a deposit: the CDIC does not insure it.
             .Where(gic => gic.Status != GicStatus.Matured && gic.Kind != GicKind.Bond)
-            .GroupBy(gic => (Issuer: IssuerKey(gic.Issuer), gic.Plan))
+            .GroupBy(gic => (Issuer: GoalPlanner.IssuerKey(gic.Issuer), gic.Plan))
             .Select(group =>
             {
                 var maturityValue = group.Sum(gic => gic.MaturityValue);
                 return new GicInsuranceGroup
                 {
                     // The spelling of the largest GIC names the group.
-                    Issuer = Spaced(group.OrderByDescending(gic => gic.MaturityValue).ThenBy(gic => gic.StartDate).First().Issuer),
+                    Issuer = GoalPlanner.Spaced(group.OrderByDescending(gic => gic.MaturityValue).ThenBy(gic => gic.StartDate).First().Issuer),
                     Plan = group.Key.Plan,
                     Count = group.Count(),
                     Value = group.Sum(gic => gic.Value),
                     MaturityValue = maturityValue,
-                    OverLimit = Math.Max(0m, maturityValue - DepositInsuranceLimit),
+                    OverLimit = Math.Max(0m, maturityValue - limit),
+                    NearLimit = maturityValue >= limit * GoalPlanner.NearLimit,
                     GicIds = group.Select(gic => gic.Id).ToList(),
                 };
             })
             .OrderByDescending(group => group.OverLimit).ThenBy(group => group.Issuer, StringComparer.OrdinalIgnoreCase).ThenBy(group => group.Plan)
             .ToList();
-        return new GicInsuranceReport { Limit = DepositInsuranceLimit, Groups = groups };
+        return new GicInsuranceReport { Limit = limit, Groups = groups };
     }
 
     public async Task<GicReturnsReport> GetReturnsAsync(CancellationToken cancellationToken = default) =>
         GicReturns.Calculate(await gics.GetAllAsync(cancellationToken), Today(),
             new PriceIndexSeries(await prices.GetAllAsync(cancellationToken)));
-
-    /// <summary>The CDIC limit for each depositor, member institution and category.</summary>
-    public const decimal DepositInsuranceLimit = 100_000m;
-
-    /// <summary>"EQ  Bank" and "eq bank" are one issuer.</summary>
-    private static string IssuerKey(string issuer) => Spaced(issuer).ToUpperInvariant();
-
-    private static string Spaced(string issuer) =>
-        string.Join(' ', issuer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     public GicLadderPreview PreviewLadder(GicLadderPreviewInputDto input)
     {
@@ -446,6 +481,7 @@ public class GicService(
             Note = gic.Note,
             RenewedFromId = gic.RenewedFromId,
             RenewedToId = renewedToId,
+            GoalId = gic.GoalId,
             CashAccountId = cashAccount?.Id,
             CashAccountName = cashAccount?.Name,
             Status = amounts.Status,

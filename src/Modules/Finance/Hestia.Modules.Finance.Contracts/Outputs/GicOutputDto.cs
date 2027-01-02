@@ -71,4 +71,7 @@ public class GicOutputDto
 
     /// <summary>The effective annual yield in percent (above the rate when the interest compounds more than once a year).</summary>
     public decimal AnnualYield { get; set; }
+
+    /// <summary>The savings goal that it counts for, or null.</summary>
+    public Guid? GoalId { get; set; }
 }
